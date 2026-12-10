@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HMI panel reTerminal – náhled UX</title>
+<meta name="claude:search" content="Klikací prototyp ovládacího panelu jednoúčelového stroje s 10palcovým dotykovým terminálem 1280×720. Obsahuje fyzická tlačítka START, STOP, TOTAL STOP, kvitaci, čtyři programovatelná tlačítka, RFID přihlášení a motorizované otočné kolečko. Obrazovky hlavní, servis pohonů a čidel, statistika výroby, receptury a chybová hlášení. Podobné průmyslovému HMI nebo operátorskému panelu stroje.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: klidný, technický, provozní – jako dobře navržený operátorský panel (high-performance HMI)
+   IDEA: skutečný ovládací pult stroje: práškově lakovaná skříň, terminál, prosvětlená tlačítka, motorizované kolečko
+   PICTURE: celý panel v měřítku; na displeji živé schéma lisu s průběhem cyklu
+   COLOUR and TYPE: tmavě grafitová obrazovka, barva jen pro stav (zelená chod, jantar varování, červená porucha), modrá = interakce; Barlow + Barlow Condensed pro čísla
+   LAYOUT: displej vlevo s F-tlačítky pod softkey lištou, vpravo sloupec TOTAL STOP – RFID – kolečko – START/STOP/KVITACE */
+:root{color-scheme:light dark;--bg:light-dark(#d9dde1,#0b0d10);--ink:light-dark(#1c2227,#d7dde3);--mut:light-dark(#4d5862,#8f9ba6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+.page{padding:18px max(2vw,12px) 24px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.cap{width:100%;max-width:1816px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between}
+.cap h1{font:600 22px/1.1 Barlow;margin:0}.cap p{margin:0;color:var(--mut);font-size:14px}
+.cap .lnk{background:none;border:1px solid currentColor;border-radius:8px;padding:6px 12px;font-size:14px;color:var(--mut)}
+.stage{width:100%;max-width:1816px;position:relative}
+.panel{position:absolute;left:0;top:0;width:1816px;height:990px;transform-origin:0 0;border-radius:28px;padding:40px;display:flex;gap:44px;
+ background:radial-gradient(120% 90% at 30% 0%,#40464c,#2a2e32 60%,#222528);box-shadow:0 30px 60px -20px #0008,inset 0 1px 0 #ffffff24,inset 0 -2px 0 #0006}
+.screw{position:absolute;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#9aa0a6,#4b5056);box-shadow:inset 0 0 0 1px #0005}
+.screw::after{content:"";position:absolute;left:3px;right:3px;top:7px;height:2px;background:#2a2d30;transform:rotate(35deg)}
+.lcol{width:1352px;display:flex;flex-direction:column;gap:26px}
+.bezel{width:1352px;height:792px;padding:36px;border-radius:22px;background:linear-gradient(#17191b,#0e0f10);box-shadow:inset 0 0 0 2px #000,0 2px 0 #ffffff14;position:relative}
+.bezel .brand{position:absolute;bottom:9px;left:0;right:0;text-align:center;font-size:12px;letter-spacing:.04em;color:#6c737a}
+.fkeys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:1280px;margin-left:36px}
+.fk{justify-self:center;width:150px;height:66px;border-radius:12px;border:0;background:linear-gradient(#5a6168,#3a3f44);box-shadow:0 4px 0 #1c1f22,inset 0 1px 0 #ffffff30;color:#e7ebee;font:700 22px Barlow Condensed;display:flex;align-items:center;justify-content:center;gap:10px}
+.fk:active,.fk.dn{transform:translateY(3px);box-shadow:0 1px 0 #1c1f22,inset 0 1px 0 #ffffff30}
+.fk i{width:10px;height:10px;border-radius:50%;background:#2b3a2f}.fk.on i{background:#7dffa8;box-shadow:0 0 8px #7dffa8}
+.rcol{width:340px;display:flex;flex-direction:column;gap:18px}
+.blk{border-radius:16px;background:#1f2225;box-shadow:inset 0 2px 6px #0007,0 1px 0 #ffffff12;padding:14px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.lbl{font:600 14px Barlow Condensed;letter-spacing:.06em;color:#c9ced3;text-transform:uppercase}
+/* TOTAL STOP */
+.es{position:relative;width:186px;height:186px}
+.es svg.plate{position:absolute;inset:0}
+.mush{position:absolute;left:38px;top:38px;width:110px;height:110px;border-radius:50%;border:0;background:radial-gradient(circle at 38% 30%,#ff7a6e,#d4201a 55%,#8e0f0b);box-shadow:0 10px 0 #6b0906,0 14px 18px #000a;transition:transform .12s,box-shadow .12s}
+.mush.dn{transform:translateY(8px) scale(.97);box-shadow:0 2px 0 #6b0906,0 4px 8px #000a}
+/* RFID */
+.rfid{width:100%;display:flex;gap:14px;align-items:center}
+.rpad{width:96px;height:96px;flex:none;border-radius:14px;border:0;background:linear-gradient(#2c3034,#1b1d20);box-shadow:inset 0 0 0 2px #3b4146;display:grid;place-items:center;position:relative}
+.rpad .ring{position:absolute;inset:6px;border-radius:10px;box-shadow:inset 0 0 0 2px #2d4a5e}
+.rpad.ok .ring{box-shadow:inset 0 0 0 2px #46c6ff,0 0 14px #46c6ff88}
+.rpad.read .ring{animation:blink .35s 3}
+.cards{display:flex;flex-direction:column;gap:6px;flex:1}
+.card{border:0;border-radius:8px;padding:7px 10px;background:#2b2f33;color:#dfe4e8;text-align:left;font-size:14px;display:flex;justify-content:space-between;gap:6px}
+.card small{color:#9aa4ad}.card.sel{background:#16384c;box-shadow:inset 0 0 0 1px #46c6ff}
+/* Kolečko */
+.wheel{position:relative;width:250px;height:250px}
+.wheel svg.leds{position:absolute;inset:0}
+.knob{position:absolute;left:45px;top:45px;width:160px;height:160px;border-radius:50%;border:0;touch-action:none;
+ background:radial-gradient(circle at 40% 30%,#6a7178,#2c3034 70%);box-shadow:0 8px 16px #000b,inset 0 1px 0 #ffffff40}
+.knob .grip{position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(#0000 0 6deg,#0003 6deg 9deg)}
+.knob .cap2{position:absolute;inset:26px;border-radius:50%;background:radial-gradient(circle at 40% 30%,#5b6268,#33383c);box-shadow:inset 0 2px 4px #0006}
+.knob .dot{position:absolute;left:76px;top:14px;width:8px;height:20px;border-radius:4px;background:#e9eef2;box-shadow:0 0 6px #fff8}
+.knob:focus-visible{outline:3px solid #46c6ff;outline-offset:6px}
+.modes{display:flex;gap:6px}
+.modes button{border:0;border-radius:8px;padding:6px 10px;background:#2b2f33;color:#cfd5da;font-size:13px}
+.modes button.sel{background:#16384c;box-shadow:inset 0 0 0 1px #46c6ff;color:#fff}
+/* Hlavní tlačítka */
+.btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%}
+.pb{display:flex;flex-direction:column;align-items:center;gap:8px}
+.lamp{width:84px;height:84px;border-radius:50%;border:0;padding:0;position:relative;
+ background:radial-gradient(circle at 50% 50%,#c9ced3,#7d848a 60%,#4a4f54);box-shadow:0 6px 10px #000a}
+.lamp span{position:absolute;inset:9px;border-radius:50%;transition:transform .08s}
+.lamp:active span{transform:scale(.94)}
+.lamp.g span{background:radial-gradient(circle at 40% 30%,#4c8a5c,#1f4a2a)}.lamp.g.lit span{background:radial-gradient(circle at 40% 30%,#c8ffd6,#2ee06a 45%,#139840);box-shadow:0 0 22px #2ee06a}
+.lamp.w span{background:radial-gradient(circle at 40% 30%,#4a4f54,#1a1c1e)}.lamp.w.lit span{background:radial-gradient(circle at 40% 30%,#fff,#d9dde0 50%,#9ea4a9);box-shadow:0 0 18px #fff8}
+.lamp.b span{background:radial-gradient(circle at 40% 30%,#3e5d80,#18293d)}.lamp.b.lit span{background:radial-gradient(circle at 40% 30%,#d7ecff,#3a9bff 45%,#1660c4);box-shadow:0 0 22px #3a9bff}
+.lamp.blink span{animation:lampb 1s steps(1) infinite}
+@keyframes lampb{50%{filter:brightness(.35);box-shadow:none}}
+@keyframes blink{50%{opacity:.2}}
+/* Displej */
+.scr{width:1280px;height:720px;background:#0f1419;color:#e6edf3;display:grid;grid-template-columns:96px 1fr;grid-template-rows:14px 56px 1fr 64px;overflow:hidden;position:relative;font-size:18px;
+ --sf:#18212a;--sf2:#212c37;--ln:#2c3a47;--mu:#97a7b7;--ac:#46c6ff;--ok:#33c774;--wa:#f2b233;--er:#ff5e57}
+.top{grid-column:1/3;display:flex;align-items:center;gap:16px;padding:0 16px 0 20px;background:#141b22;border-bottom:1px solid var(--ln)}
+.mach b{font:700 24px Barlow Condensed;display:block;line-height:1}.mach span{font-size:13px;color:var(--mu)}
+.pill{padding:7px 14px;border-radius:999px;font:700 18px Barlow Condensed;letter-spacing:.03em;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.pill i{width:10px;height:10px;border-radius:50%;background:currentColor}
+.st-ready{background:#16301f;color:#9fe3b8}.st-material{background:#123a66;color:#a9d0ff}.st-run{background:#11391f;color:#5ee58f}.st-stop{background:#2a3139;color:#c4ccd4}
+.st-error{background:#4a1514;color:#ff8a84}.st-estop{background:#e02b23;color:#fff;animation:pulse 1.3s ease-in-out infinite}.st-estopr{background:#e02b23;color:#fff}.st-off{background:#2a3139;color:#97a7b7}
+.tinfo{font-size:15px;color:var(--mu);white-space:nowrap}.tinfo b{color:#e6edf3;font-weight:600}
+.sp{flex:1}
+.band{grid-column:1/3}.b-run{background:repeating-linear-gradient(-45deg,#2ee06a 0 14px,#27cf61 14px 28px);background-size:39.6px 100%;animation:bandm 8s linear infinite;box-shadow:0 0 14px #2ee06a66;position:relative;z-index:1}
+@keyframes bandm{to{background-position:39.6px 0}}
+.b-error{background:#e02b23;animation:blink 1s steps(1) infinite}.b-estop{background:#ff3b30;animation:pulse 1.3s ease-in-out infinite}.b-estopr{background:#e02b23}@keyframes pulse{50%{opacity:.25}}.b-ready{background:#1f7a44}.b-material{background:#2f7fe0;animation:pulse 3s ease-in-out infinite}.b-stop{background:#5a6570}.b-off{background:#2a3139}
+.roll{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,#0000,#000 5%,#000 95%,#0000);mask-image:linear-gradient(90deg,#0000,#000 5%,#000 95%,#0000)}
+.rtrack{display:flex}.ri{flex:0 0 calc(100% / var(--n));padding:0 3px}.ri div{transition:background .7s,box-shadow .7s}.ri b,.ri small{transition:color .7s}.rtrack.notr .ri div,.rtrack.notr .ri b,.rtrack.notr .ri small{transition:none}
+.ri .pb{display:none}.ri.c .pb{display:block}.ri.p small::before{content:'✓ '}.ri.c small::after{content:' · probíhá'}.ri.w small::after{content:' · další'}
+.ri div{height:72px;border-radius:10px;background:var(--sf2);padding:8px 10px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.ri small{font-size:12px;color:var(--mu)}.ri b{font-size:15px;font-weight:600;color:#aab7c4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ri.p b{color:#6f8193}.ri.c div{background:#11391f;box-shadow:inset 0 0 0 2px #33c774}.ri.c b{color:#bff7d4;font-size:17px}.ri.c small{color:#7ff0ab}
+.ri.w div{background:#18324a;box-shadow:inset 0 0 0 2px #46c6ff}.ri.w b{color:#e6edf3}
+.ri .pb{height:5px;border-radius:3px;background:#0b2a17;margin-top:4px;overflow:hidden}.ri .pb i{display:block;height:100%;background:#33c774}
+.dtab{border:0;border-radius:10px;min-height:48px;background:var(--sf2);text-align:left;padding:6px 10px;font-size:15px;display:flex;gap:8px;align-items:center}
+.dtab b{font:700 18px Barlow Condensed;background:#34495c;border-radius:6px;padding:1px 7px}.dtab.sel{background:#16384c;box-shadow:inset 0 0 0 1px var(--ac)}.dtab.sel b{background:var(--ac);color:#0f1419}
+.loc{display:flex;gap:8px;align-items:center;background:#16212b;border-radius:10px;padding:8px 12px;font-size:15px;color:var(--mu)}.loc b{color:#e6edf3;font-weight:600}
+.sens{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
+.sens div{display:flex;align-items:center;gap:8px;font-size:14px;padding:5px 0;border-top:1px solid #222e39}.sens b{font-weight:700;width:36px;flex:none}.sens em{font-style:normal;color:var(--mu);margin-left:auto;font-size:12px}
+.sl{fill:#2a3540}.sl.on{fill:#33c774}
+.belt{height:34px;border-radius:6px;background:repeating-linear-gradient(90deg,#3c4f61 0 14px,#26333f 14px 28px)}
+.belt.f{animation:beltm .5s linear infinite}.belt.r{animation:beltm .5s linear infinite reverse}@keyframes beltm{to{background-position:28px 0}}
+.ctr{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ovl{position:absolute;left:96px;right:0;top:70px;bottom:64px;z-index:6;background:#0b1015cc;display:grid;place-items:center}
+.ovc{background:#18232e;border:1px solid var(--ln);border-radius:16px;padding:20px 24px;width:580px;display:flex;flex-direction:column;gap:7px;box-shadow:0 20px 50px #000c}
+.ovh{display:flex;gap:10px;align-items:center;margin-bottom:6px}.ovh b{font:700 28px Barlow Condensed}
+.ckr{display:flex;align-items:center;gap:12px;min-height:44px;padding:4px 10px;border-radius:10px;background:#1b2530;font-size:17px}.ckr span{flex:1}
+.ckr i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;background:#26323e;color:var(--mu);flex:none}
+.ckr.ok i{background:#11391f;color:#5ee58f}.ckr.bad{background:#2a1517}.ckr.bad i{background:#4a1514;color:#ff8a84}.ckr.run{background:#16384c}.ckr.run i{border:3px solid #46c6ff;border-top-color:transparent;animation:spin .8s linear infinite;background:none}@keyframes spin{to{transform:rotate(360deg)}}
+.diag{display:flex;align-items:center;gap:10px;background:#16212b;border-radius:10px;padding:5px 6px 5px 14px;font-size:15px;color:var(--mu);min-height:48px;white-space:nowrap}.diag b{color:#e6edf3;font:700 18px Barlow Condensed;background:#26323e;border-radius:6px;padding:1px 8px}.diag span:nth-of-type(2){color:#e6edf3;overflow:hidden;text-overflow:ellipsis}.diag em{font-style:normal;margin-left:auto;font-variant-numeric:tabular-nums}.diag.er{background:#3a1413;color:#ffb3ae}
+.albar{position:absolute;left:112px;right:16px;bottom:74px;z-index:5;border:0;border-radius:12px;background:#b3261e;color:#fff;display:flex;align-items:center;gap:12px;padding:0 16px;height:48px;font-size:16px;box-shadow:0 8px 24px #000a;text-align:left}.albar.w{background:#8a6410}.albar.m{background:#1d5fae}.albar b{font:700 20px Barlow Condensed}.albar em{font-style:normal;margin-left:auto;opacity:.9;font-size:14px}
+.np{width:380px}.npd{font:600 46px Barlow Condensed;background:#0f1419;border:1px solid var(--ln);border-radius:10px;padding:4px 14px;text-align:right}.npd small{font-size:20px;color:var(--mu);margin-left:6px}.npd.bad{border-color:#ff5e57;color:#ff8a84}
+.npk{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.npk button{height:52px;border:0;border-radius:10px;background:#26323e;color:#e6edf3;font:600 24px Barlow}.npk button:active{background:#3a4c5e}
+.valb{border:1px solid #3a4a5a;background:#0f1419;border-radius:8px;color:#e6edf3;font:600 22px Barlow Condensed;padding:2px 10px;min-width:84px;text-align:right;min-height:38px}
+.mrow{display:grid;grid-template-columns:minmax(0,1fr) 200px 120px;gap:14px;align-items:center;padding:7px 10px;border-radius:10px;background:#1b2530;cursor:pointer}.mrow.sel{background:#16384c;box-shadow:inset 0 0 0 1px var(--ac)}
+.mc{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid #222e39;font-size:15px}.mc span{color:var(--mu)}
+table.t.lt td{padding:2px 8px;font-size:15px}table.t.lt th{padding:2px 8px 4px}.sw2{width:28px;height:28px;border-radius:50%;border:2px solid #0006;padding:0}.sw2.on{outline:3px solid #fff;outline-offset:1px}
+.ledbar{position:absolute;top:11px;left:70px;right:70px;height:16px;border-radius:8px;background:#0b0c0d;box-shadow:inset 0 1px 3px #000;padding:3px 8px}#ledstrip{display:flex;gap:3px;height:100%}#ledstrip i{flex:1;border-radius:3px;background:#111}
+.b-stopping{background:repeating-linear-gradient(-45deg,#2ee06a 0 14px,#27cf61 14px 28px);background-size:39.6px 100%;animation:bandm 8s linear infinite,stopfade 2.4s ease-in-out infinite}@keyframes stopfade{50%{filter:saturate(.2) brightness(1.4) hue-rotate(-70deg)}}.st-stopping{background:#3a2e12;color:#f2c260}.inp{height:46px;border-radius:10px;border:1px solid var(--ln);background:#0f1419;color:#e6edf3;font:17px Barlow;padding:0 12px;min-width:0}.inp:disabled{opacity:.5}.inp.bad{border-color:var(--er);box-shadow:0 0 0 1px var(--er)}
+.nf{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu)}
+.stp{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--sf2);border-radius:12px;padding:8px 4px}.stp span{font-size:13px;color:var(--mu)}.stp b{font:700 34px Barlow Condensed}.stp button{width:100%;min-height:46px;border:0;border-radius:9px;background:#2a3846;color:#e6edf3;font-size:18px}.stp button:disabled{opacity:.35}
+.opt{display:flex;align-items:center;gap:12px;border:0;border-radius:10px;background:var(--sf2);color:#dbe3ea;min-height:46px;padding:0 14px;font-size:16px;text-align:left}.opt i{width:20px;height:20px;border-radius:50%;border:2px solid #5d6c7a;flex:none}.opt.chk i{border-radius:5px}.opt.sel i{border-color:var(--ac);background:radial-gradient(var(--ac) 45%,transparent 50%)}.opt.chk.sel i{background:var(--ac)}.opt:disabled{opacity:.6}
+.wrow{display:flex;align-items:center;gap:12px;border:0;border-radius:10px;background:var(--sf2);color:#dbe3ea;min-height:50px;padding:0 14px;font-size:17px}.wrow.sel{background:#16384c;box-shadow:inset 0 0 0 1px var(--ac)}.wrow em{font-style:normal;font-size:13px;color:var(--mu)}.wrow em.ok{color:#5ee58f}
+.wbar{display:inline-flex;align-items:flex-end;gap:2px;height:20px}.wbar i{width:4px;border-radius:1px;background:#3a4856}.wbar i.on{background:#dbe3ea}
+.tbtn.pwr{display:inline-flex;align-items:center;gap:8px}.tbtn.pwr i{width:12px;height:12px;border-radius:50%;background:#5d6c7a}.tbtn.pwr.on{background:#14402a;box-shadow:inset 0 0 0 1px #2e8a55}.tbtn.pwr.on i{background:var(--ok);box-shadow:0 0 8px #33c774}
+.xpc{background:var(--sf2);border-radius:10px;padding:6px 10px;display:flex;flex-direction:column;gap:5px}
+.locr{display:flex;align-items:center;gap:10px;flex-wrap:nowrap}.locr .loc{flex:1;min-width:0}.stcs{display:flex;gap:6px;margin-left:auto;flex:none}
+.stc{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px 0 9px;border-radius:15px;background:#18212b;border:1px solid var(--ln);font-size:13px;white-space:nowrap}.stc i{width:8px;height:8px;border-radius:50%;background:#5d6c7a}.stc small{font-size:12px;color:var(--mu)}.stc b{font-weight:600;color:#e6edf3}
+.stc.ok i{background:var(--ok);box-shadow:0 0 6px #33c77488}.stc.wa i{background:var(--wa);box-shadow:0 0 6px #f2b23388}.stc.wa{border-color:#6b5518}.stc.er i{background:var(--er)}.stc.er{border-color:#7a2a26}
+.b-homing{background:repeating-linear-gradient(-45deg,#e6edf3 0 14px,#b9c4cf 14px 28px);background-size:39.6px 100%;animation:bandm 3s linear infinite}.st-homing{background:#2a3139;color:#e6edf3}
+.chip.on{box-shadow:inset 0 0 0 1px var(--ac)}
+.umenu{position:absolute;top:66px;right:84px;width:340px;z-index:7;background:#18232e;border:1px solid var(--ac);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 18px 40px #000b;animation:kbin2 .15s ease-out}
+.umenu b{display:block;font:700 22px Barlow Condensed}.umenu span{font-size:14px;color:var(--mu)}@keyframes kbin2{from{opacity:0;transform:translateY(-6px)}}
+.lgask{position:absolute;left:96px;right:0;top:70px;bottom:64px;display:grid;place-items:center;pointer-events:none;z-index:4;background:#0f141988}
+.lgask div{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;background:#18324a;border:2px solid var(--ac);border-radius:18px;padding:26px 40px;color:#cfeaff;animation:lgp 1.2s ease-in-out infinite}
+.lgask b{font:700 34px Barlow Condensed;color:#fff}.lgask span{font-size:18px;max-width:420px}
+@keyframes lgp{0%,100%{box-shadow:0 0 0 0 #46c6ff00;transform:scale(1)}50%{box-shadow:0 0 0 14px #46c6ff33,0 0 40px #46c6ff66;transform:scale(1.03)}}
+.rpad.ask .ring{animation:lgr 1.2s ease-in-out infinite}@keyframes lgr{50%{box-shadow:inset 0 0 0 3px #46c6ff,0 0 22px #46c6ff}}
+#kb{position:absolute;left:0;right:0;bottom:0;z-index:6;background:#0b1015f5;border-top:1px solid var(--ac);padding:10px 16px 12px;display:flex;flex-direction:column;gap:6px;box-shadow:0 -12px 30px #000a;animation:kbin .22s ease-out}
+@keyframes kbin{from{transform:translateY(100%)}}
+.kbp{display:flex;align-items:center;gap:12px;background:#16212b;border-radius:10px;padding:6px 12px;margin-bottom:2px}.kbp span{font-size:13px;color:var(--mu);white-space:nowrap}.kbp b{font:600 22px Barlow;min-height:28px;flex:1}
+.caret{display:inline-block;width:2px;height:22px;background:var(--ac);vertical-align:-4px;margin-left:2px;animation:blink 1s steps(1) infinite}
+.kr{display:flex;gap:6px;justify-content:center}
+#kb button{flex:1;height:46px;border:0;border-radius:8px;background:#26323e;color:#e6edf3;font:500 21px Barlow;box-shadow:0 2px 0 #0008}
+#kb button:active{background:#3a4c5e}#kb button.w{flex:1.6;font-size:17px}#kb button.on{background:#1f5f86}#kb .spc{flex:6;font-size:15px;color:var(--mu)}#kb .ok{background:#1f5f86}
+.cyr{display:grid;grid-template-columns:44px 172px minmax(0,1fr) 132px;gap:12px;align-items:center;padding:4px 10px;border-radius:10px;background:#1b2530;cursor:pointer}.cyr.sel{background:#16384c;box-shadow:inset 0 0 0 1px var(--ac)}
+.cyid{font:700 20px Barlow Condensed;background:#f2b233;color:#0f1419;border-radius:6px;text-align:center;padding:2px 0}
+.trl{display:flex;justify-content:space-between;font-size:13px;color:#c9d4de}.trl span{display:flex;gap:6px;align-items:center}.trl .led{width:12px;height:12px}
+.trb{height:14px;border-radius:7px;background:#2f7fc1;margin:5px 0 3px;display:flex;overflow:hidden}.trb i{display:block;height:100%;width:0;background:#f2994a;box-shadow:2px 0 0 #0f1419}
+.trb.mv i{background:repeating-linear-gradient(-45deg,#f2994a 0 8px,#d97c2b 8px 16px);background-size:22.6px 100%;animation:trm .6s linear infinite}.trb.slow{outline:2px solid #f2b233}@keyframes trm{to{background-position:22.6px 0}}
+.led.on.cb,.led.on.co{background:var(--ok);box-shadow:0 0 8px #33c77499}
+.trt{font-size:12px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tog{min-height:46px;padding:0 10px;font-size:15px}
+.dl{font-size:13px;color:var(--mu);margin-top:4px}.dl.up{color:#5ee58f}.dl.dn{color:#f2b233}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.hb{margin:8px 0}.hb.s{margin:4px 0}.hb.s .hbl{font-size:14px;margin-bottom:3px}.hb.s .bar{height:8px!important}
+input[type=range]{accent-color:#46c6ff;height:30px}.hbl{display:flex;justify-content:space-between;font-size:15px;margin-bottom:5px}.hbl b{white-space:nowrap}
+.hl{display:flex;flex-direction:column;background:#1b2530;border-radius:10px;padding:8px 12px}.hl span{font-size:13px;color:var(--mu)}.hl b{font-size:16px}
+.ck{width:40px;height:34px;border-radius:8px;border:1px solid #3a4a5a;background:#1b2530;color:#7ff0ab;font-weight:700;font-size:18px}.ck.on{background:#11391f;border-color:#33c774}.ck[disabled]{cursor:not-allowed;opacity:.8}
+.pm td{padding:4px 8px;font-size:15px}
+.chart .col i.nk{background:#f2994a;width:70%}
+.chip{border:0;border-radius:10px;background:var(--sf2);padding:8px 12px;display:flex;align-items:center;gap:8px;font-size:15px;white-space:nowrap}
+.chip.al{background:#4a1514;color:#ffb3ae}.chip.wa{background:#433411;color:#ffd77a}.chip.ma{background:#123a66;color:#a9d0ff}
+.clock{font:600 22px Barlow Condensed;min-width:62px;text-align:right}
+nav.rail{background:#121920;border-right:1px solid var(--ln);display:flex;flex-direction:column;padding:8px;gap:6px}
+nav.rail button{border:0;background:none;border-radius:12px;height:72px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:13px;color:var(--mu);position:relative}
+nav.rail button.sel{background:var(--sf2);color:#fff;box-shadow:inset 3px 0 0 var(--ac)}
+nav.rail button .bd{position:absolute;top:10px;right:12px;min-width:20px;height:20px;border-radius:10px;background:var(--er);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 5px}
+nav.rail button[disabled]{opacity:.45}
+main.cnt{padding:16px;overflow:hidden;position:relative}main.cnt.hasbar{padding-bottom:70px}
+.soft{grid-column:1/3;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#141b22;border-top:1px solid var(--ln)}
+.soft button{border:0;border-radius:0;background:none;font-family:inherit;cursor:pointer;transition:background .15s;display:flex;align-items:center;justify-content:center;gap:10px;font-size:16px;border-left:1px solid var(--ln);color:#dbe3ea}
+.soft button:first-child{border-left:0}.soft button:active{background:#1f3a4f}.soft button.on{background:#16384c;box-shadow:inset 0 2px 0 var(--ac)}.soft button b{font:700 15px Barlow Condensed;background:#2c3a47;border-radius:6px;padding:2px 7px;color:#fff}
+.soft button.off{color:#5d6c7a}
+.card2{background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:14px 16px}
+.h2{font:600 15px Barlow;color:var(--mu);margin:0 0 8px}
+.big{font:600 44px/1 Barlow Condensed}.big small{font-size:22px;color:var(--mu);margin-left:4px}
+.bar{height:10px;border-radius:5px;background:#26323e;overflow:hidden}.bar i{display:block;height:100%;border-radius:5px;background:var(--ac)}
+.tbtn{border:0;border-radius:10px;min-height:48px;padding:0 16px;background:#2a3846;color:#e6edf3;font-size:16px;font-weight:600}
+.tbtn.pri{background:#1f5f86}.tbtn.sm{min-height:44px;padding:0 12px;font-size:15px}.tbtn[disabled]{opacity:.4;cursor:not-allowed}
+.tbtn.on{background:#1f5f86;box-shadow:inset 0 0 0 1px var(--ac)}
+.led{width:14px;height:14px;border-radius:50%;background:#2a3540;flex:none;box-shadow:inset 0 0 0 1px #0006}
+.led.on{background:var(--ok);box-shadow:0 0 8px #33c77499}.led.wa{background:var(--wa)}.led.er{background:var(--er)}
+.msg{border-radius:12px;padding:12px 16px;display:flex;align-items:center;gap:12px;font-size:19px;font-weight:600}
+.msg.i{background:#18324a;color:#cfeaff}.msg.ok{background:#123522;color:#a8f0c4}.msg.er{background:#4a1514;color:#ffd0cc}.msg.wa{background:#433411;color:#ffe3a3}.msg.ma{background:#123a66;color:#cfe4ff}.msg.n{background:#222c36;color:#dbe3ea}
+.steps{display:flex;gap:6px}.steps div{flex:1;text-align:center;padding:8px 4px;border-radius:8px;background:var(--sf2);font-size:14px;color:var(--mu)}
+.steps div.on{background:#11391f;color:#7ff0ab;box-shadow:inset 0 0 0 1px #33c774}
+table.t{width:100%;border-collapse:collapse;font-size:16px}
+table.t th{font-weight:500;color:var(--mu);text-align:left;padding:6px 8px;border-bottom:1px solid var(--ln);font-size:14px}
+table.t td{padding:8px;border-bottom:1px solid #222e39}
+table.t tr.sel td{background:#16384c}
+table.t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sev{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:14px;white-space:nowrap}
+.sev.e{color:#ff8a84}.sev.w{color:#ffd166}.sev.m{color:#6fb4ff}.sev.i{color:#b8c4cf}
+.toast{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);background:#e6edf3;color:#0f1419;padding:10px 18px;border-radius:10px;font-weight:600;font-size:17px;box-shadow:0 10px 30px #000a;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1}
+.whud{position:absolute;right:24px;top:84px;background:#0b1015ee;border:1px solid var(--ac);border-radius:14px;padding:10px 16px;opacity:0;transition:opacity .25s;pointer-events:none;min-width:200px}
+.whud.show{opacity:1}.whud small{display:block;color:var(--mu);font-size:13px}.whud b{font:600 34px Barlow Condensed}
+.lock{position:absolute;inset:0;background:#0f1419e6;display:grid;place-items:center;text-align:center;z-index:3}
+.cyl{height:12px;border-radius:6px;background:#26323e;position:relative}.cyl i{position:absolute;top:0;bottom:0;left:0;border-radius:6px;background:#5a6f84}
+.chart{position:relative;flex:1;min-height:200px;display:flex;align-items:flex-end;gap:10px;padding:0 0 26px 34px;border-bottom:0}
+.chart .col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
+.chart .col i{display:block;width:70%;border-radius:4px 4px 0 0;background:#4a9fd6;min-height:2px}
+.chart .col.cur i{background:var(--ac)}
+.chart .col span{position:absolute;bottom:-24px;font-size:13px;color:var(--mu);white-space:nowrap}
+.chart .col em{font-style:normal;font-size:13px;color:#c9d4de;margin-bottom:4px}
+.chart .tgt{position:absolute;left:34px;right:0;border-top:2px dashed #8b98a6;pointer-events:none}
+.chart .tgt span{position:absolute;right:0;top:-20px;font-size:12px;color:#aab6c2}
+.chart .ax{position:absolute;left:0;font-size:12px;color:var(--mu)}
+.chart .col:hover i{filter:brightness(1.25)}
+.tip{position:absolute;bottom:calc(100% + 6px);background:#e6edf3;color:#0f1419;font-size:13px;padding:4px 8px;border-radius:6px;white-space:nowrap;display:none;z-index:2}
+.chart .col:hover .tip{display:block}
+.seg{display:inline-flex;background:var(--sf2);border-radius:10px;padding:3px}.seg button{border:0;background:none;border-radius:8px;padding:8px 14px;font-size:15px;color:var(--mu);min-height:40px}.seg button.sel{background:#1f5f86;color:#fff}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="page">
+ <div class="cap">
+  <h1>Ovládací panel stroje – náhled UX (reTerminal 10″, 1280 × 720)</h1>
+  <p>Přiložte kartu (RFID vpravo), stiskněte START. Kolečko točte tažením myší, kolečkem myši nebo šipkami. <button class="lnk" id="matl">Došel materiál</button> <button class="lnk" id="fault">Vyvolat poruchu</button></p>
+ </div>
+ <div class="stage" id="stage">
+  <div class="panel" id="panel">
+   <i class="screw" style="left:14px;top:14px"></i><i class="screw" style="right:14px;top:14px"></i><i class="screw" style="left:14px;bottom:14px"></i><i class="screw" style="right:14px;bottom:14px"></i>
+   <div class="ledbar" id="ledglow" aria-hidden="true"><div id="ledstrip"></div></div>
+   <div class="lcol">
+    <div class="bezel"><div class="scr" id="scr"></div><div class="brand">reTerminal DM · 10.1″</div></div>
+    <div class="fkeys" id="fkeys"></div>
+   </div>
+   <div class="rcol">
+    <div class="blk" style="padding:10px">
+     <div class="es">
+      <svg class="plate" viewBox="0 0 186 186" aria-hidden="true"><defs><path id="arc" d="M93,93 m-78,0 a78,78 0 1,1 156,0"/></defs>
+       <circle cx="93" cy="93" r="92" fill="#f5c400"/><circle cx="93" cy="93" r="92" fill="none" stroke="#0003" stroke-width="2"/>
+       <text font-family="Barlow Condensed" font-weight="700" font-size="15" fill="#1a1a1a" letter-spacing="1.5"><textPath href="#arc" startOffset="50%" text-anchor="middle">TOTAL STOP</textPath></text></svg>
+      <button class="mush" id="estop" aria-label="TOTAL STOP – nouzové zastavení"></button>
+     </div>
+     <div class="lbl" id="esl">Stiskem zastavit · znovu odjistit</div>
+    </div>
+    <div class="blk">
+     <div class="rfid">
+      <button class="rpad" id="rpad" aria-label="RFID čtečka – odhlásit">
+       <span class="ring"></span>
+       <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#9fb3c4" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 8.5a8 8 0 0 1 0 7M9.5 6a12 12 0 0 1 0 12M13 4a16 16 0 0 1 0 16"/><circle cx="3.5" cy="12" r="1.3" fill="#9fb3c4"/></svg>
+      </button>
+      <div class="cards" id="cards"></div>
+     </div>
+     <div class="lbl">RFID přihlášení obsluhy</div>
+    </div>
+    <div class="blk" style="gap:6px">
+     <div class="wheel">
+      <svg class="leds" id="leds" viewBox="0 0 250 250" aria-hidden="true"></svg>
+      <button class="knob" id="knob" aria-label="Otočné kolečko"><span class="grip"></span><span class="cap2"></span><span class="dot"></span></button>
+     </div>
+     <div class="modes" id="modes"></div>
+     <div class="lbl">Motorizované kolečko</div>
+    </div>
+    <div class="btns">
+     <div class="pb"><button class="lamp g" id="bStart" aria-label="START"><span></span></button><div class="lbl">Start</div></div>
+     <div class="pb"><button class="lamp w" id="bStop" aria-label="STOP"><span></span></button><div class="lbl">Stop</div></div>
+     <div class="pb"><button class="lamp b" id="bAck" aria-label="Kvitace"><span></span></button><div class="lbl">Kvitace</div></div>
+    </div>
+   </div>
+  </div>
+ </div>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const IC={
+ home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+ wrench:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L3 17.7V21h3.3l6.3-6.3a4 4 0 0 0 5.1-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
+ chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+ list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+ bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+ dial:'<circle cx="12" cy="12" r="8"/><path d="M12 12l4-4"/>',
+ warn:'<path d="M12 3l10 18H2zM12 10v5M12 18h.01"/>',
+ box:'<path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>',
+ lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+ err:'<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>'
+};
+const ic=(n,s=26)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+const USERS=[{id:'op',name:'Jana Horáková',role:'Obsluha',lvl:1,card:'04:A3:7F:21',last:'dnes 6:02'},{id:'se',name:'Tomáš Beneš',role:'Seřizovač',lvl:2,card:'04:9C:11:E8',last:'dnes 9:47'},{id:'mt',name:'Servisní technik',role:'Údržba',lvl:3,card:'04:55:B0:3D',last:'8. 12. 14:20'},{id:'ps',name:'Petr Svoboda',role:'Obsluha',lvl:1,card:'04:2E:6A:C9',last:'včera 22:01'},{id:'lk',name:'Lucie Králová',role:'Obsluha',lvl:1,card:'04:D1:08:5B',last:'včera 14:03'},{id:'md',name:'Martin Dvořák',role:'Obsluha',lvl:1,card:'04:77:F4:90',last:'9. 12. 13:58'}];
+const PAR=[['Tlak lisování','bar',2,8,.1],['Doba lisování','s',.2,5,.1],['Zdvih lisu','mm',10,120,.5],['Rychlost osy X','mm/s',10,300,5],['Poloha X lisování','mm',0,400,.5],['Doba ofuku','s',0,3,.1],['Velikost dávky','ks',1,5000,10],['Norma času cyklu','s',2,30,.1]];
+const REC=[
+ {id:'P01',name:'Pouzdro Ø32',v:[4.5,1.2,42,150,212.5,.4,500,6.2]},
+ {id:'P02',name:'Pouzdro Ø40',v:[5.2,1.4,48,150,212.5,.5,400,6.8]},
+ {id:'P03',name:'Příruba DN50',v:[6.8,2.1,64,120,180,.8,250,9.5]},
+ {id:'P04',name:'Čep 12×60',v:[3.2,.8,30,220,245,.3,1000,4.6]},
+ {id:'P05',name:'Kroužek 25 mm',v:[3.8,.9,26,200,230,.3,800,5.1]},
+ {id:'P06',name:'Zkušební cyklus',v:[2,.5,20,60,100,0,10,8]}];
+const AL={
+ E001:['e','TOTAL STOP aktivován','Nouzové tlačítko bylo stisknuto, pohony jsou bez energie.',['Odstraňte nebezpečí z pracovního prostoru.','Odjistěte TOTAL STOP otočením.','Stiskněte KVITACE.']],
+ E201:['e','Tlak vzduchu pod 5,0 bar','Tlakový spínač B01 hlásí nízký tlak, pneumatika by nedosáhla koncových poloh.',['Zkontrolujte přívod vzduchu a hlavní ventil.','Nastavte regulátor na 6 bar.','Stiskněte KVITACE.']],
+ E305:['e','Válec Y2 nedosáhl polohy B22 (2,0 s)','Lisovací válec nedojel do vysunuté polohy v časovém limitu.',['Zkontrolujte čidlo B22 a jeho kabel.','Zkontrolujte škrticí ventil a mechaniku válce.','Stiskněte KVITACE.']],
+ M110:['m','Došel materiál v zásobníku','Čidlo B40 nevidí kus v zásobníku. Stroj dokončil cyklus a čeká na doplnění.',['Doplňte zásobník polotovarů.','Stiskněte KVITACE – stroj pokračuje.']],
+ W115:['w','Zásobník kusů téměř prázdný','Čidlo B41 hlásí poslední kusy v zásobníku. Stroj pokračuje.',['Připravte polotovary k doplnění.']],
+ W402:['w','Teplota motoru M1 nad 70 °C','Servo osy X se přehřívá, výkon může být omezen.',['Zkontrolujte ventilátor rozvaděče.','Snižte rychlost osy X v receptuře.']],
+ I010:['i','Dávka dokončena','Byl vyroben požadovaný počet kusů.',['Odeberte přepravku, potvrďte novou dávku tlačítkem F2.']]};
+const SEVN={e:'Blokační chyba',w:'Neblokační chyba',m:'Materiál',i:'Info'};
+const STEPS=['Podání kusu','Přenos na lis','Upnutí kusu','Lisování','Uvolnění','Přenos na stůl','Otočení stolu','Kontrola','Vyhození'];
+const ST={material:'ČEKÁ NA MATERIÁL',stopping:'ZASTAVUJE',off:'NEPŘIHLÁŠEN',ready:'PŘIPRAVEN',run:'V CHODU',stop:'ZASTAVEN',error:'PORUCHA',estop:'TOTAL STOP',homing:'VÝCHOZÍ POLOHA'};
+let TOFF=0;const now=()=>new Date(Date.now()+TOFF);
+const hm=d=>d.toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'});
+const fmt=(v,st)=>st>=1?String(Math.round(v)):v.toLocaleString('cs-CZ',{minimumFractionDigits:st<.1?2:1,maximumFractionDigits:st<.1?2:1});
+const ago=m=>{const d=now();d.setMinutes(d.getMinutes()-m);return d};
+const S={user:null,state:'ready',estop:false,screen:'main',speed:80,prog:1,edit:REC.map(r=>r.v.slice()),selRec:1,selPar:0,xon:true,xpos:[['Podavač',20,'naučeno 2. 12.'],['Lis',212.5,'naučeno 2. 12.'],['Stůl',380,'naučeno 2. 12.']],cycles:0,ok:312,nok:4,prog0:0,step:0,ph:0,lastCyc:6.9,
+ alarms:[],hist:[{c:'M110',t:ago(214),st:'Odešlo'},{c:'E201',t:ago(171),st:'Kvitováno'},{c:'I010',t:ago(130),st:'Odešlo'},{c:'E305',t:ago(96),st:'Kvitováno'},{c:'W402',t:ago(41),st:'Odešlo'}],
+ alTab:'act',selAl:0,period:'shift',wOver:null,cyl:[0,0,0,0],cylT:[0,0,0,0],ax:120,axRef:true,jog:0,conv:false,light:true,single:false,drv:'PN',selCy:0,jogHz:10,stTab:'prod',rq:'',delAsk:null,selU:0,cardWait:false,y1:0,y1t:0,m1:0,hz:35,amp:0,xtgt:null,rang:0,rtgt:0,rref:true,rhome:false,homed:false,cyc:[0,0,0,0,0],errStep:null};
+let shownStep=-1;
+document.addEventListener('change',e=>{if(e.target.id==='recn'){if(!can('recipe'))return;const r=REC[S.selRec];r.name=e.target.value.trim()||r.name;toast(`Přejmenováno: ${r.id} ${r.name}`);render()}});
+const ROLE=()=>S.user?S.user.lvl:0;
+let toastT;
+function toast(t){const e=$('#toast');if(!e)return;e.textContent=t;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),2200)}
+function raise(c){if(S.alarms.some(a=>a.c===c))return;S.alarms.unshift({c,t:now(),ack:false});if(AL[c][0]==='e'){if(S.state==='run'){if(c==='E305')S.step=3;S.errStep=S.step}if(S.state==='homing'){S.state='stop';S.refRun=false;S.xtgt=null}if(S.state==='run'||S.state==='ready'||S.state==='stop')S.state='error'}render()}
+function ack(){
+ if(!S.alarms.length){toast('Žádná hlášení ke kvitaci');return}
+ if(S.user&&!can('ack'))return toast('Kvitaci poruch nemáte povolenou');S.errStep=null;
+ if(S.estop){toast('Nejprve odjistěte TOTAL STOP');S.alarms.forEach(a=>a.ack=true);render();return}
+ S.alarms.forEach(a=>S.hist.push({c:a.c,t:a.t,st:'Kvitováno'}));S.alarms=[];
+ if(S.state==='error'||S.state==='estop')S.state='stop';
+ toast('Hlášení kvitována');render();
+}
+function start(){
+ if(!S.user){S.loginAsk=true;clearTimeout(S.laT);S.laT=setTimeout(()=>{S.loginAsk=false;render()},5000);render();return}
+ if(S.state==='run'&&S.stopReq){S.stopReq=false;toast('Zastavení zrušeno – stroj pokračuje');render();return}
+ if(S.state==='run'||S.state==='homing')return;
+ if(!startConds().every(c=>c[1])){S.sc=true;render();return}
+ S.sc=false;dtClose();S.state='run';S.stopReq=false;S.errStep=null;render();
+}
+function stop(){if(S.state==='homing'){S.state='stop';S.refRun=false;S.xtgt=null;if(S.rhome){S.rhome=false;S.rtgt=S.rang}S.hm=null;toast('Najíždění do výchozí polohy přerušeno');render();return}if(S.state==='run'){if(S.stopReq)return toast('Stroj už zastavuje na konci cyklu – okamžitě zastaví jen TOTAL STOP');S.stopReq=true;toast('STOP: stroj dokončí cyklus a zastaví ve výchozí poloze');render()}}
+/* ---------- render ---------- */
+function autoMode(){return S.screen==='servis'?{PN:'step',M1:'pot',X1:'zero',R1:'step'}[S.drv]:({main:'pot',stat:'step',recept:'step',alarm:'step',users:'step',maint:'step',set:'step'})[S.screen]}
+function curMode(){return S.wOver||autoMode()}
+const isHz=()=>S.screen==='servis'&&S.drv==='M1';
+const potGet=()=>isHz()?S.hz*2:S.speed;
+function potSet(v){v=Math.max(0,Math.min(100,v));if(isHz())S.hz=Math.round(v/2);else S.speed=Math.round(v)}
+function wTarget(){const m=curMode();
+ if(m==='pot')return isHz()?['Frekvence M1',S.hz+' Hz']:['Rychlost (override)',S.speed+' %'];
+ if(m==='zero')return['Ruční posuv X1',fmt(S.ax,.1)+' mm'];
+ return({main:['Rychlost po 5 %',S.speed+' %'],servis:({PN:['Výběr válce',CY[S.selCy].id],R1:['Natočení R1 po 1°',fmt(((S.rtgt%360)+360)%360,1)+'°'],M1:['Frekvence M1 po 1 Hz',S.hz+' Hz'],X1:['Jemný posuv X1 po 0,5 mm',fmt(S.ax,.1)+' mm']})[S.drv],stat:['Období',{shift:'Směna',day:'Den',week:'Týden'}[S.period]],recept:[PAR[S.selPar][0],fmt(S.edit[S.selRec][S.selPar],PAR[S.selPar][4])+' '+PAR[S.selPar][1]],alarm:['Výběr hlášení',(S.selAl+1)+'.'],users:['Výběr uživatele',(USERS[S.selU]||USERS[0]).name],maint:['Výběr úkolu',(S.selM+1)+'/'+S.mt.length],set:S.setTab==='led'?['Stav LED',LEDS[S.selL][1]]:['Výběr uživatele',(USERS[S.selU]||USERS[0]).name]})[S.screen]}
+function header(){
+ const n=S.alarms.length,err=S.alarms.some(a=>AL[a.c][0]==='e'),mat=!err&&S.alarms.some(a=>AL[a.c][0]==='m');
+ const st=S.estop||S.state==='estop'?'estop':(!S.user&&S.state!=='error'?'off':S.state==='run'&&S.alarms.some(a=>AL[a.c][0]==='m')?'material':S.state==='run'&&S.stopReq?'stopping':S.state);
+ const [tl,tv]=wTarget();
+ const bc=st==="estop"&&!S.estop?"estopr":st;
+ return `<div class="band b-${bc}"></div><header class="top"><div class="mach"><b>JS-240</b><span>Lisovací automat</span></div>
+ <div class="pill st-${bc}"><i></i>${ST[st]}</div>
+ <div class="tinfo">Program<br><b>${REC[S.prog].id} ${REC[S.prog].name}</b></div><div class="sp"></div>
+ <div class="chip" title="Aktuální funkce kolečka">${ic('dial',20)}<span>${tl}: <b data-live="wv">${tv}</b></span></div>
+ ${n?`<button class="chip ${err?'al':mat?'ma':'wa'}" data-act="nav" data-arg="alarm">${ic(err?'err':mat?'box':'warn',20)}${n} ${n===1?'hlášení':'hlášení'}</button>`:''}
+ <button class="chip ${S.umenu?'on':''}" data-act="umenu" aria-label="Uživatel – menu">${ic('user',20)}${S.user?`<span>${S.user.name} <span style="color:var(--mu)">· ${S.user.role}</span></span>`:'<span style="color:var(--mu)">Nepřihlášen</span>'}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+ <div class="clock" data-live="clock">${hm(now())}</div></header>`}
+function rail(){const it=[['main','home','Hlavní'],['servis','wrench','Servis'],['maint','maint','Údržba'],['stat','chart','Statistika'],['recept','list','Receptury'],['alarm','bell','Hlášení'],['set','gear','Nastavení']];
+ return `<nav class="rail">${it.map(([k,i,l])=>`<button class="${S.screen===k?'sel':''}" data-act="nav" data-arg="${k}">${ic(i,30)}${l}${k==='alarm'&&S.alarms.length?`<span class="bd">${S.alarms.length}</span>`:''}</button>`).join('')}</nav>`}
+const FK={
+ main:[['Jeden cyklus','single'],['Výchozí poloha','homego'],['Nová dávka','batch'],['Důvod prostoje','dtr']],
+ maint:[['Potvrdit provedení','mdonesel'],['◀ Úkol','mprev'],['Úkol ▶','mnext'],['Hlášení','goal']],
+ servis:[],
+ stat:[['Výroba','st-prod'],['Pracovníci','st-wrk'],['OEE a ztráty','st-oee'],['Období','per']],
+ users:[['Přidat uživatele','uadd'],['Přiřadit kartu','ucard'],['◀ Uživatel','uprev'],['Uživatel ▶','unext']],
+ recept:[['◀ Parametr','pprev'],['Parametr ▶','pnext'],['Načíst do stroje','load'],['Uložit','save']],
+ alarm:[['Aktivní','tab-act'],['Historie','tab-hist'],['◀ Předchozí','aprev'],['Další ▶','anext']]};
+function fks(){if(S.screen==='set'){const t=S.setTab,c={led:['Náhled stavu','lprevsel'],users:['Přidat uživatele','uadd'],time:S.time.ntp?['Synchronizovat','f-tsync']:['Nastavit čas','f-tset'],net:S.net.tab==='eth'?['Použít nastavení','f-napply']:['Hledat sítě','f-wscan'],sys:['Hlavní obrazovka','f-main']}[t];return[['◀ Záložka','stab:-1'],['Záložka ▶','stab:1'],c,['Odhlásit','logoutf']]}if(S.screen!=='servis')return FK[S['screen']];const f={PN:[['Přepnout '+CY[S.selCy].id,'cyt'],['Výchozí poloha','cyhome']],M1:[['Vpřed ▶','m1:1'],['■ Stop','m1:0']],X1:[['Reference','xref'],['Najet na lis','xgo:'+S.xpos[1][1]]],R1:[['Krok −90°','r:-1'],['Krok +90°','r:1']]}[S.drv];return f.concat([['◀ Pohon','dprev'],['Pohon ▶','dnext']])}
+function soft(){return `<div class="soft">${fks().map((f,i)=>`<button data-fk="${i}" class="${(f[1]==='light'&&S.light)||(f[1]==='m1:1'&&S.m1===1)?'on':''}"><b>F${i+1}</b>${f[0]}</button>`).join('')}</div>`}
+function instr(){
+ if(S.estop)return['er','err','TOTAL STOP je stisknutý – odjistěte tlačítko a stiskněte KVITACE'];
+ if(S.state==='estop')return['er','err','TOTAL STOP uvolněn – stiskněte KVITACE'];
+ const e=S.alarms.find(a=>AL[a.c][0]==='e');if(e)return['er','err',`${e.c} ${AL[e.c][1]} – odstraňte příčinu a stiskněte KVITACE`];
+ const mm=S.alarms.find(a=>AL[a.c][0]==='m');if(mm)return['ma','box',`${AL[mm.c][1]} – doplňte a stiskněte KVITACE`];
+ if(S.dtR&&S.state!=='run')return['n','info',`Prostoj: ${DTR[S.dtR.k][0]} od ${hm(S.dtR.t)} · START ukončí prostoj`];
+ if(!S.user)return['n','user','Přiložte kartu ke čtečce RFID pro přihlášení'];
+ if(S.ok>=REC[S.prog].v[6])return['ma','box','Dávka dokončena – vyměňte přepravku, F3 zahájí novou dávku'];
+ if(S.state==='run'&&S.stopReq)return['n','info','Zastavuje po dokončení cyklu · START = pokračovat, okamžitě jen TOTAL STOP'];
+ if(S.state==='run')return['ok','info',S.single?'Probíhá jeden cyklus':'Automatický provoz – stroj běží'];
+ const w=S.alarms.find(a=>AL[a.c][0]==='w');if(w)return['wa','warn',`${AL[w.c][1]} – neblokační, stroj pokračuje`];
+ if(S.state==='homing')return['n','homeP','Probíhá uvádění do výchozí polohy…'];
+ if(!S.homed)return['n','homeP','Stroj není ve výchozí poloze – stiskněte F2 Výchozí poloha'];
+ return['n','info','Stroj připraven – stiskněte START'];
+}
+function press(){return `<svg viewBox="0 0 520 330" style="position:absolute;inset:10px;width:calc(100% - 20px);height:calc(100% - 20px)" aria-label="Schéma lisu" role="img">
+ <rect x="0" y="0" width="520" height="330" rx="12" fill="#121a22"/>
+ <rect x="150" y="18" width="220" height="40" rx="6" fill="#2b3946"/><rect x="236" y="58" width="48" height="40" fill="#34495c"/>
+ <rect x="120" y="18" width="28" height="282" rx="4" fill="#26333f"/><rect x="372" y="18" width="28" height="282" rx="4" fill="#26333f"/>
+ <g id="ram"><rect x="250" y="58" width="20" height="90" fill="#8da2b5"/><rect x="200" y="140" width="120" height="34" rx="4" fill="#5f7a92"/><rect x="200" y="140" width="120" height="5" fill="#9bb5cc"/></g>
+ <rect x="170" y="252" width="180" height="48" rx="4" fill="#3c4f61"/><rect x="170" y="252" width="180" height="5" fill="#6d879f"/>
+ <rect id="part" x="232" y="228" width="56" height="24" rx="3" fill="#f2b233"/>
+ <g id="clamp"><rect x="16" y="224" width="64" height="32" rx="4" fill="#2f3f4e"/><rect x="80" y="234" width="60" height="12" fill="#8da2b5"/><rect x="136" y="226" width="12" height="28" rx="2" fill="#5f7a92"/></g>
+ <rect x="0" y="300" width="520" height="30" fill="#0d1318"/>
+ <text x="64" y="212" fill="#97a7b7" font-size="14" text-anchor="middle" font-family="Barlow">Y1 upínání</text>
+ <text x="436" y="110" fill="#97a7b7" font-size="14" font-family="Barlow">Y2 lis</text>
+ <text x="436" y="128" fill="#e6edf3" font-size="18" font-family="Barlow Condensed" data-live="pr">${fmt(REC[S.prog].v[0],.1)} bar</text></svg>`}
+function vMain(){const [c,i,t]=instr(),r=REC[S.prog].v;
+ return `<div style="display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px;height:100%">
+ <div style="display:flex;flex-direction:column;gap:12px">
+  <div class="msg ${c}">${ic(i,24)}${t}</div>${diag()}
+  <div class="card2" style="flex:1;min-height:0;position:relative;overflow:hidden">${press()}</div>
+  <div class="roll"><div class="rtrack" id="rtrack" style="--n:${STEPS.length*3};width:${STEPS.length*3/5*100}%">${[0,1,2].map(()=>STEPS.map((x,j)=>`<div class="ri f"><div><small>Krok ${j+1}/${STEPS.length}</small><b>${x}</b><span class="pb"><i data-w="sp"></i></span></div></div>`).join('')).join('')}</div></div>
+ </div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto 1fr;gap:12px">
+  <div class="card2" style="grid-column:1/3"><p class="h2">Dávka · dobré kusy</p>
+   <div style="display:flex;align-items:baseline;justify-content:space-between"><div class="big" style="font-size:64px"><span data-live="ok">${S.ok}</span><small>/ ${r[6]} ks</small></div><div style="font-size:16px;color:var(--mu)">zbývá <b style="color:#e6edf3" data-live="rem">${Math.max(0,r[6]-S.ok)}</b> ks</div></div>
+   <div class="bar" style="margin-top:10px;height:14px"><i data-w="batch" style="width:${Math.min(100,S.ok/r[6]*100)}%"></i></div></div>
+  <div class="card2"><p class="h2">Zmetky (NOK)</p><div class="big"><span data-live="nok">${S.nok}</span><small>ks</small></div></div>
+  <div class="card2"><p class="h2">Čas cyklu · norma ${fmt(r[7],.1)} s</p><div class="big"><span data-live="ct">${fmt(S.lastCyc,.1)}</span><small>s</small></div></div>
+  <div class="card2" style="grid-column:1/3"><p class="h2">Rychlost stroje (kolečko jako potenciometr)</p>
+   <div style="display:flex;align-items:center;gap:16px"><div class="big" style="width:120px"><span data-live="spd">${S.speed}</span><small>%</small></div><div class="bar" style="flex:1;height:18px;border-radius:9px"><i data-w="spd" style="width:${S.speed}%"></i></div></div></div>
+ <div class="card2"><p class="h2">Tlak vzduchu</p><div class="big" style="font-size:36px"><span data-live="air">6,2 bar</span></div></div>
+  <div class="card2"><p class="h2">Do údržby</p><div class="big" style="font-size:36px">42<small>h</small></div><div style="font-size:14px;color:var(--mu)">Mazání vedení osy X</div></div>
+ </div></div>`}
+IC.pin='<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>';
+IC.users='<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>';
+const DO=['PN','M1','X1','R1'];
+const CY=[
+ {id:'Y1',n:'Upínací válec',st:'St. 2 · Lis',s:['B11','B12'],l:['Zasunuto','Vysunuto'],a:['Vysunout','Zasunout'],T:.42},
+ {id:'Y2',n:'Přidržovač kusu',st:'St. 2 · Lis',s:['B21','B22'],l:['Nahoře','Dole'],a:['Spustit dolů','Zvednout'],T:.55},
+ {id:'Y3',n:'Zarážka dopravníku',st:'St. 1 · Podavač',s:['B31','B32'],l:['Dole','Nahoře'],a:['Zvednout','Spustit'],T:.28},
+ {id:'Y4',n:'Vyhazovač',st:'St. 3 · Otočný stůl',s:['B41','B42'],l:['Zasunuto','Vysunuto'],a:['Vysunout','Zasunout'],T:.35},
+ {id:'Y5',n:'Chapadlo přenašeče',st:'Portál · X1',s:['B55','B56'],l:['Otevřeno','Zavřeno'],a:['Zavřít','Otevřít'],T:.18}];
+const CYS=CY.map((c,k)=>({p:0,t:0,el:0,last:c.T*(.96+k*.02),f:.95+Math.random()*.15}));
+const DRV={
+ PN:{n:'Pneumatika',typ:'Ventilový terminál VT1 · 5 válců · 6 bar',loc:''},
+ M1:{n:'Vstupní dopravník',typ:'Asynchronní motor 0,37 kW · frekvenční měnič U1',loc:'Stanice 1 – Podavač, přívod polotovarů'},
+ X1:{n:'Pojezd přenašeče',typ:'Polohovací osa · servomotor, kuličkový šroub, 0–400 mm',loc:'Portál nad stanicemi 1–3, přenos kusů'},
+ R1:{n:'Otočný stůl',typ:'Rotační pohon · servo s převodovkou, 4 hnízda po 90°',loc:'Stanice 3 – Otočný stůl, kontrola a výstup'}};
+const SN={
+ PN:[['I0.0','B01','Tlak vzduchu ≥ 5 bar','air'],['I0.1','VT1','Ventilový terminál OK','on']],
+ M1:[['I2.0','B71','Kus na začátku','m_b41'],['I2.1','B70','Kus na konci','m_b40'],['I2.2','Q2','Motorový spouštěč','on'],['I2.3','U1','Měnič připraven','on'],['Q2.0','K1','Chod vpřed','mf'],['Q2.1','K2','Chod vzad','mr']],
+ X1:[['I3.0','B50','Home čidlo (0 mm)','xh'],['I3.1','B51','Koncový spínač −','xl'],['I3.2','B52','Koncový spínač +','xr'],['I3.3','A1','Servoměnič připraven','on'],['—','REF','Osa referována','xref']],
+ R1:[['I4.0','B61','Reference 0°','r0'],['I4.1','B60','Stůl v indexu','rix'],['I4.2','B62','Aretace zasunuta','rlock'],['I4.3','A2','Servoměnič připraven','on'],['—','REF','Osa referována','rref']]};
+function canMan(q){const no=m=>{if(!q)toast(m);return false};if(S.state==='run')return no('Blokováno – stroj běží');if(S.state==='homing')return no('Probíhá najetí do výchozí polohy');if(!can('manual'))return no('Ruční ovládání nemáte povolené');if(S.estop||S.state==='estop')return no('TOTAL STOP je aktivní');return true}
+const m1E=()=>S.m1||(hold==='mjf'?1:hold==='mjr'?-1:0);
+const hzE=()=>S.m1?S.hz:(m1E()?S.jogHz:0);
+function drvOp(f){
+ if(f==='dprev'||f==='dnext'){const i=DO.indexOf(S.drv);S.drv=DO[(i+(f==='dnext'?1:3))%4];S.wOver=null;Wl.def=0;S.jog=0;render();return}
+ if(!canMan())return;unHome();
+ const [c,v]=f.split(':');
+ if(c==='cy'){const k=+v;S.selCy=k;CYS[k].t=CYS[k].t?0:1;CYS[k].el=0}
+ else if(c==='cyt'){const k=S.selCy;CYS[k].t=CYS[k].t?0:1;CYS[k].el=0}
+ else if(c==='cyhome')CYS.forEach(c=>{if(c.t){c.t=0;c.el=0}});
+ else if(c==='m1')S.m1=+v;
+ else if(c==='xon'){S.xon=!S.xon;if(!S.xon){S.xtgt=null;S.refRun=false}toast(S.xon?'X1: servo zapnuto, osa drží polohu':'X1: servo vypnuto, brzda zabrzděna')}
+ else if((c==='xref'||c==='xgo')&&!S.xon)return toast('X1: nejprve zapněte servo');
+ else if(c==='xref'){S.xtgt=null;S.axRef=false;S.refRun=true;toast('X1: referenční jízda na čidlo B50')}
+ else if(c==='xgo'){if(!S.axRef)return toast('X1: nejprve reference');S.xtgt=+v}
+ else if(c==='r'){if(!S.rref)return toast('R1: nejprve reference');S.rtgt=Math.round(S.rtgt/90)*90+90*(+v)}
+ else if(c==='rref'){S.rref=false;S.rang=((S.rang%360)+360)%360;S.rtgt=S.rang;S.rhome=true;toast('R1: reference na čidlo B61')}
+ render();
+}
+function ov(){const sel=S.drv;
+ const z=(k,x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="#46c6ff" fill-opacity="${sel===k?.08:0}" stroke="${sel===k?'#46c6ff':'none'}" stroke-width="2" stroke-dasharray="6 4"/>`;
+ const tag=(k,x,y)=>`<rect x="${x}" y="${y}" width="34" height="20" rx="5" fill="${sel===k?'#46c6ff':'#34495c'}"/><text x="${x+17}" y="${y+15}" text-anchor="middle" font-size="14" font-weight="700" font-family="Barlow Condensed" fill="${sel===k?'#0f1419':'#fff'}">${k}</text>`;
+ const yt=(k,x,y)=>{const on=sel==='PN',hi=on&&S.selCy===k;return `<g data-act="cysel" data-arg="${k}" style="cursor:pointer"><rect x="${x}" y="${y}" width="30" height="18" rx="9" fill="${hi?'#f2b233':on?'#46c6ff':'#1d2833'}" stroke="${on?'none':'#f2b233'}" stroke-width="1.5"/><text x="${x+15}" y="${y+13}" text-anchor="middle" font-size="12" font-weight="700" font-family="Barlow Condensed" fill="${on?'#0f1419':'#f2b233'}">${CY[k].id}</text></g>`};
+ const lb=(x,y,t)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="15" fill="#aab7c4" font-family="Barlow">${t}</text>`;
+ let rol='';for(let x=30;x<=130;x+=12)rol+=`<line x1="${x}" y1="184" x2="${x}" y2="232" stroke="#3c4f61" stroke-width="2"/>`;
+ return `<svg viewBox="0 0 450 350" width="100%" preserveAspectRatio="xMidYMin meet" style="flex:1;min-height:0;display:block" role="img" aria-label="Půdorys stroje s umístěním pohonů">
+ <rect width="450" height="350" rx="10" fill="#121a22"/>
+ <g data-act="drv" data-arg="X1" style="cursor:pointer">${z('X1',10,10,430,84)}
+  <rect x="24" y="48" width="402" height="14" rx="3" fill="#2b3946"/><rect x="26" y="66" width="10" height="10" rx="2" class="sl" data-led="xh"/><text x="42" y="76" font-size="11" fill="#97a7b7" font-family="Barlow">B50</text>
+  <g id="ovX"><rect x="-18" y="36" width="36" height="38" rx="4" fill="#5f7a92"/><rect x="-6" y="74" width="12" height="10" fill="#8da2b5"/></g>
+  ${tag('X1',398,16)}${lb(225,30,'Portál · pojezd X1')}</g>
+ <g data-act="drv" data-arg="M1" style="cursor:pointer">${z('M1',10,116,140,180)}
+  <rect x="22" y="180" width="116" height="56" rx="4" fill="#26333f"/>${rol}
+  <path d="M58 208h40m-9-8l9 8-9 8" stroke="#e6edf3" stroke-width="2.5" fill="none"/>
+  ${tag('M1',18,124)}${lb(80,284,'St. 1 · Podavač')}</g>
+ <g data-act="drv" data-arg="PN" style="cursor:pointer">${z('PN',160,116,130,180)}
+  <rect x="175" y="150" width="100" height="88" rx="6" fill="#2b3946"/><circle cx="225" cy="194" r="26" fill="#3c4f61"/><circle cx="225" cy="194" r="10" fill="#5f7a92"/>
+  <rect x="213" y="246" width="24" height="22" rx="3" fill="#2f3f4e"/>${lb(225,284,'St. 2 · Lis')}</g>
+ <g data-act="drv" data-arg="R1" style="cursor:pointer">${z('R1',300,116,140,180)}
+  <circle cx="370" cy="206" r="56" fill="#26333f" stroke="#3c4f61" stroke-width="2"/>
+  <g id="ovR">${[0,90,180,270].map(a=>`<rect x="362" y="156" width="16" height="16" rx="3" fill="#5f7a92" transform="rotate(${a} 370 206)"/>`).join('')}<line x1="370" y1="206" x2="370" y2="176" stroke="#f2b233" stroke-width="3"/></g>
+  <path d="M364 140h12l-6 8z" fill="#46c6ff"/>
+  ${tag('R1',398,124)}${lb(370,284,'St. 3 · Otočný stůl')}</g>
+ ${yt(0,180,248)}${yt(1,240,156)}${yt(2,112,152)}${yt(3,306,124)}${yt(4,60,16)}
+ ${lb(225,326,'Tok materiálu: podavač → lis → otočný stůl → výstup')}
+ <text x="440" y="346" text-anchor="end" font-size="11" fill="#7d8c9b" font-family="Barlow">žluté značky = pneumatické válce</text>
+ </svg>`}
+const big=(l,v,u)=>`<div><p class="h2" style="margin:0">${l}</p><div class="big" style="font-size:38px">${v}<small>${u}</small></div></div>`;
+const DV={
+ PN:()=>`<div style="display:flex;gap:18px;font-size:13px;color:var(--mu);margin:-4px 0 -2px"><span><i class="sw" style="background:#2f7fc1"></i>výchozí poloha (zasunuto, nahoře, otevřeno)</span><span><i class="sw" style="background:#f2994a"></i>pracovní poloha</span></div><div style="display:flex;flex-direction:column;gap:4px">${CY.map((c,k)=>{const st=CYS[k];return `<div class="cyr ${S.selCy===k?'sel':''}" data-act="cysel" data-arg="${k}">
+  <b class="cyid">${c.id}</b><div><div style="font-weight:600">${c.n}</div><div style="font-size:13px;color:var(--mu)">${c.st}</div></div>
+  <div class="tr"><div class="trl"><span><i class="led cb" data-led="c${k}a"></i>${c.s[0]} ${c.l[0]}</span><span>${c.l[1]} ${c.s[1]}<i class="led co" data-led="c${k}b"></i></span></div>
+   <div class="trb" data-cyd="${k}"><i data-cyf="${k}"></i></div><div class="trt" data-cyt="${k}"></div></div>
+  <button class="tbtn tog" data-act="op" data-arg="cy:${k}">${st.t?'◀ '+c.a[1]:c.a[0]+' ▶'}</button></div>`}).join('')}</div>`,
+ M1:()=>`<div style="display:flex;gap:32px;align-items:flex-end">${big('Frekvence',`<span data-live="hz">${S.hz}</span>`,'Hz')}${big('Proud',`<span data-live="amp">${fmt(S.amp,.1)}</span>`,'A')}<div><p class="h2" style="margin:0">Směr</p><div style="font:600 30px Barlow Condensed" data-live="m1d">${['Vzad','Stojí','Vpřed'][S.m1+1]}</div></div></div>
+  <div class="belt" id="belt"></div>
+  <div style="display:flex;align-items:center;gap:12px"><label for="hzr" style="font-size:15px;color:var(--mu);white-space:nowrap">Rychlost 0–50 Hz</label><input type="range" id="hzr" min="0" max="50" step="1" value="${S.hz}" style="flex:1"><span style="font-size:13px;color:var(--mu);white-space:nowrap">nebo kolečkem</span></div>
+  <div class="ctr"><button class="tbtn ${S.m1<0?'on':''}" data-act="op" data-arg="m1:-1">◀ Vzad</button><button class="tbtn" data-act="op" data-arg="m1:0">■ Stop</button><button class="tbtn ${S.m1>0?'on':''}" data-act="op" data-arg="m1:1">Vpřed ▶</button><span style="flex:1"></span><button class="tbtn" data-hold="mjr">◀ Jog</button><button class="tbtn" data-hold="mjf">Jog ▶</button><span style="font-size:13px;color:var(--mu)">jog ${S.jogHz} Hz</span></div>`,
+ X1:()=>{const P=S.xpos,ed=can('manual');return `<div style="display:flex;gap:32px;align-items:flex-end">${big('Poloha',`<span data-live="ax">${fmt(S.ax,.1)}</span>`,'mm')}<div><p class="h2" style="margin:0">Cíl</p><div style="font:600 28px Barlow Condensed" data-live="xt">—</div></div>
+  </div>
+  <svg viewBox="0 0 560 80" width="100%" height="80" aria-hidden="true">
+  ${P.map(p=>`<text x="${60+p[1]*1.1}" y="12" text-anchor="middle" font-size="13" fill="#97a7b7" font-family="Barlow">${p[0]}</text><path d="M${54+p[1]*1.1} 16h12l-6 7z" fill="#46c6ff"/>`).join('')}
+  <rect x="60" y="34" width="440" height="8" rx="3" fill="#2b3946"/>
+  <circle cx="44" cy="38" r="6" class="sl" data-led="xl"/><text x="44" y="64" text-anchor="middle" font-size="12" fill="#c9d4de" font-family="Barlow">B51</text>
+  <circle cx="516" cy="38" r="6" class="sl" data-led="xr"/><text x="516" y="64" text-anchor="middle" font-size="12" fill="#c9d4de" font-family="Barlow">B52</text>
+  <circle cx="72" cy="60" r="6" class="sl" data-led="xh"/><text x="82" y="65" font-size="12" fill="#c9d4de" font-family="Barlow">B50 home</text>
+  <g id="dX"><rect x="-14" y="26" width="28" height="24" rx="4" fill="#46c6ff"/></g></svg>
+  <div class="ctr"><button class="tbtn pwr ${S.xon?'on':''}" data-act="op" data-arg="xon" aria-pressed="${S.xon}"><i></i>Servo ${S.xon?'ZAP':'VYP'}</button><button class="tbtn" data-act="op" data-arg="xref" ${S.xon?'':'disabled'}>Reference</button><button class="tbtn" data-hold="jm" ${S.xon?'':'disabled'}>◀ Jog</button><button class="tbtn" data-hold="jp" ${S.xon?'':'disabled'}>Jog ▶</button><span style="flex:1"></span><button class="tbtn pri" data-act="xtgt" ${S.xon?'':'disabled'}>Jet na polohu…</button></div>
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${P.map((p,i)=>`<div class="xpc"><div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:16px">${p[0]}</b><span style="margin-left:auto;font-size:12px;color:var(--mu)">${p[2]}</span></div>
+   <button class="valb" style="width:100%;font:700 22px Barlow Condensed;height:36px;min-height:36px" data-act="xedit" data-arg="${i}" ${ed?'':'disabled'} aria-label="Upravit polohu ${p[0]}">${fmt(p[1],.1)} <small style="font:500 14px Barlow;color:var(--mu)">mm</small></button>
+   <div style="display:flex;gap:6px"><button class="tbtn sm" style="flex:1;min-height:34px" data-act="op" data-arg="xgo:${p[1]}" ${S.xon?'':'disabled'}>Najet</button><button class="tbtn sm" style="flex:1;min-height:34px" data-act="xteach" data-arg="${i}" ${ed?'':'disabled'}>Naučit</button></div></div>`).join('')}</div>`},
+ R1:()=>`<div style="display:flex;gap:24px;align-items:center"><svg viewBox="0 0 150 150" width="150" height="150" aria-hidden="true"><circle cx="75" cy="79" r="62" fill="#26333f" stroke="#3c4f61" stroke-width="2"/>
+  <g id="dR">${[0,90,180,270].map(a=>`<rect x="67" y="24" width="16" height="16" rx="3" fill="#5f7a92" transform="rotate(${a} 75 79)"/>`).join('')}<line x1="75" y1="79" x2="75" y2="44" stroke="#f2b233" stroke-width="4" stroke-linecap="round"/></g>
+  <circle cx="75" cy="79" r="9" fill="#5f7a92"/><path d="M69 2h12l-6 9z" fill="#46c6ff"/></svg>
+  <div style="flex:1">${big('Natočení',`<span data-live="rang">0,0</span>`,'°')}<div style="color:var(--mu);font-size:14px;margin-top:4px">Index po 90° · jog plynule · kolečko po 1°</div>
+  <div class="ctr" style="margin-top:10px"><button class="tbtn" data-act="op" data-arg="r:-1">↺ −90°</button><button class="tbtn" data-act="op" data-arg="r:1">+90° ↻</button><button class="tbtn" data-hold="rjm">↺ Jog</button><button class="tbtn" data-hold="rjp">Jog ↻</button><button class="tbtn" data-act="op" data-arg="rref">Reference</button></div></div></div>`};
+function dstat(){const air=!S.alarms.some(a=>a.c==='E201');return({PN:[[air?'ok':'er','Tlak',air?'6,2 bar':'4,1 bar'],['ok','Ventilový terminál','OK']],
+ M1:[['ok','Měnič','připraven'],[S.m1?'ok':'n','Motor',S.m1?(S.m1>0?'vpřed':'vzad'):'stojí']],
+ X1:[[S.xon?'ok':'n','Servo',S.xon?'zapnuto':'vypnuto'],[S.axRef?'ok':'wa','Reference',S.axRef?'OK':'chybí'],[S.xtgt!=null||S.refRun?'ok':'n','Pohyb',S.refRun?'reference':S.xtgt!=null?'najíždí':'stojí']],
+ R1:[[S.rref?'ok':'wa','Reference',S.rref?'OK':'chybí'],['ok','Servo','připraveno']]})[S.drv]}
+function vServ(){const lock=S.state==='run',d=DRV[S.drv];
+ return `<div style="display:flex;flex-direction:column;gap:10px;height:100%">${lock?`<div class="msg wa">${ic('warn',22)}Stroj běží – ruční ovládání je blokováno. Stiskněte STOP.</div>`:''}
+ <div style="display:grid;grid-template-columns:430px minmax(0,1fr);gap:12px;flex:1;min-height:0;${lock?'opacity:.55;pointer-events:none':''}">
+ <div class="card2" style="display:flex;flex-direction:column;gap:10px;padding:12px">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${DO.map(k=>`<button class="dtab ${S.drv===k?'sel':''}" data-act="drv" data-arg="${k}"><b>${k==='PN'?'Y':k}</b>${DRV[k].n}</button>`).join('')}</div>${ov()}</div>
+ <div class="card2" style="display:flex;flex-direction:column;gap:10px">
+  <div style="display:flex;gap:12px;align-items:center"><span style="font:700 26px Barlow Condensed;background:var(--ac);color:#0f1419;border-radius:8px;padding:2px 10px">${S.drv==='PN'?'Y1–Y5':S.drv}</span><div><div style="font:700 24px/1.1 Barlow Condensed">${d.n}</div><div style="font-size:14px;color:var(--mu)">${d.typ}</div></div>
+   ${S.drv==='PN'?'<button class="tbtn sm" style="margin-left:auto" data-act="op" data-arg="cyhome">Vše do výchozí polohy</button>':''}</div>
+  <div class="locr">${d.loc?`<div class="loc">${ic('pin',20)}<span>Umístění: <b>${d.loc}</b></span></div>`:''}<div class="stcs">${dstat().map(([c,l,v])=>`<span class="stc ${c}"><i></i><small>${l}</small><b>${v}</b></span>`).join('')}</div></div>
+  ${DV[S.drv]()}
+  <div style="margin-top:auto"><p class="h2" style="margin:0 0 2px">Čidla a signály</p><div class="sens">${SN[S.drv].map(x=>`<div><i class="led" data-led="${x[3]}"></i><b>${x[1]}</b><span>${x[2]}</span><em>${x[0]}</em></div>`).join('')}</div></div>
+ </div></div></div>`}
+let stT;
+function updSteps(anim){const tr=$('#rtrack');const prev=shownStep;shownStep=S.step;if(!tr)return;const n=STEPS.length,items=tr.children,run=S.state==='run';
+ const pos=ix=>`translateX(${-(ix-2)*100/(3*n)}%)`;
+ const apply=ix=>{for(let i=0;i<items.length;i++){const rel=i-ix;items[i].className='ri '+(rel<0?'p':rel>0?'f':(run?'c':'w'))}};
+ const inst=(ix,tf)=>{tr.classList.add('notr');tr.style.transition='none';apply(ix);tr.style.transform=tf||pos(ix);tr.dataset.ix=ix;void tr.offsetWidth;tr.classList.remove('notr')};
+ let cur=tr.dataset.ix===undefined?null:+tr.dataset.ix;
+ if(cur===null){cur=n+(anim&&prev>=0?prev:S.step);inst(cur)}
+ if(!anim){inst(n+S.step);return}
+ /* kruh: pás je 3× za sebou, při přechodu přes konec se neviditelně posune o jednu kopii zpět a jede dál dopředu */
+ if(cur>=2*n){const m=new DOMMatrix(getComputedStyle(tr).transform),w=tr.offsetWidth/(3*n);cur-=n;inst(cur,`translateX(${m.m41+n*w}px)`)}
+ let ix=n+S.step;while(ix<cur)ix+=n;
+ tr.style.transition='transform 1s cubic-bezier(.45,0,.2,1)';apply(ix);tr.style.transform=pos(ix);tr.dataset.ix=ix}
+const PER={shift:{t:'Ranní směna po hodinách',l:['6','7','8','9','10','11','12','13'],v:[118,124,97,121,62,119,126,null],tg:120,u:'ks/h'},
+ day:{t:'Dnešní den po směnách',l:['Noční','Ranní','Odpolední'],v:[902,null,0],tg:960,u:'ks/směna'},
+ week:{t:'Tento týden po dnech',l:['Po','Út','St','Čt','Pá','So','Ne'],v:[2610,2744,2490,2803,null,0,0],n:[38,41,35,44,12,0,0],tg:2880,u:'ks/den'}};
+PER.shift.n=[2,1,3,2,1,2,1,1];PER.day.n=[14,9,0];
+const shiftTot=()=>767+Math.max(0,S.ok-288)+S.nok;
+function curVal(){const c=Math.max(0,S.ok-288)+S.nok;return S.period==='shift'?c:S.period==='day'?shiftTot():902+shiftTot()}
+const WK=[['Jana Horáková','Obsluha',5,124,99.1,84,38],['Lucie Králová','Obsluha',4,121,99.3,83,41],['Petr Svoboda','Obsluha',5,118,98.4,81,52],['Tomáš Beneš','Seřizovač',3,115,98.8,80,46],['Martin Dvořák','Obsluha',5,109,97.6,76,77]];
+const NOKR=[['Rozměr mimo toleranci',9],['Prasklina po lisování',6],['Povrchová vada',4],['Chybí kus v hnízdě',2]];
+const DT=[['Seřízení programu',34],['Chybějící materiál',21],['Porucha pneumatiky',12],['Čištění a údržba',8]];
+const DTR=[['Seřízení programu','set'],['Chybějící materiál','box'],['Porucha stroje','err'],['Čištění a údržba','maint'],['Kontrola kvality','check'],['Přestávka','user']];
+function dtOv(){return `<div class="ovl"><div class="ovc" style="width:640px"><h3 style="margin:0 0 4px;font:700 26px Barlow Condensed">Důvod prostoje</h3><p style="margin:0 0 14px;color:var(--mu);font-size:15px">Vyberte, proč stroj stojí. Doba se započítá do statistiky ztrát až do dalšího STARTU.</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${DTR.map(([l,i],k)=>`<button class="opt ${S.dtR&&S.dtR.k===k?'sel':''}" style="min-height:60px;font-size:17px" data-act="dtset" data-arg="${k}">${ic(IC[i]?i:'info',24)}${l}</button>`).join('')}</div><div style="display:flex;gap:10px;margin-top:14px">${S.dtR?'<button class="tbtn" data-act="dtset" data-arg="-1">Zrušit důvod</button>':''}<div style="flex:1"></div><button class="tbtn" data-act="dtx">Zavřít</button></div></div></div>`}
+function dtClose(){if(!S.dtR)return;const m=Math.max(1,Math.round((now()-S.dtR.t)/60000)),l=DTR[S.dtR.k][0],e=DT.find(d=>d[0]===l);if(e)e[1]+=m;else DT.push([l,m]);DT.sort((a,b)=>b[1]-a[1]);S.dtR=null}
+const kpi=(l,v,u,d,cl)=>`<div class="card2"><p class="h2">${l}</p><div class="big">${v}<small>${u}</small></div><div class="dl ${cl||''}">${d}</div></div>`;
+const hb=(l,v,max,txt,col,sm)=>`<div class="hb${sm?' s':''}"><div class="hbl"><span>${l}</span><b>${txt}</b></div><div class="bar" style="height:12px"><i style="width:${v/max*100}%;background:${col||'#4a9fd6'}"></i></div></div>`;
+function ring(p,lab,sub,txt){const r=70,c=2*Math.PI*r,v=Math.min(1,p);return `<svg viewBox="0 0 180 180" width="170" height="170" role="img" aria-label="${lab} ${Math.round(p*100)} %"><circle cx="90" cy="90" r="${r}" fill="none" stroke="#26323e" stroke-width="16"/>
+ <circle cx="90" cy="90" r="${r}" fill="none" stroke="${p>=.95?'#33c774':'#46c6ff'}" stroke-width="16" stroke-linecap="round" stroke-dasharray="${(c*v).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 90 90)"/>
+ <text x="90" y="92" text-anchor="middle" font-family="Barlow Condensed" font-weight="600" font-size="40" fill="#e6edf3">${txt||Math.round(p*100)+' %'}</text><text x="90" y="116" text-anchor="middle" font-family="Barlow" font-size="13" fill="#97a7b7">${sub}</text></svg>`}
+function vStat(){const tab=S.stTab||'prod';
+ const tabs=`<div style="display:flex;justify-content:space-between;align-items:center"><div class="seg">${[['prod','Výroba'],['wrk','Pracovníci'],['oee','OEE a ztráty']].map(([k,l])=>`<button class="${tab===k?'sel':''}" data-act="stt" data-arg="${k}">${l}</button>`).join('')}</div>
+  ${tab==='prod'?`<div class="seg">${[['shift','Směna'],['day','Den'],['week','Týden']].map(([k,l])=>`<button class="${S.period===k?'sel':''}" data-act="per" data-arg="${k}">${l}</button>`).join('')}</div>`:`<span style="font-size:14px;color:var(--mu)">${tab==='wrk'?'Tento týden · vzorová data':'Ranní směna · vzorová data'}</span>`}</div>`;
+ let body='';
+ if(tab==='prod'){const p=PER[S.period],vals=p.v.map(v=>v===null?curVal():v),nk=p.n,mx=Math.max(p.tg,...vals.map((v,k)=>v+(nk[k]||0)))*1.15;
+  const tot=shiftTot(),q=S.ok+S.nok?S.ok/(S.ok+S.nok)*100:100,fc=Math.round(tot/7.4*8);
+  body=`<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+   ${kpi('Vyrobeno tuto směnu',`<span data-live="tot">${tot}</span>`,'ks','▲ 4 % proti včerejší ranní','up')}
+   ${kpi('Kvalita (OK / celkem)',`<span data-live="q">${fmt(q,.1)}</span>`,'%',`NOK ${S.nok} ks · cíl 98,5 %`)}
+   ${kpi('OEE směny','80,5','%','▲ 1,2 b. proti průměru týdne','up')}
+   ${kpi('Výkon poslední hodiny','118','ks/h','▼ 2 ks/h pod normou 120','dn')}</div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;flex:1;min-height:0">
+   <div class="card2" style="display:flex;flex-direction:column"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:18px"><p class="h2" style="margin:0">${p.t} (${p.u})</p>
+    <div style="display:flex;gap:14px;font-size:13px;color:var(--mu)"><span><i class="sw" style="background:#4a9fd6"></i>OK</span><span><i class="sw" style="background:#f2994a"></i>NOK</span><span><i class="sw" style="border-top:2px dashed #8b98a6;height:0;border-radius:0"></i>norma ${p.tg}</span></div></div>
+    <div class="chart">${vals.map((v,k)=>`<div class="col ${p.v[k]===null?'cur':''}"><span class="tip">${p.l[k]}${S.period==='shift'?':00':''} · OK ${v} · NOK ${nk[k]||0}</span><em ${p.v[k]===null?'data-live="cur"':''}>${v||''}</em><i class="nk" style="height:${(nk[k]||0)/mx*88}%"></i><i ${p.v[k]===null?'data-bar="1"':''} style="height:${v/mx*88}%;border-radius:0"></i><span>${p.l[k]}${p.v[k]===null?' · teď':''}</span></div>`).join('')}
+     <div class="tgt" style="bottom:calc(26px + (100% - 26px) * ${p.tg/mx*.88})"></div></div></div>
+   <div class="card2" style="display:flex;flex-direction:column;align-items:center;gap:6px"><p class="h2" style="align-self:flex-start">Plnění plánu směny</p>${ring(tot/960,'Plnění plánu','z plánu 960 ks')}
+    <div style="width:100%;display:grid;gap:8px;margin-top:6px;font-size:15px"><div style="display:flex;justify-content:space-between"><span style="color:var(--mu)">Odhad na konci směny</span><b>${fc} ks</b></div>
+    <div style="display:flex;justify-content:space-between"><span style="color:var(--mu)">Do konce směny</span><b>36 min</b></div><div style="display:flex;justify-content:space-between"><span style="color:var(--mu)">Odchylka od plánu (odhad)</span><b style="color:${fc>=960?'#5ee58f':'#f2b233'}">${fc>=960?'+':'−'}${Math.abs(fc-960)} ks</b></div></div></div></div>`}
+ else if(tab==='wrk'){const avg=WK.reduce((a,w)=>a+w[3],0)/WK.length,me=S.user&&S.user.name;
+  body=`<div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;flex:1;min-height:0">
+   <div class="card2"><p class="h2">Výkon obsluhy · průměr týmu ${fmt(avg,.1)} ks/h (svislá čára)</p>
+    <table class="t"><thead><tr><th>Pracovník</th><th style="text-align:right">Směny</th><th style="width:34%">Výkon ks/h</th><th style="text-align:right">Kvalita</th><th style="text-align:right">OEE</th><th style="text-align:right">Prostoje</th></tr></thead><tbody>
+    ${WK.slice().sort((a,b)=>b[3]-a[3]).map(w=>`<tr class="${me===w[0]?'sel':''}"><td><div style="font-weight:600">${w[0]}${me===w[0]?' <span style="font-size:12px;color:var(--ac)">· vy</span>':''}</div><div style="font-size:13px;color:var(--mu)">${w[1]}</div></td><td class="n">${w[2]}</td>
+     <td><div style="display:flex;align-items:center;gap:8px"><div class="bar" style="flex:1;height:14px;position:relative;overflow:visible"><i style="width:${w[3]/140*100}%;background:${w[3]>=avg?'#4a9fd6':'#f2994a'}"></i><span style="position:absolute;top:-4px;bottom:-4px;left:${avg/140*100}%;border-left:2px solid #e6edf3"></span></div><b style="width:34px;text-align:right">${w[3]}</b></div></td>
+     <td class="n">${fmt(w[4],.1)} %</td><td class="n">${w[5]} %</td><td class="n">${w[6]} min</td></tr>`).join('')}</tbody></table>
+    <p style="font-size:13px;color:var(--mu);margin:10px 0 0">Modrá = nad průměrem týmu, oranžová = pod průměrem. Data se přiřazují podle přihlášení kartou RFID.</p></div>
+   <div style="display:flex;flex-direction:column;gap:12px">
+    <div class="card2"><p class="h2">Výkon podle směn (ks/h)</p>${hb('Ranní',121,140,'121')}${hb('Odpolední',117,140,'117')}${hb('Noční',104,140,'104','#f2994a')}</div>
+    <div class="card2" style="flex:1;display:grid;gap:10px;align-content:start"><p class="h2" style="margin:0">Nejlepší tento týden</p>
+     <div class="hl"><span>Výkon</span><b>Jana Horáková · 124 ks/h</b></div><div class="hl"><span>Kvalita</span><b>Lucie Králová · 99,3 %</b></div><div class="hl"><span>Nejméně prostojů</span><b>Jana Horáková · 38 min</b></div></div></div></div>`}
+ else{const steps=[['Plánovaný čas',480,0],['Prostoje',422,58],['Pomalé cykly',393,29],['Zmetky',388,5]];
+  body=`<div style="display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;flex:1;min-height:0">
+   <div class="card2" style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;align-items:center;gap:18px">${ring(.805,'OEE','OEE směny','80,5 %')}<div style="flex:1;display:grid;gap:8px">${hb('Dostupnost',88,100,'88 %')}${hb('Výkon',93,100,'93 %')}${hb('Kvalita',98.7,100,'98,7 %')}</div></div>
+    <p class="h2" style="margin:4px 0 0">Kam mizí čas směny (min)</p>
+    ${steps.map(s=>`<div style="display:grid;grid-template-columns:120px 1fr 92px;gap:10px;align-items:center;font-size:15px"><span>${s[0]}</span><div style="display:flex;height:18px;border-radius:4px;overflow:hidden;background:#1c2630"><i style="width:${s[1]/480*100}%;background:#4a9fd6"></i>${s[2]?`<i style="width:${s[2]/480*100}%;background:#f2994a"></i>`:''}</div><b style="text-align:right;white-space:nowrap">${s[2]?'−'+s[2]+' · ':''}${s[1]}</b></div>`).join('')}
+    <div style="display:flex;gap:14px;font-size:13px;color:var(--mu)"><span><i class="sw" style="background:#4a9fd6"></i>zbývající čas</span><span><i class="sw" style="background:#f2994a"></i>ztráta</span><span style="margin-left:auto">Efektivní čas 388 z 480 min</span></div></div>
+   <div style="display:flex;flex-direction:column;gap:12px">
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">${kpi('MTBF','6,4','h','mezi poruchami')}${kpi('MTTR','9','min','oprava poruchy')}${kpi('Zastavení','7','×','tuto směnu')}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1"><div class="card2"><p class="h2">Prostoje podle příčiny (min)</p>${DT.map(d=>hb(d[0],d[1],34,d[1]+' min','#f2994a',1)).join('')}</div>
+    <div class="card2"><p class="h2">Zmetky podle vady (ks)</p>${NOKR.map(d=>hb(d[0],d[1],9,d[1]+' ks','#f2994a',1)).join('')}</div></div></div></div>`}
+ return `<div style="display:flex;flex-direction:column;gap:12px;height:100%">${tabs}${body}</div>`}
+const norm=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+function recList(){const q=norm(S.rq||'');const ix=REC.map((x,k)=>k).filter(k=>!q||norm(REC[k].id+' '+REC[k].name).includes(q));
+ return ix.length?ix.map(k=>{const x=REC[k];return `<button data-act="rsel" data-arg="${k}" style="width:100%;border:0;border-radius:10px;min-height:46px;margin-bottom:3px;text-align:left;padding:6px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;background:${k===S.selRec?'#16384c':'transparent'};${k===S.selRec?'box-shadow:inset 0 0 0 1px var(--ac)':''}"><span><b style="font:700 18px Barlow Condensed">${x.id}</b> ${esc(x.name)}</span>${k===S.prog?'<span style="font-size:12px;background:#11391f;color:#7ff0ab;border-radius:6px;padding:2px 7px">AKTIVNÍ</span>':''}</button>`}).join('')
+ :`<div style="padding:20px 8px;color:var(--mu);text-align:center">Nic nenalezeno</div>`}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+function recOp(a){if(!can('recipe'))return toast('Správu receptur nemáte povolenou');
+ const nid=()=>'P'+String(Math.max(...REC.map(r=>+r.id.slice(1)||0))+1).padStart(2,'0');
+ if(a==='rnew'||a==='rdup'){const src=a==='rdup'?REC[S.selRec]:null;const v=src?src.v.slice():PAR.map(p=>Math.round(((p[2]+p[3])/2)/p[4])*p[4]);
+  const r={id:nid(),name:src?src.name+' (kopie)':'Nová receptura',v};REC.push(r);S.edit.push(v.slice());S.selRec=REC.length-1;S.rq='';S.delAsk=null;toast(`Vytvořena receptura ${r.id}`)}
+ else if(a==='rdel'){if(S.selRec===S.prog)return toast('Aktivní program nelze smazat');if(REC.length<=1)return;
+  if(S.delAsk!==S.selRec){S.delAsk=S.selRec;render();return}
+  const r=REC[S.selRec];REC.splice(S.selRec,1);S.edit.splice(S.selRec,1);if(S.prog>S.selRec)S.prog--;S.selRec=Math.min(S.selRec,REC.length-1);S.delAsk=null;toast(`Receptura ${r.id} smazána`)}
+ render()}
+function vRec(){const r=REC[S.selRec],e=S.edit[S.selRec],mod=e.some((v,k)=>v!==r.v[k]),cn=can('recipe'),ask=S.delAsk===S.selRec;
+ return `<div style="display:grid;grid-template-columns:320px minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:12px;height:100%">
+ <div class="card2" style="padding:10px;display:flex;flex-direction:column;gap:8px;min-height:0">
+  <div style="display:flex;justify-content:space-between;align-items:center;padding:2px 6px"><p class="h2" style="margin:0">Programy (${REC.length})</p></div>
+  <label style="position:relative;display:block"><span style="position:absolute;left:12px;top:12px;color:var(--mu)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span>
+   <input id="recq" type="search" data-kb inputmode="none" autocomplete="off" placeholder="Hledat číslo nebo název" value="${esc(S.rq)}" aria-label="Hledat recepturu" style="width:100%;height:46px;border-radius:10px;border:1px solid var(--ln);background:#0f1419;color:#e6edf3;font:16px Barlow;padding:0 12px 0 40px"></label>
+  <div id="reclist" style="flex:1;min-height:0;overflow-y:auto">${recList()}</div>
+  <div style="display:flex;gap:6px"><button class="tbtn sm" style="flex:1" data-act="rnew" ${cn?'':'disabled'}>+ Nová</button><button class="tbtn sm" style="flex:1" data-act="rdup" ${cn?'':'disabled'}>Duplikovat</button>
+   <button class="tbtn sm" style="flex:1.2;${ask?'background:#8a1f1a;color:#fff':''}" data-act="rdel" ${cn&&S.selRec!==S.prog?'':'disabled'}>${ask?'Opravdu smazat?':'Smazat'}</button></div></div>
+ <div class="card2" style="display:flex;flex-direction:column">
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><b style="font:700 26px Barlow Condensed">${r.id}</b>
+   ${cn?`<input id="recn" data-kb inputmode="none" autocomplete="off" value="${esc(r.name)}" aria-label="Název receptury" style="font:700 24px Barlow Condensed;background:#0f1419;color:#e6edf3;border:1px solid var(--ln);border-radius:8px;padding:2px 10px;height:42px;width:300px">`:`<div style="font:700 26px Barlow Condensed">${esc(r.name)}</div>`}
+   ${mod?'<span style="font-size:13px;background:#433411;color:#ffd77a;border-radius:6px;padding:2px 8px">Neuloženo</span>':''}<div class="sp" style="flex:1"></div>
+   <span style="font-size:14px;color:var(--mu)">${cn?'Úpravy povoleny':'Jen čtení – úpravy nemáte povolené'}</span></div>
+  ${S.rhist?recHist():`<table class="t"><thead><tr><th>Parametr</th><th style="text-align:right">Hodnota</th><th>Jednotka</th><th style="text-align:right">Rozsah</th><th></th></tr></thead><tbody>
+  ${PAR.map((p,k)=>`<tr class="${k===S.selPar?'sel':''}" data-act="psel" data-arg="${k}"><td>${p[0]}</td><td class="n">${e[k]!==r.v[k]?'<span style="color:#ffd77a">• </span>':''}<button class="valb" data-act="np" data-arg="${k}" aria-label="Zadat ${p[0]}">${fmt(e[k],p[4])}</button></td><td>${p[1]}</td><td class="n" style="color:var(--mu)">${fmt(p[2],p[4])} – ${fmt(p[3],p[4])}</td>
+   <td style="text-align:right;padding:3px 4px"><button class="tbtn sm" style="min-height:40px" data-act="pdec" data-arg="${k}" aria-label="Snížit" ${cn?'':'disabled'}>−</button> <button class="tbtn sm" style="min-height:40px" data-act="pinc" data-arg="${k}" aria-label="Zvýšit" ${cn?'':'disabled'}>+</button></td></tr>`).join('')}</tbody></table>`}
+  <div style="display:flex;gap:10px;margin-top:auto;padding-top:10px"><button class="tbtn" data-act="revert" ${mod?'':'disabled'}>Zahodit změny</button><button class="tbtn ${S.rhist?'on':''}" data-act="rhist">Historie změn</button><div style="flex:1"></div><button class="tbtn" data-act="save" ${mod&&cn?'':'disabled'}>Uložit</button><button class="tbtn pri" data-act="load" ${S.selRec===S.prog||S.state==='run'?'disabled':''}>Načíst do stroje</button></div>
+ </div></div>`}
+function vAl(){const act=S.alTab==='act',rows=act?S.alarms:S.hist.slice().reverse();S.selAl=Math.min(S.selAl,Math.max(0,rows.length-1));const sel=rows[S.selAl];
+ return `<div style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;height:100%">
+ <div class="card2"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div class="seg"><button class="${act?'sel':''}" data-act="atab" data-arg="act">Aktivní (${S.alarms.length})</button><button class="${act?'':'sel'}" data-act="atab" data-arg="hist">Historie (${S.hist.length})</button></div>
+  ${act&&S.alarms.length?'<span style="font-size:14px;color:var(--mu)">Potvrzení fyzickým tlačítkem KVITACE</span>':''}</div>
+  ${rows.length?`<table class="t"><thead><tr><th>Závažnost</th><th>Kód</th><th>Hlášení</th><th>Čas</th><th>Stav</th></tr></thead><tbody>
+  ${rows.slice(0,9).map((a,k)=>{const d=AL[a.c];return `<tr class="${k===S.selAl?'sel':''}" data-act="asel" data-arg="${k}"><td><span class="sev ${d[0]}">${ic(d[0]==='e'?'err':d[0]==='w'?'warn':d[0]==='m'?'box':'info',18)}${SEVN[d[0]]}</span></td><td><b>${a.c}</b></td><td>${d[1]}</td><td class="n">${hm(a.t)}</td><td style="color:var(--mu);font-size:15px">${act?(a.ack?'Kvitováno':'Aktivní'):a.st}</td></tr>`}).join('')}</tbody></table>`
+  :`<div style="display:grid;place-items:center;height:70%;color:var(--mu);text-align:center">${ic('info',40)}<div style="margin-top:8px">Žádná aktivní hlášení</div></div>`}</div>
+ <div class="card2">${sel?`<span class="sev ${AL[sel.c][0]}">${SEVN[AL[sel.c][0]]} · ${sel.c}</span><div style="font:700 26px/1.15 Barlow Condensed;margin:6px 0 10px">${AL[sel.c][1]}</div>
+  <p class="h2" style="margin-bottom:4px">Příčina</p><p style="margin:0 0 12px;font-size:16px">${AL[sel.c][2]}</p>
+  <p class="h2" style="margin-bottom:4px">Postup odstranění</p><ol style="margin:0;padding-left:22px;font-size:16px;display:grid;gap:6px">${AL[sel.c][3].map(x=>`<li>${x}</li>`).join('')}</ol>`:'<p class="h2">Vyberte hlášení pro zobrazení postupu.</p>'}</div></div>`}
+const RIGHTS=[['run','Spuštění a zastavení stroje'],['prog','Výběr programu'],['ack','Kvitace poruch'],['recipe','Úprava receptur'],['manual','Ruční ovládání pohonů'],['stat','Export statistik'],['users','Správa uživatelů a práv']];
+const ROLES=['Obsluha','Seřizovač','Údržba'];
+const PERM={Obsluha:{run:1,prog:1,ack:1},Seřizovač:{run:1,prog:1,ack:1,recipe:1,manual:1,stat:1},Údržba:{run:1,prog:1,ack:1,recipe:1,manual:1,stat:1,users:1}};
+function vUsers(){const cu=can('users'),u=USERS[S.selU]||USERS[0];
+ return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:12px;height:100%">
+ <div class="card2" style="display:flex;flex-direction:column"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><p class="h2" style="margin:0">Uživatelé (${USERS.length})</p><button class="tbtn sm" data-act="uadd" ${cu?'':'disabled'}>+ Přidat uživatele</button></div>
+  <table class="t"><thead><tr><th>Jméno</th><th>Role</th><th>Karta RFID</th><th>Poslední přihlášení</th></tr></thead><tbody>
+  ${USERS.map((x,k)=>`<tr class="${k===S.selU?'sel':''}" data-act="usel" data-arg="${k}" style="${x.off?'opacity:.5':''}"><td style="font-weight:600">${x.name}${S.user&&S.user.id===x.id?' <span style="font-size:12px;color:var(--ac)">· přihlášen</span>':''}</td><td>${x.role}</td><td style="font-variant-numeric:tabular-nums;color:var(--mu)">${x.card||'—'}</td><td style="color:var(--mu);font-size:15px">${x.off?'deaktivován':x.last}</td></tr>`).join('')}</tbody></table>
+  ${cu?'':`<div class="msg i" style="margin-top:auto;font-size:16px">${ic('info',20)}Úpravy může dělat jen role Údržba. Přihlaste se kartou s touto rolí.</div>`}</div>
+ <div class="card2" style="display:flex;flex-direction:column;gap:12px">
+  <div style="display:flex;align-items:center;gap:12px"><span style="width:48px;height:48px;border-radius:50%;background:#16384c;display:grid;place-items:center;color:var(--ac)">${ic('user',26)}</span><div><div style="font:700 24px/1.1 Barlow Condensed">${u.name}</div><div style="font-size:14px;color:var(--mu)">Karta ${u.card||'nepřiřazena'} · ${u.off?'deaktivován':'aktivní'}</div></div>
+   <div style="margin-left:auto;display:flex;gap:6px"><button class="tbtn sm" data-act="ucard" ${cu?'':'disabled'}>${S.cardWait?'Přiložte kartu…':'Přiřadit kartu'}</button><button class="tbtn sm" data-act="uoff" ${cu?'':'disabled'}>${u.off?'Aktivovat':'Deaktivovat'}</button></div></div>
+  <div><p class="h2" style="margin:0 0 6px">Role uživatele</p><div class="seg">${ROLES.map(r=>`<button class="${u.role===r?'sel':''}" data-act="urole" data-arg="${r}" ${cu?'':'disabled'}>${r}</button>`).join('')}</div></div>
+  <div style="flex:1;min-height:0"><p class="h2" style="margin:0 0 4px">Práva rolí (klepnutím přepnete)</p>
+  <table class="t pm"><thead><tr><th>Právo</th>${ROLES.map(r=>`<th style="text-align:center${r===u.role?';color:var(--ac)':''}">${r}</th>`).join('')}</tr></thead><tbody>
+  ${RIGHTS.map(([k,l])=>`<tr><td>${l}</td>${ROLES.map(r=>`<td style="text-align:center;padding:3px;${r===u.role?'background:#16384c55':''}"><button class="ck ${PERM[r][k]?'on':''}" data-act="uperm" data-arg="${r}|${k}" aria-label="${l} – ${r}" ${cu?'':'disabled'}>${PERM[r][k]?'✓':''}</button></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+ </div></div>`}
+function uAct(a,g){if(!can('users'))return toast('Správu uživatelů nemáte povolenou');const u=USERS[S.selU];
+ if(a==='urole'){u.role=g;u.lvl=ROLES.indexOf(g)+1;toast(`${u.name}: role ${g}`)}
+ else if(a==='uperm'){const [r,k]=g.split('|');if(r==='Údržba'&&k==='users')return toast('Údržba musí mít správu uživatelů');PERM[r][k]=PERM[r][k]?0:1}
+ else if(a==='uoff'){if(S.user&&S.user.id===u.id)return toast('Nelze deaktivovat přihlášeného uživatele');u.off=!u.off}
+ else if(a==='ucard'){S.cardWait=true;render();setTimeout(()=>{u.card='04:'+Math.random().toString(16).slice(2,8).toUpperCase().replace(/(..)(?=.)/g,'$1:');S.cardWait=false;toast(`Karta přiřazena: ${u.name}`);render()},1500);return}
+ else if(a==='uadd'){USERS.push({id:'n'+USERS.length,name:'Nový uživatel '+(USERS.length-2),role:'Obsluha',lvl:1,card:'',last:'—'});S.selU=USERS.length-1;toast('Přidán uživatel – přiřaďte kartu')}
+ render()}
+function umenu(){if(!S.user)return `<div class="umenu"><b>Nikdo není přihlášen</b><span>Přiložte kartu ke čtečce RFID vpravo od displeje.</span></div>`;
+ return `<div class="umenu"><div style="display:flex;gap:12px;align-items:center"><span style="width:46px;height:46px;border-radius:50%;background:#16384c;display:grid;place-items:center;color:var(--ac)">${ic('user',24)}</span><div><b>${S.user.name}</b><span>${S.user.role} · přihlášen od ${S.loginAt||''}</span></div></div>
+ ${S.state==='run'?'<div class="msg wa" style="font-size:15px;padding:8px 12px">'+ic('warn',18)+'Po odhlášení se stroj zastaví.</div>':''}
+ <button class="tbtn pri" data-act="logout" style="width:100%;min-height:52px;font-size:18px">Odhlásit</button></div>`}
+function lockV(){return `<div class="lock"><div>${ic('user',56)}<div style="font:700 30px Barlow Condensed;margin:10px 0 4px">Servisní režim</div><div style="color:var(--mu)">Vyžaduje přihlášení kartou s úrovní Seřizovač nebo Údržba.</div></div></div>`}
+function render(){
+ const v={main:vMain,servis:vServ,stat:vStat,recept:vRec,alarm:vAl,users:vUsers,maint:vMaint,set:vSet}[S.screen]();
+ const ab=alBar();$('#scr').innerHTML=header()+rail()+`<main class="cnt${ab?' hasbar':''}">${v}${S.screen==='servis'&&!can('manual')?lockV():''}</main>`+soft()+(S.loginAsk&&!S.user?`<div class="lgask"><div>${ic('user',44)}<b>Nejprve se přihlaste</b><span>Stroj nelze spustit bez přihlášení. Přiložte kartu ke čtečce RFID.</span></div></div>`:'')+(S.state==='homing'?homeOv():'')+(S.sc?scOv():'')+(S.np?npOv():'')+(S.alo&&S.user?aloOv():'')+(S.dtOpen?dtOv():'')+ab+(S.umenu?umenu():'')+`<div class="toast" id="toast"></div><div class="whud" id="whud"><small></small><b></b></div>`;
+ $('#fkeys').innerHTML=fks().map((f,i)=>`<button class="fk ${(f[1]==='light'&&S.light)||(f[1]==='m1:1'&&S.m1===1)?'on':''}" data-fk="${i}" aria-label="F${i+1} ${f[0]}"><i></i>F${i+1}</button>`).join('');
+ const err=S.alarms.length>0&&S.alarms.some(a=>!a.ack)||S.state==='estop';
+ const canStart=S.state!=='run'&&S.state!=='homing'&&startConds().every(c=>c[1]);
+ $('#bStart').className='lamp g'+(S.state==='run'?' lit':canStart?' lit blink':'');
+ $('#bStop').className='lamp w'+(S.state==='stop'?' lit':S.state==='run'&&S.stopReq?' lit blink':'');
+ $('#bAck').className='lamp b'+(err?' lit blink':'');
+ $('#estop').classList.toggle('dn',S.estop);
+ $('#esl').textContent=S.estop?'Stisknuto · klikněte pro odjištění':'Stiskem zastavit · znovu odjistit';
+ $('#cards').innerHTML=USERS.slice(0,3).map(u=>`<button class="card ${S.user&&S.user.id===u.id?'sel':''}" data-card="${u.id}"><span>${u.name}</span><small>${u.role}</small></button>`).join('');
+ $('#rpad').classList.toggle('ok',!!S.user);$('#rpad').classList.toggle('ask',!!(S.loginAsk&&!S.user));
+ const m=curMode();$('#modes').innerHTML=[['pot','Potenciometr'],['step','Krokové'],['zero','Návrat do 0']].map(([k,l])=>`<button class="${m===k?'sel':''}" data-mode="${k}">${l}</button>`).join('');
+kbAfterRender();if($('#rtrack'))updSteps(S.step!==shownStep&&shownStep>=0);
+ live();
+}
+/* ---------- live values ---------- */
+function setL(k,v){document.querySelectorAll(`[data-live="${k}"]`).forEach(e=>{if(e.textContent!==v)e.textContent=v})}
+function setW(k,v){document.querySelectorAll(`[data-w="${k}"]`).forEach(e=>e.style.width=v+'%')}
+function live(){
+ const r=REC[S.prog].v;
+ setL('clock',hm(now()));setL('clk2',dfull(now()));setL('ok',String(S.ok));setL('nok',String(S.nok));setL('rem',String(Math.max(0,r[6]-S.ok)));setL('ct',fmt(S.lastCyc,.1));setL('spd',String(S.speed));
+ setW('batch',Math.min(100,S.ok/r[6]*100));setW('spd',S.speed);setL('ax',fmt(S.ax,.1));setW('ax',S.ax/4);
+ const air=!S.alarms.some(a=>a.c==='E201');setL('air',air?'6,2 bar':'4,6 bar');
+ const tot=S.ok+S.nok;setL('tot',String(shiftTot()));setL('q',fmt(tot?S.ok/tot*100:100,.1));
+ const cb=document.querySelector('[data-bar]');if(cb){const p=PER[S.period],c=curVal(),mx=Math.max(p.tg,...p.v.map(v=>v===null?c:v))*1.15;cb.style.height=c/mx*88+'%';setL('cur',String(c))}
+ if(S.step!==shownStep){updSteps(true);const dg=document.querySelector('.diag');if(dg)dg.outerHTML=diag()}if(S.state==='run')setL('dg',fmt(S.ph*(S.stepLen||1),.1)+' s');setW('sp',S.ph*100);
+ const ram=document.getElementById('ram');
+ if(ram){const k=S.step,run=S.state==='run'||S.step>0;let y=0;if(k===3)y=Math.sin(Math.min(1,S.ph)*Math.PI)*54;ram.setAttribute('transform',`translate(0 ${y})`);
+  const cl=k>=2&&k<=4?0:-46;$('#clamp').setAttribute('transform',`translate(${cl} 0)`);
+  const pt=$('#part');pt.setAttribute('opacity',!run?.35:(k>=1&&k<=5?1:0));pt.setAttribute('height',k>=4?12:24);pt.setAttribute('y',k>=4?240:228);
+  if(run&&k===1)pt.setAttribute('transform',`translate(${-260*(1-S.ph)} 0)`);else if(run&&k===5)pt.setAttribute('transform',`translate(${S.ph*260} 0)`);else pt.removeAttribute('transform');}
+ const tm=performance.now(),rm=((S.rang%360)+360)%360,rMov=S.rang!==S.rtgt||S.rhome,rIx=!rMov&&Math.abs(rm-Math.round(rm/90)*90)<.5,me=m1E();
+ const leds={air,on:true,m_b41:me!==0&&tm%1800<500,m_b40:me===0,mf:me===1,mr:me===-1,xh:S.ax<.5,xl:false,xr:false,xref:S.axRef,r0:rIx&&(rm<.5||rm>359.5),rix:rIx,rlock:rIx,rref:S.rref};
+ CYS.forEach((c,k)=>{leds['c'+k+'a']=c.p<.02;leds['c'+k+'b']=c.p>.98;
+  const f=document.querySelector(`[data-cyf="${k}"]`);if(!f)return;const T=CY[k].T,mv=c.p!==c.t,slow=c.el>T*1.3;
+  f.style.width=(c.p*100)+'%';f.parentElement.classList.toggle('slow',slow);
+  f.parentElement.classList.toggle('mv',mv);
+  const tx=document.querySelector(`[data-cyt="${k}"]`);tx.textContent=mv?`přejezd ${c.t?'→':'←'} ${fmt(c.el,.01)} s / očekáváno ${fmt(T,.01)} s${slow?' · pomalý':''}`:`v poloze ${CY[k].s[c.t]} · poslední přejezd ${fmt(c.last,.01)} s (norma ${fmt(T,.01)} s)`});
+ const tf=(id,v)=>{const e=document.getElementById(id);if(e)e.setAttribute('transform',v)};
+ tf('ovX',`translate(${40+S.ax/400*370} 0)`);tf('dX',`translate(${60+S.ax*1.1} 0)`);
+ tf('ovR',`rotate(${S.rang} 370 206)`);tf('dR',`rotate(${S.rang} 75 79)`);
+ const bl=document.getElementById('belt');if(bl){bl.className='belt'+(me>0?' f':me<0?' r':'');bl.style.animationDuration=(18/Math.max(hzE(),1)).toFixed(2)+'s'}
+ setL('hz',String(hzE()));setL('amp',fmt(S.amp,.1));setL('m1d',me?(me>0?'Vpřed':'Vzad')+(S.m1?'':' · jog'):'Stojí');setL('xt',S.xtgt!==null?fmt(S.xtgt,.1)+' mm':'—');setL('rang',fmt(rm,.1));
+ document.querySelectorAll('[data-led]').forEach(e=>e.classList.toggle('on',!!leds[e.dataset.led]));
+ setL('wv',wTarget()[1]);drawWheel();
+}
+/* ---------- wheel ---------- */
+const Wl={a:-135+270*S.speed/100,def:0,drag:false,last:0,acc:0,hudT:0};
+function drawWheel(){
+ const m=curMode();let a;
+ if(m==='pot')a=-135+270*potGet()/100;else if(m==='zero')a=Wl.def;else a=Wl.a;
+ $('#knob').style.transform=`rotate(${a}deg)`;
+ let s='';for(let i=0;i<=24;i++){const la=-135+i*11.25,rad=(la-90)*Math.PI/180,x=125+112*Math.cos(rad),y=125+112*Math.sin(rad);let on=false;
+  if(m==='pot')on=la<=a+.1;else if(m==='zero')on=(a>=0?la>=0&&la<=a+.1:la<=0&&la>=a-.1);else{const w=((a+135)%270+270)%270-135;on=Math.abs(la-w)<6}
+  if(m==='zero'&&i===12)on=true;
+  s+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="${on?(m==='zero'&&i===12&&Math.abs(a)<3?'#f2b233':'#46c6ff'):'#2d3a46'}"${on?' style="filter:drop-shadow(0 0 3px #46c6ff)"':''}/>`}
+ $('#leds').innerHTML=s;
+}
+function hud(){const e=$('#whud');if(!e)return;const [l,v]=wTarget();e.querySelector('small').textContent=({pot:'Potenciometr',step:'Krokové',zero:'S návratem do nuly'})[curMode()]+' · '+l;e.querySelector('b').textContent=v;e.classList.add('show');clearTimeout(Wl.hudT);Wl.hudT=setTimeout(()=>e.classList.remove('show'),1400)}
+function stepAct(d){
+ if(S.screen==='main'||S.screen==='servis'&&false){}
+ switch(S.screen){
+  case'main':S.speed=Math.max(0,Math.min(100,S.speed+5*d));break;
+  case'users':S.selU=Math.max(0,Math.min(USERS.length-1,S.selU+d));break;
+  case'maint':S.selM=Math.max(0,Math.min(S.mt.length-1,S.selM+d));break;
+  case'set':if(S.setTab==='led')S.selL=Math.max(0,Math.min(LEDS.length-1,S.selL+d));else S.selU=Math.max(0,Math.min(USERS.length-1,S.selU+d));break;
+  case'servis':if(S.drv==='PN'){S.selCy=Math.max(0,Math.min(CY.length-1,S.selCy+d));break}if(!canMan())return;if(false);else if(S.drv==='R1'){if(!S.rref)return toast('R1: nejprve reference');S.rtgt+=d}else if(S.drv==='M1')S.hz=Math.max(0,Math.min(50,S.hz+d));else S.ax=Math.max(0,Math.min(400,S.ax+.5*d));break;
+  case'stat':{const o=['shift','day','week'];S.period=o[(o.indexOf(S.period)+d+3)%3];render();break}
+  case'recept':parAdj(S.selPar,d);return;
+  case'alarm':{const n=(S.alTab==='act'?S.alarms:S.hist).length;S.selAl=Math.max(0,Math.min(n-1,S.selAl+d));render();break}
+ }
+ render();hud();
+}
+function parAdj(k,d){if(!can('recipe')){toast('Úpravy receptur nemáte povolené');return}const p=PAR[k],e=S.edit[S.selRec];e[k]=Math.round(Math.max(p[2],Math.min(p[3],e[k]+p[4]*d))*100)/100;render();hud()}
+function turn(d){
+ const m=curMode();
+ if(m==='pot'){const ns=Math.max(0,Math.min(100,S.speed+d/2.7));if(Math.round(ns)!==S.speed){S.speed=Math.round(ns);S._sp=ns;render();hud()}else S.speed=Math.round(ns);}
+ else if(m==='zero'){Wl.def=Math.max(-90,Math.min(90,Wl.def+d));S.jog=Wl.def/90;drawWheel();hud()}
+ else{Wl.a+=d;Wl.acc+=d;while(Wl.acc>=30){Wl.acc-=30;stepAct(1)}while(Wl.acc<=-30){Wl.acc+=30;stepAct(-1)}drawWheel()}
+}
+let spAcc=0;
+const kn=$('#knob');
+const ang=e=>{const r=kn.getBoundingClientRect();return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))*180/Math.PI};
+kn.addEventListener('pointerdown',e=>{Wl.drag=true;Wl.last=ang(e);spAcc=0;kn.setPointerCapture(e.pointerId)});
+kn.addEventListener('pointermove',e=>{if(!Wl.drag)return;const a=ang(e);let d=a-Wl.last;if(d>180)d-=360;if(d<-180)d+=360;Wl.last=a;
+ if(curMode()==='pot'){spAcc+=d/2.7;const st=Math.trunc(spAcc);if(st){spAcc-=st;potSet(potGet()+st);render();hud()}}else turn(d)});
+const rel=()=>{if(!Wl.drag)return;Wl.drag=false;if(curMode()==='zero')springBack();else if(curMode()==='step'){Wl.a=Math.round(Wl.a/30)*30;Wl.acc=0;drawWheel()}};
+kn.addEventListener('pointerup',rel);kn.addEventListener('pointercancel',rel);
+function springBack(){const f=()=>{Wl.def*=.7;if(Math.abs(Wl.def)<1)Wl.def=0;S.jog=Wl.def/90;drawWheel();if(Wl.def)requestAnimationFrame(f)};f()}
+let wt;
+kn.addEventListener('wheel',e=>{e.preventDefault();const d=e.deltaY<0?1:-1,m=curMode();
+ if(m==='pot'){potSet(potGet()+2*d);render();hud()}
+ else if(m==='step'){Wl.a+=30*d;stepAct(d);drawWheel()}
+ else{Wl.def=Math.max(-90,Math.min(90,Wl.def+25*d));S.jog=Wl.def/90;drawWheel();hud();clearTimeout(wt);wt=setTimeout(springBack,350)}},{passive:false});
+kn.addEventListener('keydown',e=>{const d=e.key==='ArrowRight'||e.key==='ArrowUp'?1:e.key==='ArrowLeft'||e.key==='ArrowDown'?-1:0;if(!d)return;e.preventDefault();const m=curMode();
+ if(m==='pot'){potSet(potGet()+2*d);render();hud()}else if(m==='step'){Wl.a+=30*d;stepAct(d);drawWheel()}else{Wl.def=Math.max(-90,Math.min(90,Wl.def+30*d));S.jog=Wl.def/90;drawWheel();hud();clearTimeout(wt);wt=setTimeout(springBack,350)}});
+/* ---------- actions ---------- */
+function fkey(i){const f=fks()[i][1];
+ switch(f){
+  case'single':if(S.state==='run')return toast('Stroj už běží');S.single=true;start();break;
+  case'batch':if(S.state==='run')return toast('Nejprve zastavte stroj');S.ok=0;S.nok=0;S.alarms=S.alarms.filter(a=>a.c!=='I010');toast('Nová dávka zahájena');render();break;
+    case'dtr':if(S.state==='run'&&!S.stopReq)return toast('Stroj běží – důvod prostoje se zadává, když stojí');S.dtOpen=true;render();break;
+  case'light':S.light=!S.light;toast(S.light?'Osvětlení pracovního prostoru zapnuto':'Osvětlení vypnuto');render();break;
+  case'blow':toast('Ofuk trysky (podržte F4)');break;
+  case'home':if(S.state==='run')return toast('Blokováno – stroj běží');S.cylT=[0,0,0,0];toast('Najíždění do výchozí polohy');break;
+  case'ref':if(S.state==='run')return toast('Blokováno – stroj běží');S.axRef=false;toast('Referenční jízda osy X');S.refRun=true;break;
+  case'conv':S.conv=!S.conv;render();break;
+  case'retract':S.cylT=[0,0,0,0];toast('Všechny válce zasunout');break;
+  case'p-shift':case'p-day':case'p-week':S.period=f.slice(2);render();break;
+  case'export':toast('Statistika uložena na USB (simulace)');break;
+  case'pprev':S.selPar=(S.selPar+PAR.length-1)%PAR.length;render();break;
+  case'pnext':S.selPar=(S.selPar+1)%PAR.length;render();break;
+  case'load':act('load');break;case'save':act('save');break;
+  case'tab-act':S.alTab='act';S.selAl=0;render();break;case'tab-hist':S.alTab='hist';S.selAl=0;render();break;
+  case'st-prod':case'st-wrk':case'st-oee':S.stTab=f.slice(3);render();break;
+  case'per':{const o=['shift','day','week'];S.period=o[(o.indexOf(S.period)+1)%3];S.stTab='prod';render();break}
+  case'uadd':case'ucard':uAct(f);break;
+  case'uprev':case'unext':stepAct(f==='unext'?1:-1);break;
+  case'aprev':stepAct(-1);break;case'anext':stepAct(1);break;
+  case'homego':homeStart();break;case'mdonesel':mDone(S.selM);break;case'mprev':stepAct(-1);break;case'mnext':stepAct(1);break;case'goal':act('nav','alarm');break;
+  case'stab:-1':case'stab:1':{const L=['led','users','time','net','sys'];S.setTab=L[(L.indexOf(S.setTab)+(f.endsWith('-1')?4:1))%5];render();break}case'f-tsync':netAct('tsync');break;case'f-tset':netAct('tset');break;case'f-napply':netAct('napply');break;case'f-wscan':netAct('wscan');break;case'f-main':act('nav','main');break;case'lprevsel':setAct('lprev',LEDS[S.selL][0]);break;case'logoutf':act('logout');break;
+  default:drvOp(f);
+ }}
+function act(a,g){
+ switch(a){
+  case'dtx':S.dtOpen=false;render();break;
+  case'dtset':S.dtOpen=false;if(+g<0){S.dtR=null;toast('Důvod prostoje zrušen')}else{S.dtR={k:+g,t:now()};toast('Prostoj: '+DTR[+g][0])}render();break;
+  case'xedit':{if(!can('manual'))return toast('Úprava poloh jen pro Seřizovače a Údržbu');const x=S.xpos[+g];S.np={x:+g,p:[x[0],'mm',0,400,.1],title:'Poloha X1 · '+x[0],v:fmt(x[1],.1).replace(/\s/g,''),fresh:true};render();break}
+  case'xtgt':{if(!canMan())return;if(!S.xon)return toast('X1: nejprve zapněte servo');if(!S.axRef)return toast('X1: nejprve reference');S.np={go:1,p:['Cílová poloha','mm',0,400,.1],title:'X1 · jet na polohu (aktuálně '+fmt(S.ax,.1)+' mm)',v:fmt(S.ax,.1).replace(/\s/g,''),fresh:true};render();break}
+  case'xteach':{if(!can('manual'))return toast('Učení poloh jen pro Seřizovače a Údržbu');if(!S.axRef)return toast('X1: nejprve reference');if(S.xtgt!=null)return toast('X1 se pohybuje – počkejte');const x=S.xpos[+g],o=x[1];x[1]=Math.round(S.ax*10)/10;x[2]='naučeno dnes '+hm(now());toast(`${x[0]}: ${fmt(o,.1)} → ${fmt(x[1],.1)} mm`);render();break}
+  case'nav':S.screen=g;if(g==='recept')S.selRec=S.prog;render();break;
+  case'cyl':{const [k,v]=g.split(':').map(Number);S.cylT[k]=v;break}
+  case'conv':S.conv=!S.conv;render();break;
+  case'per':S.period=g;render();break;
+  case'rsel':S.selRec=+g;S.delAsk=null;render();break;
+  case'rnew':case'rdup':case'rdel':recOp(a);break;
+  case'psel':S.selPar=+g;render();break;
+  case'pinc':S.selPar=+g;parAdj(+g,1);break;case'pdec':S.selPar=+g;parAdj(+g,-1);break;
+  case'revert':S.edit[S.selRec]=REC[S.selRec].v.slice();render();break;
+  case'save':recSave();break;
+  case'load':if(S.state==='run')return toast('Změna programu jen při zastaveném stroji');if(!can('prog'))return toast(S.user?'Změnu programu nemáte povolenou':'Přihlaste se kartou RFID');S.prog=S.selRec;toast(`Načten program ${REC[S.prog].id} ${REC[S.prog].name}`);render();break;
+  case'drv':S.drv=g;S.wOver=null;Wl.def=0;S.jog=0;render();break;
+  case'op':drvOp(g);break;
+  case'habort':stop();break;case'homego':S.sc=false;homeStart();break;
+  case'newbatch':S.sc=false;S.ok=0;S.nok=0;S.alarms=S.alarms.filter(a=>a.c!=='I010');toast('Nová dávka zahájena');render();break;
+  case'scal':S.sc=false;S.screen='alarm';render();break;case'scclose':S.sc=false;render();break;
+  case'diaggo':{const [d,k]=g.split(':');S.screen='servis';S.drv=d;if(k!=null)S.selCy=+k;S.wOver=null;render();break}
+  case'msel':S.selM=+g;render();break;case'mdone':mDone(+g);break;case'sett':S.setTab=g;render();break;
+  case'lsel':case'lprev':case'lcol':case'lani':case'ldef':case'aset':setAct(a,g);break;
+  case'ntab':case'wsel':case'ncable':case'wscan':case'tntp':case'tadj':case'tcancel':case'tset':case'tsync':case'ttz':case'tdst':case'ndhcp':case'napply':case'won':case'wdis':case'wcon':netAct(a,g);break;
+  case'np':npShow(+g);break;case'rhist':S.rhist=!S.rhist;render();break;
+  case'umenu':S.umenu=!S.umenu;render();break;
+  case'logout':S.umenu=false;S.user=null;if(S.state==='run')S.state='stop';if(S.screen==='servis'||S.screen==='users')S.screen='main';toast('Odhlášeno');render();break;
+  case'cysel':S.drv='PN';S.selCy=+g;render();break;
+  case'stt':S.stTab=g;render();break;
+  case'usel':S.selU=+g;render();break;
+  case'urole':case'uperm':case'uoff':case'ucard':case'uadd':uAct(a,g);break;
+  case'atab':S.alTab=g;S.selAl=0;render();break;
+  case'asel':S.selAl=+g;render();break;
+ }}
+document.addEventListener('click',e=>{if(S.umenu&&!e.target.closest('.umenu,[data-act="umenu"]')){S.umenu=false;render()}
+ const t=e.target.closest('[data-act],[data-fk],[data-card],[data-mode]');if(!t)return;
+ if(t.dataset.act){if(e.target.closest('button')&&t.tagName==='TR'&&e.target.closest('button')!==t)return;act(t.dataset.act,t.dataset.arg)}
+ else if(t.dataset.fk)fkey(+t.dataset.fk);
+ else if(t.dataset.card){const u=USERS.find(x=>x.id===t.dataset.card);$('#rpad').classList.remove('read');void $('#rpad').offsetWidth;$('#rpad').classList.add('read');
+  if(S.user&&S.user.id===u.id){S.user=null;if(S.state==='run')S.state='stop';if(S.screen==='servis')S.screen='main';toast('Odhlášeno');}else{S.user=u;S.loginAsk=false;S.loginAt=hm(now());toast(`Přihlášen: ${u.name} (${u.role})`)}render()}
+ else if(t.dataset.mode){S.wOver=t.dataset.mode===autoMode()?null:t.dataset.mode;Wl.def=0;S.jog=0;render();hud()}
+});
+let hold=null;
+document.addEventListener('input',e=>{if(e.target.id==='recq'){S.rq=e.target.value;const l=$('#reclist');if(l)l.innerHTML=recList();return}if(e.target.id==='hzr'){if(!canMan()){e.target.value=S.hz;return}S.hz=+e.target.value;live()}});
+document.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-hold]');if(h){hold=h.dataset.hold;if(!canMan()){hold=null;return}h.classList.add('on')}const f=e.target.closest('[data-fk]');if(f&&fks()[+f.dataset.fk][1]==='blow'){hold='blow';S.cylT[3]=1}});
+document.addEventListener('pointerup',()=>{if(hold==='blow')S.cylT[3]=0;hold=null;document.querySelectorAll('[data-hold].on').forEach(x=>x.classList.remove('on'))});
+$('#rpad').addEventListener('click',()=>{if(S.user){S.user=null;if(S.state==='run')S.state='stop';toast('Odhlášeno');render()}else toast('Vyberte kartu vpravo a přiložte ji')});
+$('#bStart').addEventListener('click',()=>{S.single=false;start()});
+$('#bStop').addEventListener('click',stop);
+$('#bAck').addEventListener('click',ack);
+$('#estop').addEventListener('click',()=>{S.estop=!S.estop;if(S.estop){S.homed=false;S.refRun=false;S.xtgt=null;S.rhome=false;S.m1=0;S.hm=null;S.state='estop';raise('E001')}else{toast('TOTAL STOP odjištěn – stiskněte KVITACE')}render()});
+$('#matl').addEventListener('click',()=>{raise('M110');render()});
+$('#fault').addEventListener('click',()=>{raise(Math.random()<.5?'E201':'E305');S.screen='alarm';S.alTab='act';S.selAl=0;render()});
+/* ---------- virtual keyboard ---------- */
+let KB=null;
+const KROWS=[['1','2','3','4','5','6','7','8','9','0','⌫'],['ě','š','č','ř','ž','ý','á','í','é','ú','ů'],['q','w','e','r','t','z','u','i','o','p','-'],['a','s','d','f','g','h','j','k','l','(',')'],['⇧','y','x','c','v','b','n','m',',','.','/']];
+function kbShow(el){if(KB&&KB.id===el.id)return;KB={id:el.id,val:el.value,orig:el.value,shift:false,label:el.getAttribute('aria-label')||''};drawKb()}
+function kbHide(){KB=null;const k=$('#kb');if(k)k.remove();const a=document.activeElement;if(a&&a.blur)a.blur()}
+function drawKb(){if(!KB)return;let k=$('#kb');if(!k){k=document.createElement('div');k.id='kb';$('#scr').appendChild(k)}
+ const cap=c=>KB.shift&&c.length===1?c.toUpperCase():c;
+ const kel=document.getElementById(KB.id),pw=kel&&kel.type==='password';
+ k.innerHTML=`<div class="kbp"><span>${esc(KB.label)}</span><b>${pw?'•'.repeat(KB.val.length):esc(KB.val)}<i class="caret"></i></b></div>`+KROWS.map(r=>`<div class="kr">${r.map(c=>`<button data-k="${c}" class="${c==='⌫'||c==='⇧'?'w':''}${c==='⇧'&&KB.shift?' on':''}">${cap(c)}</button>`).join('')}</div>`).join('')+
+ `<div class="kr"><button data-k="cancel" class="w">Zrušit</button><button data-k=" " class="spc">mezera</button><button data-k="ok" class="w ok">Hotovo ✓</button></div>`}
+function kbKey(c){const el=document.getElementById(KB.id);
+ if(c==='cancel'){KB.val=KB.orig;if(el){el.value=KB.orig;el.dispatchEvent(new Event('input',{bubbles:true}))}kbHide();return}
+ if(c==='ok'){const id=KB.id;kbHide();const e2=document.getElementById(id);if(e2)e2.dispatchEvent(new Event('change',{bubbles:true}));return}
+ if(c==='⇧'){KB.shift=!KB.shift;drawKb();return}
+ if(c==='⌫')KB.val=KB.val.slice(0,-1);else{KB.val+=KB.shift&&c.length===1?c.toUpperCase():c;if(KB.shift){KB.shift=false}}
+ if(el){el.value=KB.val;el.dispatchEvent(new Event('input',{bubbles:true}))}drawKb()}
+document.addEventListener('focusin',e=>{if(e.target.matches&&e.target.matches('#scr input[data-kb]'))kbShow(e.target)});
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('#kb button');if(b&&KB){e.preventDefault();kbKey(b.dataset.k)}else if(KB&&e.target.closest('#scr')&&!e.target.closest('#kb')&&!e.target.closest('input[data-kb]')){const id=KB.id;KB.orig=KB.val;kbHide();const e2=document.getElementById(id);if(e2)e2.dispatchEvent(new Event('change',{bubbles:true}))}});
+document.addEventListener('input',e=>{if(KB&&e.target.id===KB.id&&e.target.value!==KB.val){KB.val=e.target.value;drawKb()}});
+function kbAfterRender(){if(!KB)return;const el=document.getElementById(KB.id);if(!el){KB=null;return}el.value=KB.val;drawKb()}
+/* ---------- v8: práva, výchozí poloha, podmínky startu, diagnostika, LED, údržba, nastavení ---------- */
+IC.maint='<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/>';
+IC.gear='<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M2.5 12h3M18.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/>';
+IC.homeP='<path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/><circle cx="12" cy="12" r="2"/>';
+const can=r=>!!(S.user&&!S.user.off&&PERM[S.user.role]&&PERM[S.user.role][r]);
+const unHome=()=>{if(S.homed){S.homed=false}};
+/* výchozí poloha */
+const HSTEPS=['Pneumatické válce do výchozí polohy','Dopravník M1 zastavit','Pojezd X1: reference na B50','Pojezd X1: najetí na pozici Podavač','Otočný stůl R1: reference na B61'];
+function homeStart(){if(S.state==='run')return toast('Nejprve zastavte stroj');if(!can('run'))return S.user?toast('Nemáte právo ovládat stroj'):start();
+ if(S.estop||S.state==='estop')return toast('TOTAL STOP je aktivní');if(S.alarms.some(a=>AL[a.c][0]==='e'))return toast('Nejprve odstraňte poruchu a kvitujte');
+ S.sc=false;S.xon=true;S.state='homing';S.hm={ph:0,t:0};CYS.forEach(c=>{if(c.t){c.t=0;c.el=0}});render()}
+function homeTick(dt){if(S.state!=='homing')return;const h=S.hm;h.t+=dt;
+ if(h.ph===0&&CYS.every(c=>c.p===0)&&h.t>.6){h.ph=1;h.t=0;S.m1=0}
+ else if(h.ph===1&&h.t>.5){h.ph=2;h.t=0;S.xtgt=null;S.axRef=false;S.refRun=true}
+ else if(h.ph===2&&S.axRef&&!S.refRun){h.ph=3;h.t=0;S.xtgt=20}
+ else if(h.ph===3&&S.xtgt===null){h.ph=4;h.t=0;S.rref=false;S.rang=((S.rang%360)+360)%360;S.rtgt=S.rang;S.rhome=true}
+ else if(h.ph===4&&S.rref&&!S.rhome){h.ph=5;S.homed=true;S.state='stop';toast('Stroj je ve výchozí poloze');render();return}
+ const e=document.querySelector('.hmov');if(e)e.outerHTML=homeOv()}
+function homeOv(){const ph=S.hm?S.hm.ph:0;return `<div class="hmov ovl"><div class="ovc"><div class="ovh">${ic('homeP',28)}<b>Uvádění do výchozí polohy</b></div>
+ ${HSTEPS.map((s,k)=>`<div class="ckr ${k<ph?'ok':k===ph?'run':''}"><i>${k<ph?'✓':k===ph?'':'•'}</i><span>${s}</span></div>`).join('')}
+ <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><span style="font-size:14px;color:var(--mu)">Krok ${Math.min(ph+1,5)} z 5 · přerušit lze tlačítkem STOP</span><button class="tbtn" data-act="habort">Přerušit</button></div></div></div>`}
+/* podmínky startu */
+function startConds(){const r=REC[S.prog].v;return[
+ ['Přihlášená obsluha s právem spouštět',can('run'),''],
+ ['TOTAL STOP odjištěn a kvitován',!S.estop&&S.state!=='estop',''],
+ ['Žádná aktivní porucha',!S.alarms.some(a=>AL[a.c][0]==='e'),'Hlášení'],
+ ['Tlak vzduchu ≥ 5 bar',!S.alarms.some(a=>a.c==='E201'),''],
+ ['Ochranné dveře zavřené',true,''],
+ ['Pohony zapnuté (servo X1)',S.xon,''],
+ ['Stroj ve výchozí poloze',S.homed,'home'],
+ ['Dávka není dokončena',S.ok<r[6],'batch']]}
+function scOv(){const c=startConds();return `<div class="ovl"><div class="ovc"><div class="ovh">${ic('warn',28)}<b>Stroj nelze spustit</b></div>
+ ${c.map(([t,ok,a])=>`<div class="ckr ${ok?'ok':'bad'}"><i>${ok?'✓':'✕'}</i><span>${t}</span>${!ok&&a==='home'?'<button class="tbtn sm pri" data-act="homego">Uvést do výchozí polohy</button>':!ok&&a==='batch'?'<button class="tbtn sm" data-act="newbatch">Nová dávka</button>':!ok&&a==='Hlášení'?'<button class="tbtn sm" data-act="scal">Zobrazit</button>':''}</div>`).join('')}
+ <div style="display:flex;justify-content:flex-end;margin-top:6px"><button class="tbtn" data-act="scclose">Zavřít</button></div></div></div>`}
+/* diagnostika kroků */
+const STEPW=[['B70','Kus na konci dopravníku','M1'],['X1','Pojezd X1 v pozici Lis 212,5 mm','X1'],['B12','Upínací válec vysunut','PN',0],['B22','Přidržovač dole','PN',1],['B11','Upínací válec zasunut','PN',0],['X1','Pojezd X1 v pozici Stůl 380 mm','X1'],['B60','Stůl v indexu','R1'],['K1','Kamera: kus v toleranci',null],['B42','Vyhazovač vysunut','PN',3]];
+function diag(){const w=STEPW[S.step],err=S.state==='error'&&S.errStep!=null;
+ if(S.state!=='run'&&!err)return '';
+ const sw=err?STEPW[S.errStep]:w;
+ return `<div class="diag ${err?'er':''}"><span>${err?'Zastaveno v kroku '+(S.errStep+1)+' '+STEPS[S.errStep]+' · nesplněno':'Čeká na'}</span><b>${sw[0]}</b><span>${sw[1]}</span><em data-live="dg">${err?'':fmt(S.ph*S.stepLen,.1)+' s'}</em>${sw[2]?`<button class="tbtn sm" data-act="diaggo" data-arg="${sw[2]}${sw[3]!=null?':'+sw[3]:''}">Ukázat v servisu ›</button>`:''}</div>`}
+/* pruh poruchy */
+function alBar(){if(S.screen==='alarm'||S.screen==='main')return '';const a=S.alarms.find(x=>!x.ack&&AL[x.c][0]!=='i');if(!a)return '';const ty=AL[a.c][0],e=ty==='e';
+ return `<button class="albar ${ty}" data-act="nav" data-arg="alarm">${ic(e?'err':ty==='m'?'box':'warn',22)}<b>${a.c}</b><span>${AL[a.c][1]}</span><em>${e?'Odstraňte příčinu a stiskněte KVITACE':ty==='m'?'Doplňte materiál a stiskněte KVITACE':'Neblokační – stroj pokračuje'} · Detail ›</em></button>`}
+/* číselná klávesnice */
+function npShow(k){if(!can('recipe'))return toast('Úpravy receptur nemáte povolené');const p=PAR[k];S.selPar=k;S.np={k,v:fmt(S.edit[S.selRec][k],p[4]).replace(/\s/g,''),fresh:true};render()}
+function npOv(){const p=S.np.p||PAR[S.np.k],v=parseFloat(S.np.v.replace(',','.')),ok=!isNaN(v)&&v>=p[2]&&v<=p[3];
+ return `<div class="ovl"><div class="ovc np"><div style="font-size:15px;color:var(--mu)">${S.np.title||p[0]+' · '+REC[S.selRec].id}</div>
+ <div class="npd ${ok?'':'bad'}">${esc(S.np.v||'0')}<small>${p[1]}</small></div><div style="font-size:14px;color:${ok?'var(--mu)':'#ff8a84'};margin:-4px 0 4px">${ok?'Rozsah':'Mimo rozsah'} ${fmt(p[2],p[4])} – ${fmt(p[3],p[4])} ${p[1]} · krok ${fmt(p[4],p[4]<1?.1:1)}</div>
+ <div class="npk">${['7','8','9','4','5','6','1','2','3',',','0','⌫'].map(c=>`<button data-np="${c}">${c}</button>`).join('')}</div>
+ <div style="display:flex;gap:8px"><button class="tbtn" style="flex:1" data-np="esc">Zrušit</button><button class="tbtn pri" style="flex:1.4" data-np="ok" ${ok?'':'disabled'}>Potvrdit</button></div></div></div>`}
+function npKey(c){const n=S.np;if(!n)return;if(c==='esc'){S.np=null;render();return}
+ if(c==='ok'){const p=n.p||PAR[n.k],v=parseFloat(n.v.replace(',','.'));if(isNaN(v)||v<p[2]||v>p[3])return;if(n.go){S.np=null;unHome();S.xtgt=Math.round(v*10)/10;toast('X1 jede na '+fmt(S.xtgt,.1)+' mm');render();return}if(n.x!=null){const x=S.xpos[n.x],o=x[1];x[1]=Math.round(v*10)/10;x[2]='upraveno dnes '+hm(now());toast(`${x[0]}: ${fmt(o,.1)} → ${fmt(x[1],.1)} mm`);S.np=null;render();return}S.edit[S.selRec][n.k]=Math.round(Math.round(v/p[4])*p[4]*100)/100;S.np=null;render();return}
+ if(n.fresh&&c!=='⌫'){n.v='';n.fresh=false}
+ if(c==='⌫'){n.v=n.v.slice(0,-1);n.fresh=false}else if(c===','){if(!n.v.includes(','))n.v=(n.v||'0')+','}else if(n.v.length<7)n.v=(n.v==='0'?'':n.v)+c;render()}
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-np]');if(b&&!b.disabled){e.preventDefault();npKey(b.dataset.np)}});
+/* historie receptur */
+S.rlog=[{t:'dnes 9:52',u:'Tomáš Beneš',r:'P03',p:'Tlak lisování',a:'6,5 bar',b:'6,8 bar'},{t:'dnes 9:51',u:'Tomáš Beneš',r:'P03',p:'Doba lisování',a:'1,9 s',b:'2,1 s'},{t:'8. 12. 14:05',u:'Servisní technik',r:'P01',p:'Rychlost osy X',a:'180 mm/s',b:'150 mm/s'}];
+function recSave(){if(!can('recipe'))return toast('Ukládání receptur nemáte povolené');const r=REC[S.selRec],e=S.edit[S.selRec];
+ e.forEach((v,k)=>{if(v!==r.v[k])S.rlog.unshift({t:'dnes '+hm(now()),u:S.user.name,r:r.id,p:PAR[k][0],a:fmt(r.v[k],PAR[k][4])+' '+PAR[k][1],b:fmt(v,PAR[k][4])+' '+PAR[k][1]})});
+ r.v=e.slice();toast(`Receptura ${r.id} uložena, změny zapsány do historie`);render()}
+function recHist(){const l=S.rlog.filter(x=>x.r===REC[S.selRec].id);return l.length?`<table class="t"><thead><tr><th>Čas</th><th>Uživatel</th><th>Parametr</th><th style="text-align:right">Původně</th><th style="text-align:right">Nově</th></tr></thead><tbody>${l.slice(0,8).map(x=>`<tr><td style="white-space:nowrap">${x.t}</td><td>${esc(x.u)}</td><td>${x.p}</td><td class="n" style="color:var(--mu)">${x.a}</td><td class="n" style="font-weight:600">${x.b}</td></tr>`).join('')}</tbody></table>`:'<p style="color:var(--mu);padding:20px 0">Tato receptura zatím nemá žádné zaznamenané změny.</p>'}
+/* automatické odhlášení */
+S.autoMin=10;S.lastAct=performance.now();
+document.addEventListener('pointerdown',()=>{S.lastAct=performance.now();if(S.alo){S.alo=false;render()}},true);
+function autoTick(){if(!S.user||!S.autoMin||S.state==='run'||S.state==='homing'){if(S.alo){S.alo=false;render()}return}
+ const left=S.autoMin*60-(performance.now()-S.lastAct)/1000;
+ if(left<=0){S.alo=false;S.user=null;S.umenu=false;if(S.screen==='servis')S.screen='main';render();toast('Automaticky odhlášeno po nečinnosti');return}
+ if(left<=60){if(!S.alo){S.alo=true;render()}setL('alo',String(Math.ceil(left)))}}
+function aloOv(){return `<div class="ovl"><div class="ovc" style="text-align:center;align-items:center"><div class="ovh">${ic('user',28)}<b>Automatické odhlášení</b></div><div style="font-size:18px">Uživatel ${esc(S.user.name)} bude odhlášen za</div><div class="big" style="font-size:64px"><span data-live="alo">60</span><small>s</small></div><button class="tbtn pri" style="min-height:56px;padding:0 30px;font-size:18px">Zůstat přihlášen</button></div></div>`}
+/* LED pásek */
+const LEDN=72,LEDA=['stálá','pulz','blikání','stroboskop','běžící','vlna'],LEDC=[['#2ee06a','zelená'],['#3a9bff','modrá'],['#ffb020','žlutá'],['#ff2a1a','červená'],['#ffffff','bílá'],['#b05cff','fialová']];
+const LEDDEF=()=>({off:['#ffffff','pulz'],login:['#ffffff','blikání'],ready:['#2ee06a','stálá'],run:['#2ee06a','běžící'],stop:['#ffffff','stálá'],homing:['#ffffff','vlna'],material:['#3a9bff','pulz'],warn:['#ffb020','pulz'],error:['#ff2a1a','blikání'],estop:['#ff2a1a','stroboskop'],estopr:['#ff2a1a','stálá']});
+const LEDS=[['off','Nepřihlášen'],['login','Výzva k přihlášení'],['ready','Připraven'],['run','V chodu'],['stop','Zastaven'],['homing','Výchozí poloha'],['material','Materiál – došel / výměna'],['warn','Neblokační chyba (žlutá)'],['error','Blokační chyba (červená)'],['estop','TOTAL STOP stisknut'],['estopr','TOTAL STOP uvolněn']];
+S.time={ntp:true,srv:'pool.ntp.org',tz:'Europe/Prague',dst:true,edit:null,sync:false};S.net={tab:'eth',cable:true,dhcp:true,e:{ip:'192.168.10.57',mask:'255.255.255.0',gw:'192.168.10.1',dns:'192.168.10.1'},bad:null,applying:false,won:true,wsel:null,wcon:null,wpw:'',werr:'',wbusy:false,scan:false,up(){return this.cable||!!this.wcon}};
+S.led=LEDDEF();S.ledB=85;S.selL=0;
+function ledState(){if(S.ledPrev)return S.ledPrev;if(S.estop)return'estop';if(S.state==='estop')return'estopr';if(S.loginAsk&&!S.user)return'login';if(S.state==='homing')return'homing';
+ if(S.alarms.some(a=>AL[a.c][0]==='e'))return'error';if(S.alarms.some(a=>AL[a.c][0]==='m')||S.ok>=REC[S.prog].v[6])return'material';if(S.alarms.some(a=>AL[a.c][0]==='w'&&!a.ack))return'warn';if(S.state==='run')return'run';if(!S.user)return'off';if(S.state==='stop')return'stop';return'ready'}
+const hex2=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function ledI(a,i,t){switch(a){case'pulz':return .2+.8*(.5+.5*Math.sin(t*Math.PI*2/1.8));case'blikání':return t%1<.5?1:.05;case'stroboskop':return t%.3<.08?1:.04;
+ case'běžící':{const h=(t*.22%1)*LEDN;let d=h-i;if(d<0)d+=LEDN;return Math.max(.18,1-d/14)}
+ case'vlna':{const ph=(t*.5)%2,h=(ph<1?ph:2-ph)*(LEDN-1);return Math.max(.08,1-Math.abs(h-i)/7)}default:return 1}}
+function ledTick(t){const st=ledState(),[c,a]=S.led[st],[r,g,b]=hex2(c),k=S.ledB/100*(st==='off'?.3:1);
+ const L=document.querySelectorAll('#ledstrip i');for(let i=0;i<L.length;i++){const v=ledI(a,i,t/1000)*k;L[i].style.background=`rgb(${r*v|0},${g*v|0},${b*v|0})`}
+ const gl=$('#ledglow');if(gl){const v=ledI(a,LEDN/2,t/1000)*k;gl.style.boxShadow=`0 0 24px 4px rgba(${r},${g},${b},${(a==='běžící'||a==='vlna'?.35:v*.55).toFixed(2)})`}
+ setL('ledst',LEDS.find(x=>x[0]===st)[1])}
+/* údržba */
+S.mt=[{n:'Mazání vedení pojezdu X1',i:200,u:'h',done:158,where:'X1 · portál'},{n:'Čištění filtru a odvodnění úpravné jednotky',i:500,u:'h',done:190,where:'Pneumatika'},{n:'Kontrola napnutí pásu dopravníku',i:1000,u:'h',done:880,where:'M1 · St. 1'},
+ {n:'Výměna těsnění upínacího válce',i:2000000,u:'cyklů',done:1640000,where:'Y1 · St. 2'},{n:'Kalibrace kamery kontroly',i:90,u:'dní',done:96,where:'St. 3'},{n:'Kontrola funkce TOTAL STOP',i:30,u:'dní',done:12,where:'Panel'}];S.selM=0;
+S.mlog=[{t:'2. 12. 7:40',u:'Servisní technik',n:'Kontrola funkce TOTAL STOP'},{t:'14. 11. 13:10',u:'Servisní technik',n:'Mazání vedení pojezdu X1'}];
+const nf=v=>v.toLocaleString('cs-CZ');
+function vMaint(){const canM=can('manual');return `<div style="display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px;height:100%">
+ <div class="card2" style="display:flex;flex-direction:column;gap:6px"><p class="h2" style="margin:0 0 4px">Plán údržby</p>
+ ${S.mt.map((m,k)=>{const p=m.done/m.i,left=m.i-m.done,c=p>=1?'#ff5e57':p>=.85?'#f2b233':'#4a9fd6';return `<div class="mrow ${k===S.selM?'sel':''}" data-act="msel" data-arg="${k}"><div><div style="font-weight:600">${m.n}</div><div style="font-size:13px;color:var(--mu)">${m.where} · interval ${nf(m.i)} ${m.u}</div></div>
+  <div><div class="bar" style="height:10px"><i style="width:${Math.min(100,p*100)}%;background:${c}"></i></div><div style="font-size:13px;margin-top:4px;color:${p>=1?'#ff8a84':p>=.85?'#ffd166':'var(--mu)'}">${p>=1?'Po termínu o '+nf(-left)+' '+m.u:'Zbývá '+nf(left)+' '+m.u}</div></div>
+  <button class="tbtn sm" data-act="mdone" data-arg="${k}" ${canM?'':'disabled'}>Provedeno ✓</button></div>`}).join('')}
+ ${canM?'':'<p style="font-size:13px;color:var(--mu);margin:4px 0 0">Potvrzení údržby od role Seřizovač.</p>'}</div>
+ <div style="display:flex;flex-direction:column;gap:12px">
+  <div class="card2"><p class="h2">Počítadla stroje</p><div class="mc"><span>Motohodiny</span><b>4 812 h</b></div><div class="mc"><span>Cykly celkem</span><b data-live="cyct">${nf(1638200+S.ok)}</b></div><div class="mc"><span>Dráha pojezdu X1</span><b>1 284 km</b></div>
+   ${CY.map((c,k)=>`<div class="mc"><span>Přestavení ${c.id} ${c.n.toLowerCase()}</span><b>${nf(3276400+k*1180+(S.cyc?S.cyc[k]:0))}</b></div>`).join('')}</div>
+  <div class="card2" style="flex:1"><p class="h2">Poslední provedená údržba</p>${S.mlog.slice(0,4).map(l=>`<div class="mc"><span>${l.t} · ${esc(l.u)}</span><b style="font-weight:500;text-align:right">${l.n}</b></div>`).join('')}</div></div></div>`}
+function mDone(k){if(!can('manual'))return toast('Potvrzení údržby od role Seřizovač');const m=S.mt[k];m.done=0;S.mlog.unshift({t:'dnes '+hm(now()),u:S.user.name,n:m.n});toast('Údržba potvrzena: '+m.n);render()}
+/* nastavení */
+S.setTab='led';
+function vSet(){const t=S.setTab,ok=can('users');
+ const tabs=`<div style="display:flex;justify-content:space-between;align-items:center"><div class="seg">${[['led','LED pásek'],['users','Uživatelé a práva'],['time','Datum a čas'],['net','Síť'],['sys','Systém']].map(([k,l])=>`<button class="${t===k?'sel':''}" data-act="sett" data-arg="${k}">${l}</button>`).join('')}</div>${ok?'':'<span style="font-size:14px;color:var(--mu)">Jen pro čtení · úpravy může role Údržba</span>'}</div>`;
+ let b='';
+ if(t==='users')b=`<div style="flex:1;min-height:0">${vUsers()}</div>`;
+ else if(t==='led'){const cur=ledState();b=`<div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;flex:1;min-height:0">
+  <div class="card2" style="padding:8px 14px;overflow:auto"><table class="t lt"><thead><tr><th>Stav stroje</th><th>Barva</th><th>Animace</th><th></th></tr></thead><tbody>
+  ${LEDS.map(([k,l],i)=>{const [c,a]=S.led[k];return `<tr class="${i===S.selL?'sel':''}" data-act="lsel" data-arg="${i}"><td>${l}${k===cur?' <span style="font-size:12px;color:var(--ac)">· teď</span>':''}</td>
+   <td><div style="display:flex;gap:5px">${LEDC.map(([h,n])=>`<button class="sw2 ${h===c?'on':''}" style="background:${h}" data-act="lcol" data-arg="${k}|${h}" aria-label="${n}" ${ok?'':'disabled'}></button>`).join('')}</div></td>
+   <td><button class="tbtn sm" style="min-width:120px;min-height:30px;padding:2px 10px" data-act="lani" data-arg="${k}" ${ok?'':'disabled'}>${a} ↻</button></td>
+   <td><button class="tbtn sm" style="min-height:30px;padding:2px 12px" data-act="lprev" data-arg="${k}">Náhled</button></td></tr>`}).join('')}</tbody></table></div>
+  <div class="card2" style="display:flex;flex-direction:column;gap:10px;min-height:0"><p class="h2" style="margin:0">Pásek právě ukazuje</p><div style="font:700 28px Barlow Condensed" data-live="ledst"></div>
+   <p style="font-size:14px;color:var(--mu);margin:0">Pásek ${LEDN} LED nad displejem. Barvu a animaci lze nastavit pro každý stav stroje. Náhled stav na 4 s přehraje.</p>
+   <label for="ledb" class="h2" style="margin:8px 0 0">Jas pásku ${S.ledB} %</label><input type="range" id="ledb" min="10" max="100" step="5" value="${S.ledB}" ${ok?'':'disabled'}>
+   <button class="tbtn" data-act="ldef" ${ok?'':'disabled'} style="margin-top:auto">Obnovit výchozí</button></div></div>`}
+ else if(t==='time')b=vTime(ok);else if(t==='net')b=vNet(ok);
+ else b=`<div class="card2" style="flex:1"><p class="h2">Automatické odhlášení po nečinnosti</p><div class="seg">${[[0,'Vypnuto'],[1,'1 min'],[5,'5 min'],[10,'10 min'],[30,'30 min']].map(([v,l])=>`<button class="${S.autoMin===v?'sel':''}" data-act="aset" data-arg="${v}" ${ok?'':'disabled'}>${l}</button>`).join('')}</div>
+  <p style="font-size:15px;color:var(--mu);max-width:640px">Platí jen když stroj stojí. Minutu před odhlášením se zobrazí odpočet, který zruší jakýkoli dotyk. Pro vyzkoušení v náhledu zvolte 1 min.</p>
+  <p class="h2" style="margin-top:22px">Informace o systému</p><div class="mc" style="max-width:520px"><span>Stroj</span><b>JS-240 · v. č. 2026-0147</b></div><div class="mc" style="max-width:520px"><span>Terminál</span><b>reTerminal DM 10,1″ · 1280 × 720</b></div><div class="mc" style="max-width:520px"><span>Verze HMI</span><b>náhled v11</b></div><div class="mc" style="max-width:520px"><span>Síť</span><b>${S.net.cable?'Ethernet '+S.net.e.ip:S.net.wcon?'Wi-Fi '+S.net.wcon:'nepřipojeno'}</b></div></div>`;
+ return `<div style="display:flex;flex-direction:column;gap:12px;height:100%">${tabs}${b}</div>`}
+function setAct(a,g){if(a==='lsel'){S.selL=+g;render();return}if(a==='lprev'){S.ledPrev=g;clearTimeout(S.lpT);S.lpT=setTimeout(()=>{S.ledPrev=null},4000);toast('Náhled LED: '+LEDS.find(x=>x[0]===g)[1]);return}
+ if(!can('users'))return toast('Nastavení může měnit jen role Údržba');
+ if(a==='lcol'){const [k,h]=g.split('|');S.led[k][0]=h}else if(a==='lani'){const x=S.led[g];x[1]=LEDA[(LEDA.indexOf(x[1])+1)%LEDA.length];S.ledPrev=g;clearTimeout(S.lpT);S.lpT=setTimeout(()=>{S.ledPrev=null},4000)}
+ else if(a==='ldef'){S.led=LEDDEF();S.ledB=85}
+ else if(a==='aset'){S.autoMin=+g;S.lastAct=performance.now()}render()}
+document.addEventListener('input',e=>{if(e.target.id==='ledb'){S.ledB=+e.target.value;const l=document.querySelector('label[for=ledb]');if(l)l.textContent=`Jas pásku ${S.ledB} %`}});
+/* ---------- nastavení: čas a síť ---------- */
+const TZS=[['Europe/Prague','Praha (UTC+1, letní +2)'],['Europe/London','Londýn (UTC+0)'],['America/New_York','New York (UTC−5)'],['Asia/Shanghai','Šanghaj (UTC+8)']];
+const WIFI=[{s:'NROTE-Vyroba',q:4,sec:true},{s:'NROTE-Host',q:3,sec:true},{s:'Hala-2-AP',q:2,sec:true},{s:'Servis-Mobil',q:1,sec:true},{s:'Tiskarna-DIRECT',q:2,sec:false}];
+const ipOk=v=>/^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/.test(v);
+const pad=n=>String(n).padStart(2,'0');
+const dfull=d=>`${d.getDate()}. ${d.getMonth()+1}. ${d.getFullYear()}  ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+const bars=q=>`<span class="wbar">${[1,2,3,4].map(i=>`<i style="height:${4+i*4}px" class="${i<=q?'on':''}"></i>`).join('')}</span>`;
+function vTime(ok){const T=S.time,d=T.edit||now(),dis=ok?'':'disabled';
+ const st=(k,l,v)=>`<div class="stp"><span>${l}</span><button data-act="tadj" data-arg="${k}:1" ${dis||(T.ntp?'disabled':'')} aria-label="${l} plus">▲</button><b>${v}</b><button data-act="tadj" data-arg="${k}:-1" ${dis||(T.ntp?'disabled':'')} aria-label="${l} minus">▼</button></div>`;
+ return `<div style="display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:12px;flex:1;min-height:0">
+ <div class="card2" style="display:flex;flex-direction:column;gap:12px"><p class="h2" style="margin:0">Aktuální datum a čas terminálu</p>
+  <div style="font:700 40px Barlow Condensed;letter-spacing:.5px" data-live="clk2">${dfull(now())}</div>
+  <div class="seg"><button class="${T.ntp?'sel':''}" data-act="tntp" data-arg="1" ${dis}>Automaticky ze sítě (NTP)</button><button class="${T.ntp?'':'sel'}" data-act="tntp" data-arg="0" ${dis}>Ručně</button></div>
+  ${T.ntp?`<label class="h2" for="ntps" style="margin:4px 0 0">Časový server</label><div style="display:flex;gap:10px"><input id="ntps" data-kb data-set="ntp" inputmode="none" autocomplete="off" value="${esc(T.srv)}" aria-label="Časový server NTP" class="inp" style="flex:1" ${dis}><button class="tbtn" data-act="tsync" ${dis}>Synchronizovat teď</button></div>
+   <div class="mc"><span>Stav</span><b data-live="ntpst">${T.sync?'Synchronizuji…':S.net.up()?'Synchronizováno · odchylka 4 ms':'Bez sítě – čas nelze ověřit'}</b></div>`
+  :`<div style="display:flex;gap:8px;align-items:stretch">${st('d','Den',d.getDate())}${st('M','Měsíc',d.getMonth()+1)}${st('y','Rok',d.getFullYear())}<div style="width:14px"></div>${st('h','Hodina',pad(d.getHours()))}${st('m','Minuta',pad(d.getMinutes()))}</div>
+   <div style="display:flex;gap:10px;margin-top:auto"><button class="tbtn" data-act="tcancel" ${T.edit?'':'disabled'}>Zrušit</button><div style="flex:1"></div><button class="tbtn pri" data-act="tset" ${T.edit&&ok?'':'disabled'}>Nastavit čas</button></div>`}
+ </div>
+ <div class="card2" style="display:flex;flex-direction:column;gap:6px"><p class="h2" style="margin:0 0 4px">Časové pásmo</p>
+  ${TZS.map(([k,l])=>`<button class="opt ${T.tz===k?'sel':''}" data-act="ttz" data-arg="${k}" ${dis}><i></i>${l}</button>`).join('')}
+  <button class="opt chk ${T.dst?'sel':''}" data-act="tdst" ${dis} style="margin-top:8px"><i></i>Automaticky přecházet na letní čas</button>
+  <p style="font-size:13px;color:var(--mu);margin:auto 0 0">Čas se zapisuje do hlášení, statistik a historie změn. Ruční změna se zaznamená do historie.</p></div></div>`}
+function vNet(ok){const N=S.net,dis=ok?'':'disabled',t=N.tab;
+ const tabs=`<div class="seg" style="align-self:flex-start"><button class="${t==='eth'?'sel':''}" data-act="ntab" data-arg="eth">Ethernet</button><button class="${t==='wifi'?'sel':''}" data-act="ntab" data-arg="wifi">Wi-Fi</button></div>`;
+ const fld=(k,l)=>`<label class="nf"><span>${l}</span><input id="n_${k}" data-kb data-set="${k}" inputmode="none" autocomplete="off" value="${esc(N.e[k])}" aria-label="${l}" class="inp ${N.bad&&N.bad.includes(k)?'bad':''}" ${dis||(N.dhcp?'disabled':'')}></label>`;
+ let b='';
+ if(t==='eth'){const lk=N.cable;b=`<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:12px;flex:1;min-height:0">
+  <div class="card2"><p class="h2">Stav připojení</p>
+   <div style="display:flex;align-items:center;gap:10px;font:700 24px Barlow Condensed;margin:4px 0 10px"><i class="led ${lk?(N.applying?'wa':'on'):'er'}" style="width:16px;height:16px"></i>${N.applying?'Připojuji…':lk?'Připojeno':'Kabel odpojen'}</div>
+   <div class="mc"><span>Rychlost linky</span><b>${lk?'100 Mb/s, plný duplex':'–'}</b></div>
+   <div class="mc"><span>IP adresa</span><b>${lk&&!N.applying?N.e.ip:'–'}</b></div>
+   <div class="mc"><span>Režim</span><b>${N.dhcp?'DHCP (automaticky)':'Statická adresa'}</b></div>
+   <div class="mc"><span>MAC adresa</span><b>2C:F7:F1:08:4A:3E</b></div>
+   <button class="tbtn sm" data-act="ncable" style="margin-top:12px">${lk?'Simulovat odpojení kabelu':'Simulovat připojení kabelu'}</button></div>
+  <div class="card2" style="display:flex;flex-direction:column;gap:8px"><p class="h2" style="margin:0">Nastavení adresy</p>
+   <div class="seg"><button class="${N.dhcp?'sel':''}" data-act="ndhcp" data-arg="1" ${dis}>Automaticky (DHCP)</button><button class="${N.dhcp?'':'sel'}" data-act="ndhcp" data-arg="0" ${dis}>Statická IP</button></div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 12px">${fld('ip','IP adresa')}${fld('mask','Maska sítě')}${fld('gw','Výchozí brána')}${fld('dns','DNS server')}</div>
+   ${N.bad&&N.bad.length?'<div style="color:var(--er);font-size:14px">Zkontrolujte zvýrazněná pole – adresa musí mít tvar 192.168.1.20</div>':''}
+   <div style="display:flex;margin-top:auto"><div style="flex:1"></div><button class="tbtn pri" data-act="napply" ${dis}>Použít nastavení</button></div></div></div>`}
+ else{const sel=WIFI.find(w=>w.s===N.wsel),con=N.wcon;b=`<div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;flex:1;min-height:0">
+  <div class="card2" style="display:flex;flex-direction:column;gap:6px;min-height:0"><div style="display:flex;align-items:center;gap:10px"><p class="h2" style="margin:0;flex:1">Dostupné sítě</p><button class="tbtn sm" data-act="wscan" ${N.won?'':'disabled'}>${N.scan?'Hledám…':'Hledat znovu'}</button><button class="tbtn sm ${N.won?'on':''}" data-act="won" ${dis}>Wi-Fi ${N.won?'zapnuto':'vypnuto'}</button></div>
+   ${N.won?(N.scan?'<div style="color:var(--mu);padding:20px 4px">Vyhledávám sítě…</div>':WIFI.map(w=>`<button class="wrow ${N.wsel===w.s?'sel':''}" data-act="wsel" data-arg="${esc(w.s)}">${bars(w.q)}<span style="flex:1;text-align:left">${esc(w.s)}</span>${con===w.s?'<em class="ok">Připojeno</em>':''}${w.sec?ic('lock',16):'<em>otevřená</em>'}</button>`).join('')):'<div style="color:var(--mu);padding:20px 4px">Wi-Fi je vypnuté.</div>'}</div>
+  <div class="card2" style="display:flex;flex-direction:column;gap:10px">${!N.won||!sel?'<p class="h2">Vyberte síť ze seznamu</p>':`<p class="h2" style="margin:0">Vybraná síť</p><div style="font:700 28px Barlow Condensed">${esc(sel.s)}</div>
+   <div class="mc"><span>Zabezpečení</span><b>${sel.sec?'WPA2-PSK':'Žádné'}</b></div><div class="mc"><span>Signál</span><b>${['','slabý','střední','dobrý','výborný'][sel.q]}</b></div>
+   ${con===sel.s?`<div class="mc"><span>IP adresa</span><b>192.168.20.57</b></div><button class="tbtn" data-act="wdis" ${dis} style="margin-top:auto">Odpojit</button>`
+   :`${sel.sec?`<label class="h2" for="wpw" style="margin:6px 0 0">Heslo</label><input id="wpw" type="password" data-kb data-set="wpw" inputmode="none" autocomplete="off" value="${esc(N.wpw)}" aria-label="Heslo k Wi-Fi ${esc(sel.s)}" class="inp" ${dis}>`:''}
+    ${N.werr?`<div style="color:var(--er);font-size:14px">${N.werr}</div>`:''}
+    <button class="tbtn pri" data-act="wcon" ${dis||(N.wbusy?'disabled':'')} style="margin-top:auto">${N.wbusy?'Připojuji…':'Připojit'}</button>`}`}</div></div>`}
+ return `<div style="display:flex;flex-direction:column;gap:10px;flex:1;min-height:0">${tabs}${b}</div>`}
+function netAct(a,g){const N=S.net,T=S.time;
+ if(a==='ntab'){N.tab=g;render();return}if(a==='wsel'){N.wsel=g;N.werr='';N.wpw='';render();return}if(a==='ncable'){N.cable=!N.cable;render();return}
+ if(a==='wscan'){N.scan=true;render();setTimeout(()=>{N.scan=false;render()},1500);return}
+ if(!can('users'))return toast('Nastavení může měnit jen role Údržba');
+ if(a==='tntp'){T.ntp=g==='1';T.edit=null}
+ else if(a==='tadj'){const [k,v]=g.split(':'),d=new Date(T.edit||now()),n=+v;({d:()=>d.setDate(d.getDate()+n),M:()=>d.setMonth(d.getMonth()+n),y:()=>d.setFullYear(d.getFullYear()+n),h:()=>d.setHours(d.getHours()+n),m:()=>d.setMinutes(d.getMinutes()+n)})[k]();T.edit=d}
+ else if(a==='tcancel')T.edit=null;
+ else if(a==='tset'){d=T.edit;d.setSeconds(0);TOFF=d-Date.now();T.edit=null;toast('Čas nastaven: '+dfull(now()).slice(0,-3))}
+ else if(a==='tsync'){if(!N.up())return toast('Bez síťového připojení');T.sync=true;render();setTimeout(()=>{T.sync=false;TOFF=0;toast('Čas synchronizován z '+T.srv);render()},1200);return}
+ else if(a==='ttz'){T.tz=g;toast('Časové pásmo: '+TZS.find(z=>z[0]===g)[1])}
+ else if(a==='tdst')T.dst=!T.dst;
+ else if(a==='ndhcp'){N.dhcp=g==='1';N.bad=null;if(N.dhcp)Object.assign(N.e,{ip:'192.168.10.57',mask:'255.255.255.0',gw:'192.168.10.1',dns:'192.168.10.1'})}
+ else if(a==='napply'){N.bad=N.dhcp?[]:['ip','mask','gw','dns'].filter(k=>!ipOk(N.e[k]));if(N.bad.length){render();return toast('Neplatná adresa')}N.applying=true;render();setTimeout(()=>{N.applying=false;toast(N.cable?'Síť nastavena – '+N.e.ip:'Uloženo – připojte kabel');render()},1400);return}
+ else if(a==='won'){N.won=!N.won;if(!N.won)N.wcon=null}
+ else if(a==='wdis'){toast('Odpojeno od '+N.wcon);N.wcon=null}
+ else if(a==='wcon'){const w=WIFI.find(x=>x.s===N.wsel);if(w.sec&&N.wpw.length<8){N.werr='Heslo musí mít alespoň 8 znaků.';render();return}N.werr='';N.wbusy=true;render();setTimeout(()=>{N.wbusy=false;N.wcon=w.s;N.wpw='';toast('Připojeno k '+w.s);render()},1800);return}
+ render()}
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.set;if(!k)return;if(k==='ntp')S.time.srv=e.target.value;else if(k==='wpw')S.net.wpw=e.target.value;else S.net.e[k]=e.target.value});
+
+/* ---------- simulation ---------- */
+let lastT=performance.now(),cycT=0,secT=0;
+function tick(t){const dt=Math.min(.1,(t-lastT)/1000);lastT=t;
+ if(S.state==='run'&&!S.alarms.some(a=>AL[a.c][0]==='m')){const r=REC[S.prog].v,len=r[7]/Math.max(.05,S.speed/100);cycT+=dt;S.stepLen=len/STEPS.length;S.ph+=dt/(len/STEPS.length);
+  if(S.ph>=1){S.ph=0;S.step++;if(S.step>=STEPS.length){S.step=0;S.lastCyc=cycT*(.97+Math.random()*.06)*Math.max(.05,S.speed/100)/Math.max(.05,S.speed/100);cycT=0;
+   if(Math.random()<.025)S.nok++;else S.ok++;
+   const rnd=Math.random();if(rnd<.012)raise('E201');else if(rnd<.022)raise('E305');else if(rnd<.03)raise('M110');else if(rnd<.045)raise('W115');
+   if(S.ok>=r[6]){S.state='stop';S.stopReq=false;raise('I010')}else if(S.stopReq){S.stopReq=false;S.state='stop';toast('Cyklus dokončen – stroj zastaven')}else if(S.single){S.single=false;S.state='stop';toast('Jeden cyklus dokončen')}
+   render()}}}
+ S.cyl.forEach((p,k)=>{const tg=S.cylT[k];if(p!==tg)S.cyl[k]=tg>p?Math.min(tg,p+dt*1.8):Math.max(tg,p-dt*1.8)});
+ CYS.forEach((c,k)=>{if(c.p!==c.t){c.el+=dt;const st=dt/(CY[k].T*c.f);c.p=c.t>c.p?Math.min(1,c.p+st):Math.max(0,c.p-st);if(c.p===c.t){c.last=c.el;c.el=0;S.cyc[k]++}}});
+ homeTick(dt);autoTick();ledTick(t);
+ if(hold==='rjp'||hold==='rjm'){S.rtgt+=(hold==='rjp'?1:-1)*45*dt;S.rang=S.rtgt}
+ if(S.xtgt!==null&&S.xon){const d=S.xtgt-S.ax,st=150*dt;if(Math.abs(d)<=st){S.ax=S.xtgt;S.xtgt=null}else S.ax+=Math.sign(d)*st}
+ if(S.rhome){S.rang=Math.max(0,S.rang-120*dt);if(S.rang===0){S.rhome=false;S.rref=true;S.rtgt=0;toast('R1 referováno')}}
+ else if(S.rang!==S.rtgt){const d=S.rtgt-S.rang,st=90*dt;S.rang=Math.abs(d)<=st?S.rtgt:S.rang+Math.sign(d)*st}
+ S.amp=m1E()?(.9+hzE()/50*.6+Math.sin(t/300)*.03):0;
+ let j=S.jog;if(hold==='jp')j=.6;if(hold==='jm')j=-.6;
+ if(S.refRun&&S.xon){S.ax=Math.max(0,S.ax-dt*80);if(S.ax===0){S.refRun=false;S.axRef=true;toast('X1 referováno');render()}}
+ else if(j&&S.xon&&S.state!=='run'&&S.state!=='homing'&&can('manual')&&!S.estop){unHome();S.ax=Math.max(0,Math.min(400,S.ax+j*60*dt));if(Math.abs(j)>0)hudLive()}
+ secT+=dt;if(secT>.05){secT=0;live()}
+ requestAnimationFrame(tick)}
+let hl=0;function hudLive(){const n=performance.now();if(n-hl>120){hl=n;hud()}}
+/* ---------- scaling ---------- */
+function fit(){const st=$('#stage'),w=st.clientWidth,h=window.innerHeight-st.getBoundingClientRect().top-window.scrollY-16;const s=Math.min(w/1816,Math.max(.3,h/990));$('#panel').style.transform=`scale(${s})`;st.style.height=990*s+'px'}
+new ResizeObserver(fit).observe(document.body);window.addEventListener('resize',fit);
+$('#ledstrip').innerHTML='<i></i>'.repeat(LEDN);render();fit();requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
