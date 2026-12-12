@@ -784,8 +784,8 @@ function drawWheel(){
  let s='';for(let i=0;i<24;i++){const la=i*15-180,rad=(la-90)*Math.PI/180,x=125+112*Math.cos(rad),y=125+112*Math.sin(rad);let on=false;
   if(m==='pot')on=la>=-135&&la<=a+.1;else if(m==='zero')on=(a>=0?la>=0&&la<=a+.1:la<=0&&la>=a-.1);else{const w=((a%360)+540)%360-180;on=Math.abs(la-w)<7.5||Math.abs(la-w)>352.5}
   if(m==='zero'&&la===0)on=true;
-  s+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.5" fill="${on?(m==='zero'&&la===0&&Math.abs(a)<3?'#f2b233':'#46c6ff'):'#2d3a46'}"${on?' style="filter:drop-shadow(0 0 3px #46c6ff)"':''}/>`}
- $('#leds').innerHTML=s;
+  s+=`<circle data-on="${on?1:0}" data-i="${i}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.5" fill="#2d3a46"/>`}
+ $('#leds').innerHTML=s;paintWheel();
 }
 function hud(){const e=$('#whud');if(!e)return;const [l,v]=wTarget();e.querySelector('small').textContent=({pot:'Potenciometr',step:'Krokové',zero:'S návratem do nuly'})[curMode()]+' · '+l;e.querySelector('b').textContent=v;e.classList.add('show');clearTimeout(Wl.hudT);Wl.hudT=setTimeout(()=>e.classList.remove('show'),1400)}
 function stepAct(d){
@@ -1013,9 +1013,11 @@ const hex2=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 function ledI(a,i,t){switch(a){case'pulz':return .2+.8*(.5+.5*Math.sin(t*Math.PI*2/1.8));case'blikání':return t%1<.5?1:.05;case'stroboskop':return t%.3<.08?1:.04;
  case'běžící':{const h=(t*.22%1)*LEDN;let d=h-i;if(d<0)d+=LEDN;return Math.max(.18,1-d/14)}
  case'vlna':{const ph=(t*.5)%2,h=(ph<1?ph:2-ph)*(LEDN-1);return Math.max(.08,1-Math.abs(h-i)/7)}default:return 1}}
+let WLC=null;function paintWheel(){if(!WLC)return;const{r,g,b,a,k,t}=WLC;document.querySelectorAll('#leds circle').forEach(e=>{const i=+e.dataset.i,on=e.dataset.on==='1',v=on?ledI(a,i*LEDN/24,t/1000)*k:.07;e.setAttribute('fill',`rgb(${Math.min(255,r*v+22)|0},${Math.min(255,g*v+26)|0},${Math.min(255,b*v+30)|0})`);e.style.filter=on&&v>.3?`drop-shadow(0 0 3px rgb(${r},${g},${b}))`:''})}
 function ledTick(t){const st=ledState(),[c,a]=S.led[st],[r,g,b]=hex2(c),k=S.ledB/100*(st==='off'?.3:1);
  const L=document.querySelectorAll('#ledstrip i');for(let i=0;i<L.length;i++){const v=ledI(a,i,t/1000)*k;L[i].style.background=`rgb(${r*v|0},${g*v|0},${b*v|0})`}
  const gl=$('#ledglow');if(gl){const v=ledI(a,LEDN/2,t/1000)*k;gl.style.boxShadow=`0 0 24px 4px rgba(${r},${g},${b},${(a==='běžící'||a==='vlna'?.35:v*.55).toFixed(2)})`}
+ WLC={r,g,b,a,k,t};paintWheel();
  setL('ledst',LEDS.find(x=>x[0]===st)[1])}
 /* údržba */
 S.mt=[{n:'Mazání vedení pojezdu X1',i:200,u:'h',done:158,where:'X1 · portál'},{n:'Čištění filtru a odvodnění úpravné jednotky',i:500,u:'h',done:190,where:'Pneumatika'},{n:'Kontrola napnutí pásu dopravníku',i:1000,u:'h',done:880,where:'M1 · St. 1'},
@@ -1046,7 +1048,7 @@ function vSet(){const t=S.setTab,ok=can('users');
    <td><button class="tbtn sm" style="min-width:120px;min-height:30px;padding:2px 10px" data-act="lani" data-arg="${k}" ${ok?'':'disabled'}>${a} ↻</button></td>
    <td><button class="tbtn sm" style="min-height:30px;padding:2px 12px" data-act="lprev" data-arg="${k}">Náhled</button></td></tr>`}).join('')}</tbody></table></div>
   <div class="card2" style="display:flex;flex-direction:column;gap:10px;min-height:0"><p class="h2" style="margin:0">Pásek právě ukazuje</p><div style="font:700 28px Barlow Condensed" data-live="ledst"></div>
-   <p style="font-size:14px;color:var(--mu);margin:0">Pásek ${LEDN} LED nad displejem. Barvu a animaci lze nastavit pro každý stav stroje. Náhled stav na 4 s přehraje.</p>
+   <p style="font-size:14px;color:var(--mu);margin:0">Pásek ${LEDN} LED nad displejem a 24 LED kolem kolečka (ukazují polohu kolečka v barvě stavu). Barvu a animaci lze nastavit pro každý stav stroje. Náhled stav na 4 s přehraje.</p>
    <label for="ledb" class="h2" style="margin:8px 0 0">Jas pásku ${S.ledB} %</label><input type="range" id="ledb" min="10" max="100" step="5" value="${S.ledB}" ${ok?'':'disabled'}>
    <button class="tbtn" data-act="ldef" ${ok?'':'disabled'} style="margin-top:auto">Obnovit výchozí</button></div></div>`}
  else if(t==='time')b=vTime(ok);else if(t==='net')b=vNet(ok);
