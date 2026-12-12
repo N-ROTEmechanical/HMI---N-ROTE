@@ -225,56 +225,98 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowr
 .chart .col:hover .tip{display:block}
 .seg{display:inline-flex;background:var(--sf2);border-radius:10px;padding:3px}.seg button{border:0;background:none;border-radius:8px;padding:8px 14px;font-size:15px;color:var(--mu);min-height:40px}.seg button.sel{background:#1f5f86;color:#fff}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== Fyzický panel – varianta B (RAL 7035, antracitové zkosené rohy) ===== */
+.stage{max-width:2010px}.cap{max-width:2010px}
+.rig{position:absolute;left:0;top:0;width:2010px;height:2350px;transform-origin:0 0}
+.panel{position:absolute;left:0;top:0;width:1600px;height:2350px;transform:none;border-radius:12px;padding:0;display:block;gap:0;
+ background:linear-gradient(160deg,#dadcd8,#c9ccc8 55%,#bfc2be);box-shadow:0 40px 70px -24px #0009,inset 0 2px 0 #ffffffa0,inset 0 -3px 0 #0003,inset 0 0 0 2px #a9aca8}
+.panel>.art{position:absolute;left:0;top:0;width:1600px;height:2350px;overflow:visible;pointer-events:none}
+.art .t,.es .t{font-family:"Barlow Condensed",Barlow,sans-serif}
+.panel .es{position:absolute;left:248px;top:105px;width:330px;height:330px}
+.panel .es svg.plate{position:absolute;inset:0;width:330px;height:330px}
+.panel .mush{left:65px;top:55px;width:200px;height:200px;box-shadow:0 16px 0 #6b0906,0 22px 26px #000a}
+.panel .mush.dn{transform:translateY(12px) scale(.97);box-shadow:0 3px 0 #6b0906,0 6px 10px #000a}
+.panel .rpad{position:absolute;left:1055px;top:140px;width:260px;height:260px;border-radius:28px;background:linear-gradient(#8a8c90,#6e7074);box-shadow:inset 0 2px 0 #ffffff40,0 6px 14px #0005;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.panel .rpad b{font:700 26px "Barlow Condensed";letter-spacing:.2em;color:#f4f6f7}
+.panel .rpad .ring{inset:12px;border-radius:20px;box-shadow:inset 0 0 0 2px #ffffff30}
+.panel .rpad.ok .ring{box-shadow:inset 0 0 0 4px #46c6ff,0 0 24px #46c6ff99}
+#ledglow.ledbar{position:absolute;left:200px;right:200px;top:484px;height:26px;border-radius:13px;padding:5px 12px;background:#141618;box-shadow:inset 0 2px 4px #000}
+.panel .bezel{position:absolute;left:130px;top:528px;width:1340px;height:880px;padding:0;border-radius:24px;background:linear-gradient(#2b2e31,#1c1e20);box-shadow:0 0 0 3px #3e4246,0 10px 24px #0006,inset 0 1px 0 #ffffff1a}
+.panel .bezel .scr{position:absolute;left:30px;top:36px}
+.panel .chin{position:absolute;left:0;right:0;bottom:0;height:110px;border-radius:0 0 24px 24px;background:linear-gradient(#3a3e42,#2a2d30);display:flex;align-items:center;gap:22px;padding:0 44px}
+.panel .chin i{width:70px;height:7px;border-radius:4px;background:#111}.panel .chin s{width:11px;height:11px;border-radius:50%;background:#c0392b;text-decoration:none}
+.panel .chin .brand{position:static;flex:1;text-align:center;font-size:18px;color:#8a929a;letter-spacing:.08em}
+.panel .chin u{width:300px;height:10px;border-radius:5px;background:#16181a}
+.hrow .lamp,.fkeys .fk{position:absolute;width:140px;height:140px}
+.hrow .lamp{top:1542px}
+.lamp{background:radial-gradient(circle,#d6dadd,#8c9399 60%,#555b60);box-shadow:0 8px 14px #0007,inset 0 0 0 2px #0004}
+.lamp span{inset:16px;box-shadow:inset 0 3px 8px #0008}
+.lamp.r span{background:radial-gradient(circle at 40% 30%,#8a3a36,#4a1210)}.lamp.r.lit span{background:radial-gradient(circle at 40% 30%,#ffd2cc,#ff3b2e 45%,#b8130b);box-shadow:0 0 26px #ff3b2e}
+.lamp.w span{background:radial-gradient(circle at 40% 30%,#e7e9ea,#aeb3b7)}
+.panel .wheel{position:absolute;left:675px;top:1865px;width:250px;height:250px;transform:scale(1.62)}
+.panel .knob{background:radial-gradient(circle at 40% 30%,#c5c8ca,#8f9497 70%);box-shadow:0 8px 16px #0008,inset 0 1px 0 #ffffff80}
+.panel .knob .cap2{background:radial-gradient(circle at 40% 30%,#d2d5d7,#a2a7aa)}
+.panel .knob .dot{background:#2a2e31;box-shadow:none}
+.panel .fkeys{position:static;display:block;width:auto;margin:0}
+.fkeys .fk{border-radius:50%;padding:0;font-size:0;color:transparent;background:radial-gradient(circle,#d6dadd,#8c9399 60%,#555b60);box-shadow:0 8px 14px #0007,inset 0 0 0 2px #0004}
+.fkeys .fk i{position:absolute;inset:16px;width:auto;height:auto;border-radius:50%;background:radial-gradient(circle at 40% 30%,#f3f4f5,#b9bec2 60%,#8b9196);box-shadow:inset 0 3px 8px #0006}
+.fkeys .fk.on i{background:radial-gradient(circle at 40% 30%,#fff,#e9fff0 45%,#9fe8b8);box-shadow:0 0 26px #7dffa8}
+.fkeys .fk:active i,.fkeys .fk.dn i{transform:scale(.94)}
+.fkeys .fk:active,.fkeys .fk.dn{transform:none;box-shadow:0 4px 8px #0007,inset 0 0 0 2px #0004}
+.fkeys .fk:nth-child(1){left:370px;top:1760px}.fkeys .fk:nth-child(2){left:370px;top:2080px}.fkeys .fk:nth-child(3){left:1090px;top:1760px}.fkeys .fk:nth-child(4){left:1090px;top:2080px}
+.sim{position:absolute;left:1650px;top:0;width:360px;display:flex;flex-direction:column;gap:22px;font-size:22px}
+.sim .blk{padding:20px;gap:14px;align-items:stretch}.sim .lbl{font-size:22px}
+.sim .card{font-size:22px;padding:12px 14px}.sim .modes{flex-direction:column}.sim .modes button{font-size:22px;padding:12px}
 </style>
 </head>
 <body>
 <div class="page">
  <div class="cap">
   <h1>Ovládací panel stroje – náhled UX (reTerminal 10″, 1280 × 720)</h1>
-  <p>Přiložte kartu (RFID vpravo), stiskněte START. Kolečko točte tažením myší, kolečkem myši nebo šipkami. <button class="lnk" id="matl">Došel materiál</button> <button class="lnk" id="fault">Vyvolat poruchu</button></p>
+  <p>Vyberte kartu v simulaci vpravo (přiloží se na RFID), stiskněte START pod displejem. Kolečko točte tažením myší, kolečkem myši nebo šipkami. <button class="lnk" id="matl">Došel materiál</button> <button class="lnk" id="fault">Vyvolat poruchu</button> <button class="lnk" id="zoom">Přiblížit</button></p>
  </div>
  <div class="stage" id="stage">
+  <div class="rig" id="rig">
   <div class="panel" id="panel">
-   <i class="screw" style="left:14px;top:14px"></i><i class="screw" style="right:14px;top:14px"></i><i class="screw" style="left:14px;bottom:14px"></i><i class="screw" style="right:14px;bottom:14px"></i>
+   <svg class="art" viewBox="0 0 1600 2350" aria-hidden="true"><defs>
+<linearGradient id="cg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a4e52"/><stop offset="1" stop-color="#2c2f32"/></linearGradient>
+<radialGradient id="sg" cx=".35" cy=".35"><stop offset="0" stop-color="#c9cdd0"/><stop offset="1" stop-color="#6a6f73"/></radialGradient>
+<path id="esarc" d="M262,270 A151,151 0 0 0 564,270"/></defs><rect x='-34' y='330' width='36' height='190' rx='4' fill='#3a3d40'/><rect x='-34' y='1820' width='36' height='190' rx='4' fill='#3a3d40'/><rect x='1598' y='1080' width='18' height='120' rx='5' fill='#3a3d40'/><rect x='655' y='168' width='290' height='200' rx='14' fill='#eceeeb' stroke='#9da19e' stroke-width='2'/>
+<text x='800' y='252' class='t' font-size='62' font-weight='700' fill='#1d2023' text-anchor='middle' letter-spacing='4'>N-ROTE</text>
+<rect x='700' y='270' width='200' height='7' rx='3' fill='#1f5fa8'/>
+<text x='800' y='318' class='t' font-size='30' font-weight='600' fill='#3d4246' text-anchor='middle' letter-spacing='3'>JS-240</text>
+<text x='800' y='348' class='t' font-size='20' fill='#5b6166' text-anchor='middle' letter-spacing='3'>LISOVACÍ AUTOMAT</text><text x='1185' y='452' class='t' font-size='24' font-weight='600' fill='#2a2e31' text-anchor='middle' letter-spacing='3'>PŘILOŽ KARTU</text><text x='800' y='462' class='t' font-size='16' fill='#5b6166' text-anchor='middle' letter-spacing='4'>SIGNALIZACE STAVU</text><rect x='257' y='1462' width='230' height='60' rx='8' fill='#3a3d40'/><rect x='257' y='1514' width='230' height='8' fill='#2ee06a'/><text x='372' y='1504' class='t' font-size='32' font-weight='700' fill='#f2f2ee' text-anchor='middle' letter-spacing='3'>START</text><text x='372' y='1730' class='t' font-size='22' fill='#4a4f54' text-anchor='middle' letter-spacing='1'>spustit cyklus</text><rect x='542' y='1462' width='230' height='60' rx='8' fill='#3a3d40'/><rect x='542' y='1514' width='230' height='8' fill='#9ea4a9'/><text x='657' y='1504' class='t' font-size='32' font-weight='700' fill='#f2f2ee' text-anchor='middle' letter-spacing='3'>STOP</text><text x='657' y='1730' class='t' font-size='22' fill='#4a4f54' text-anchor='middle' letter-spacing='1'>dokončí cyklus</text><rect x='828' y='1462' width='230' height='60' rx='8' fill='#3a3d40'/><rect x='828' y='1514' width='230' height='8' fill='#e0261f'/><text x='943' y='1504' class='t' font-size='32' font-weight='700' fill='#f2f2ee' text-anchor='middle' letter-spacing='3'>T.STOP</text><text x='943' y='1730' class='t' font-size='22' fill='#4a4f54' text-anchor='middle' letter-spacing='1'>zastaví ihned</text><rect x='1113' y='1462' width='230' height='60' rx='8' fill='#3a3d40'/><rect x='1113' y='1514' width='230' height='8' fill='#1f6fd1'/><text x='1228' y='1504' class='t' font-size='32' font-weight='700' fill='#f2f2ee' text-anchor='middle' letter-spacing='3'>KVITACE</text><text x='1228' y='1730' class='t' font-size='22' fill='#4a4f54' text-anchor='middle' letter-spacing='1'>potvrdit chybu</text><rect x='200' y='1786' width='140' height='88' rx='10' fill='#3a3d40'/><text x='270' y='1847' class='t' font-size='48' font-weight='700' fill='#f2f2ee' text-anchor='middle' letter-spacing='3'>F1</text><rect x='200' y='2106' width='140' height='88' rx='10' fill='#3a3d40'/><text x='270' y='2167' class='t' font-size='48' font-weight='700' fill='#f2f2ee' text-anchor='middle' letter-spacing='3'>F2</text><rect x='1260' y='1786' width='140' height='88' rx='10' fill='#3a3d40'/><text x='1330' y='1847' class='t' font-size='48' font-weight='700' fill='#f2f2ee' text-anchor='middle' letter-spacing='3'>F3</text><rect x='1260' y='2106' width='140' height='88' rx='10' fill='#3a3d40'/><text x='1330' y='2167' class='t' font-size='48' font-weight='700' fill='#f2f2ee' text-anchor='middle' letter-spacing='3'>F4</text><text x='640' y='2262' class='t' font-size='44' font-weight='700' fill='#2a2e31' text-anchor='middle'>−</text><text x='960' y='2262' class='t' font-size='44' font-weight='700' fill='#2a2e31' text-anchor='middle'>+</text><text x='800' y='2256' class='t' font-size='22' fill='#4a4f54' text-anchor='middle' letter-spacing='4'>NASTAVENÍ / JOG</text><text x='800' y='2318' class='t' font-size='18' fill='#6a7075' text-anchor='middle' letter-spacing='2'>N-ROTE mechanical · v. č. 2026-0147 · 24 V DC · IP54</text><g transform='translate(-14 -14) scale(1 1)'><path d='M0,74 L74,0 H196 V92 L92,196 H0 Z' fill='url(#cg)' stroke='#1b1d1f' stroke-width='2'/><path d='M8,78 L78,8' stroke='#ffffff22' stroke-width='3'/><circle cx='88' cy='88' r='15' fill='url(#sg)' stroke='#111' stroke-width='2'/><path d='M79,93 L97,83' stroke='#222' stroke-width='3'/></g><g transform='translate(1614 -14) scale(-1 1)'><path d='M0,74 L74,0 H196 V92 L92,196 H0 Z' fill='url(#cg)' stroke='#1b1d1f' stroke-width='2'/><path d='M8,78 L78,8' stroke='#ffffff22' stroke-width='3'/><circle cx='88' cy='88' r='15' fill='url(#sg)' stroke='#111' stroke-width='2'/><path d='M79,93 L97,83' stroke='#222' stroke-width='3'/></g><g transform='translate(-14 2364) scale(1 -1)'><path d='M0,74 L74,0 H196 V92 L92,196 H0 Z' fill='url(#cg)' stroke='#1b1d1f' stroke-width='2'/><path d='M8,78 L78,8' stroke='#ffffff22' stroke-width='3'/><circle cx='88' cy='88' r='15' fill='url(#sg)' stroke='#111' stroke-width='2'/><path d='M79,93 L97,83' stroke='#222' stroke-width='3'/></g><g transform='translate(1614 2364) scale(-1 -1)'><path d='M0,74 L74,0 H196 V92 L92,196 H0 Z' fill='url(#cg)' stroke='#1b1d1f' stroke-width='2'/><path d='M8,78 L78,8' stroke='#ffffff22' stroke-width='3'/><circle cx='88' cy='88' r='15' fill='url(#sg)' stroke='#111' stroke-width='2'/><path d='M79,93 L97,83' stroke='#222' stroke-width='3'/></g></svg>
+   <div class="es">
+    <svg class="plate" viewBox="0 0 330 330" aria-hidden="true"><defs><path id="esa" d="M24,165 A141,141 0 0 0 306,165"/></defs>
+     <circle cx="165" cy="165" r="162" fill="#f5c400" stroke="#0003" stroke-width="3"/>
+     <text class="t" font-weight="700" font-size="26" fill="#1a1a1a" letter-spacing="4"><textPath href="#esa" startOffset="50%" text-anchor="middle">NOUZOVÝ STOP</textPath></text></svg>
+    <button class="mush" id="estop" aria-label="Nouzový stop (hřib)"></button>
+   </div>
+   <button class="rpad" id="rpad" aria-label="RFID čtečka – odhlásit">
+    <span class="ring"></span>
+    <svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="#f4f6f7" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="4" y="6.5" width="8" height="11" rx="1.4"/><path d="M14.5 8.5a5 5 0 0 1 0 7M17 6.5a8.5 8.5 0 0 1 0 11"/></svg>
+    <b>RFID</b>
+   </button>
    <div class="ledbar" id="ledglow" aria-hidden="true"><div id="ledstrip"></div></div>
-   <div class="lcol">
-    <div class="bezel"><div class="scr" id="scr"></div><div class="brand">reTerminal DM · 10.1″</div></div>
-    <div class="fkeys" id="fkeys"></div>
+   <div class="bezel"><div class="scr" id="scr"></div><div class="chin"><i></i><s></s><s></s><s></s><span class="brand">reTerminal DM · 10.1″</span><u></u></div></div>
+   <div class="hrow">
+    <button class="lamp g" id="bStart" aria-label="START" style="left:302px"><span></span></button>
+    <button class="lamp w" id="bStop" aria-label="STOP" style="left:587px"><span></span></button>
+    <button class="lamp r" id="bTs" aria-label="T.STOP – okamžité zastavení" style="left:873px"><span></span></button>
+    <button class="lamp b" id="bAck" aria-label="Kvitace" style="left:1158px"><span></span></button>
    </div>
-   <div class="rcol">
-    <div class="blk" style="padding:10px">
-     <div class="es">
-      <svg class="plate" viewBox="0 0 186 186" aria-hidden="true"><defs><path id="arc" d="M93,93 m-78,0 a78,78 0 1,1 156,0"/></defs>
-       <circle cx="93" cy="93" r="92" fill="#f5c400"/><circle cx="93" cy="93" r="92" fill="none" stroke="#0003" stroke-width="2"/>
-       <text font-family="Barlow Condensed" font-weight="700" font-size="15" fill="#1a1a1a" letter-spacing="1.5"><textPath href="#arc" startOffset="50%" text-anchor="middle">TOTAL STOP</textPath></text></svg>
-      <button class="mush" id="estop" aria-label="TOTAL STOP – nouzové zastavení"></button>
-     </div>
-     <div class="lbl" id="esl">Stiskem zastavit · znovu odjistit</div>
-    </div>
-    <div class="blk">
-     <div class="rfid">
-      <button class="rpad" id="rpad" aria-label="RFID čtečka – odhlásit">
-       <span class="ring"></span>
-       <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#9fb3c4" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 8.5a8 8 0 0 1 0 7M9.5 6a12 12 0 0 1 0 12M13 4a16 16 0 0 1 0 16"/><circle cx="3.5" cy="12" r="1.3" fill="#9fb3c4"/></svg>
-      </button>
-      <div class="cards" id="cards"></div>
-     </div>
-     <div class="lbl">RFID přihlášení obsluhy</div>
-    </div>
-    <div class="blk" style="gap:6px">
-     <div class="wheel">
-      <svg class="leds" id="leds" viewBox="0 0 250 250" aria-hidden="true"></svg>
-      <button class="knob" id="knob" aria-label="Otočné kolečko"><span class="grip"></span><span class="cap2"></span><span class="dot"></span></button>
-     </div>
-     <div class="modes" id="modes"></div>
-     <div class="lbl">Motorizované kolečko</div>
-    </div>
-    <div class="btns">
-     <div class="pb"><button class="lamp g" id="bStart" aria-label="START"><span></span></button><div class="lbl">Start</div></div>
-     <div class="pb"><button class="lamp w" id="bStop" aria-label="STOP"><span></span></button><div class="lbl">Stop</div></div>
-     <div class="pb"><button class="lamp b" id="bAck" aria-label="Kvitace"><span></span></button><div class="lbl">Kvitace</div></div>
-    </div>
+   <div class="wheel">
+    <svg class="leds" id="leds" viewBox="0 0 250 250" aria-hidden="true"></svg>
+    <button class="knob" id="knob" aria-label="Otočné kolečko"><span class="grip"></span><span class="cap2"></span><span class="dot"></span></button>
    </div>
+   <div class="fkeys" id="fkeys"></div>
+  </div>
+  <aside class="sim">
+   <div class="blk"><div class="lbl">Simulace · přiložit kartu</div><div class="cards" id="cards"></div></div>
+   <div class="blk"><div class="lbl">Režim kolečka</div><div class="modes" id="modes"></div></div>
+   <div class="blk"><div class="lbl">Nouzový stop (hřib)</div><div class="lbl" id="esl" style="text-transform:none;font-weight:500;text-align:center"></div></div>
+  </aside>
   </div>
  </div>
 </div>
@@ -687,14 +729,15 @@ function lockV(){return `<div class="lock"><div>${ic('user',56)}<div style="font
 function render(){
  const v={main:vMain,servis:vServ,stat:vStat,recept:vRec,alarm:vAl,users:vUsers,maint:vMaint,set:vSet}[S.screen]();
  const ab=alBar();$('#scr').innerHTML=header()+rail()+`<main class="cnt${ab?' hasbar':''}">${v}${S.screen==='servis'&&!can('manual')?lockV():''}</main>`+soft()+(S.loginAsk&&!S.user?`<div class="lgask"><div>${ic('user',44)}<b>Nejprve se přihlaste</b><span>Stroj nelze spustit bez přihlášení. Přiložte kartu ke čtečce RFID.</span></div></div>`:'')+(S.state==='homing'?homeOv():'')+(S.sc?scOv():'')+(S.np?npOv():'')+(S.alo&&S.user?aloOv():'')+(S.dtOpen?dtOv():'')+ab+(S.umenu?umenu():'')+`${toastHtml()}<div class="whud" id="whud"><small></small><b></b></div>`;
- $('#fkeys').innerHTML=fks().map((f,i)=>`<button class="fk ${(f[1]==='light'&&S.light)||(f[1]==='m1:1'&&S.m1===1)?'on':''}" data-fk="${i}" aria-label="F${i+1} ${f[0]}"><i></i>F${i+1}</button>`).join('');
+ $('#fkeys').innerHTML=fks().map((f,i)=>`<button title="F${i+1}: ${f[0]}" class="fk ${(f[1]==='light'&&S.light)||(f[1]==='m1:1'&&S.m1===1)?'on':''}" data-fk="${i}" aria-label="F${i+1} ${f[0]}"><i></i>F${i+1}</button>`).join('');
  const err=S.alarms.length>0&&S.alarms.some(a=>!a.ack)||S.state==='estop';
  const canStart=S.state!=='run'&&S.state!=='homing'&&startConds().every(c=>c[1]);
  $('#bStart').className='lamp g'+(S.state==='run'?' lit':canStart?' lit blink':'');
  $('#bStop').className='lamp w'+(S.state==='stop'?' lit':S.state==='run'&&S.stopReq?' lit blink':'');
  $('#bAck').className='lamp b'+(err?' lit blink':'');
+ $('#bTs').className='lamp r'+(S.estop||S.state==='estop'?' lit':'');
  $('#estop').classList.toggle('dn',S.estop);
- $('#esl').textContent=S.estop?'Stisknuto · klikněte pro odjištění':'Stiskem zastavit · znovu odjistit';
+ $('#esl').textContent=S.estop?'Stisknuto · klikněte na hřib pro odjištění':'Stiskem zastavit · znovu odjistit';
  $('#cards').innerHTML=USERS.slice(0,3).map(u=>`<button class="card ${S.user&&S.user.id===u.id?'sel':''}" data-card="${u.id}"><span>${u.name}</span><small>${u.role}</small></button>`).join('');
  $('#rpad').classList.toggle('ok',!!S.user);$('#rpad').classList.toggle('ask',!!(S.loginAsk&&!S.user));
  const m=curMode();$('#modes').innerHTML=[['pot','Potenciometr'],['step','Krokové'],['zero','Návrat do 0']].map(([k,l])=>`<button class="${m===k?'sel':''}" data-mode="${k}">${l}</button>`).join('');
@@ -738,11 +781,11 @@ function drawWheel(){
  const m=curMode();let a;
  if(m==='pot')a=-135+270*potGet()/100;else if(m==='zero')a=Wl.def;else a=Wl.a;
  $('#knob').style.transform=`rotate(${a}deg)`;
- let s='';for(let i=0;i<=24;i++){const la=-135+i*11.25,rad=(la-90)*Math.PI/180,x=125+112*Math.cos(rad),y=125+112*Math.sin(rad);let on=false;
-  if(m==='pot')on=la<=a+.1;else if(m==='zero')on=(a>=0?la>=0&&la<=a+.1:la<=0&&la>=a-.1);else{const w=((a+135)%270+270)%270-135;on=Math.abs(la-w)<6}
-  if(m==='zero'&&i===12)on=true;
-  s+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="${on?(m==='zero'&&i===12&&Math.abs(a)<3?'#f2b233':'#46c6ff'):'#2d3a46'}"${on?' style="filter:drop-shadow(0 0 3px #46c6ff)"':''}/>`}
- $('#leds').innerHTML=s;
+ let s='';for(let i=0;i<24;i++){const la=i*15-180,rad=(la-90)*Math.PI/180,x=125+112*Math.cos(rad),y=125+112*Math.sin(rad);let on=false;
+  if(m==='pot')on=la>=-135&&la<=a+.1;else if(m==='zero')on=(a>=0?la>=0&&la<=a+.1:la<=0&&la>=a-.1);else{const w=((a%360)+540)%360-180;on=Math.abs(la-w)<7.5||Math.abs(la-w)>352.5}
+  if(m==='zero'&&la===0)on=true;
+  s+=`<circle data-on="${on?1:0}" data-i="${i}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.5" fill="#2d3a46"/>`}
+ $('#leds').innerHTML=s;paintWheel();
 }
 function hud(){const e=$('#whud');if(!e)return;const [l,v]=wTarget();e.querySelector('small').textContent=({pot:'Potenciometr',step:'Krokové',zero:'S návratem do nuly'})[curMode()]+' · '+l;e.querySelector('b').textContent=v;e.classList.add('show');clearTimeout(Wl.hudT);Wl.hudT=setTimeout(()=>e.classList.remove('show'),1400)}
 function stepAct(d){
@@ -864,7 +907,9 @@ $('#rpad').addEventListener('click',()=>{if(S.user){S.user=null;if(S.state==='ru
 $('#bStart').addEventListener('click',()=>{S.single=false;start()});
 $('#bStop').addEventListener('click',stop);
 $('#bAck').addEventListener('click',ack);
+$('#bTs').addEventListener('click',()=>{if(S.estop||S.state==='estop'){toast('T.STOP je aktivní – stiskněte KVITACE');return}S.homed=false;S.refRun=false;S.xtgt=null;S.rhome=false;S.m1=0;S.hm=null;S.state='estop';raise('E001');render()});
 $('#estop').addEventListener('click',()=>{S.estop=!S.estop;if(S.estop){S.homed=false;S.refRun=false;S.xtgt=null;S.rhome=false;S.m1=0;S.hm=null;S.state='estop';raise('E001')}else{toast('TOTAL STOP odjištěn – stiskněte KVITACE')}render()});
+$('#zoom').addEventListener('click',()=>{ZOOM=!ZOOM;fit()});
 $('#matl').addEventListener('click',()=>{raise('M110');render()});
 $('#fault').addEventListener('click',()=>{raise(Math.random()<.5?'E201':'E305');S.screen='alarm';S.alTab='act';S.selAl=0;render()});
 /* ---------- virtual keyboard ---------- */
@@ -968,9 +1013,11 @@ const hex2=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 function ledI(a,i,t){switch(a){case'pulz':return .2+.8*(.5+.5*Math.sin(t*Math.PI*2/1.8));case'blikání':return t%1<.5?1:.05;case'stroboskop':return t%.3<.08?1:.04;
  case'běžící':{const h=(t*.22%1)*LEDN;let d=h-i;if(d<0)d+=LEDN;return Math.max(.18,1-d/14)}
  case'vlna':{const ph=(t*.5)%2,h=(ph<1?ph:2-ph)*(LEDN-1);return Math.max(.08,1-Math.abs(h-i)/7)}default:return 1}}
+let WLC=null;function paintWheel(){if(!WLC)return;const{r,g,b,a,k,t}=WLC;document.querySelectorAll('#leds circle').forEach(e=>{const i=+e.dataset.i,on=e.dataset.on==='1',v=on?ledI(a,i*LEDN/24,t/1000)*k:.07;e.setAttribute('fill',`rgb(${Math.min(255,r*v+22)|0},${Math.min(255,g*v+26)|0},${Math.min(255,b*v+30)|0})`);e.style.filter=on&&v>.3?`drop-shadow(0 0 3px rgb(${r},${g},${b}))`:''})}
 function ledTick(t){const st=ledState(),[c,a]=S.led[st],[r,g,b]=hex2(c),k=S.ledB/100*(st==='off'?.3:1);
  const L=document.querySelectorAll('#ledstrip i');for(let i=0;i<L.length;i++){const v=ledI(a,i,t/1000)*k;L[i].style.background=`rgb(${r*v|0},${g*v|0},${b*v|0})`}
  const gl=$('#ledglow');if(gl){const v=ledI(a,LEDN/2,t/1000)*k;gl.style.boxShadow=`0 0 24px 4px rgba(${r},${g},${b},${(a==='běžící'||a==='vlna'?.35:v*.55).toFixed(2)})`}
+ WLC={r,g,b,a,k,t};paintWheel();
  setL('ledst',LEDS.find(x=>x[0]===st)[1])}
 /* údržba */
 S.mt=[{n:'Mazání vedení pojezdu X1',i:200,u:'h',done:158,where:'X1 · portál'},{n:'Čištění filtru a odvodnění úpravné jednotky',i:500,u:'h',done:190,where:'Pneumatika'},{n:'Kontrola napnutí pásu dopravníku',i:1000,u:'h',done:880,where:'M1 · St. 1'},
@@ -1001,7 +1048,7 @@ function vSet(){const t=S.setTab,ok=can('users');
    <td><button class="tbtn sm" style="min-width:120px;min-height:30px;padding:2px 10px" data-act="lani" data-arg="${k}" ${ok?'':'disabled'}>${a} ↻</button></td>
    <td><button class="tbtn sm" style="min-height:30px;padding:2px 12px" data-act="lprev" data-arg="${k}">Náhled</button></td></tr>`}).join('')}</tbody></table></div>
   <div class="card2" style="display:flex;flex-direction:column;gap:10px;min-height:0"><p class="h2" style="margin:0">Pásek právě ukazuje</p><div style="font:700 28px Barlow Condensed" data-live="ledst"></div>
-   <p style="font-size:14px;color:var(--mu);margin:0">Pásek ${LEDN} LED nad displejem. Barvu a animaci lze nastavit pro každý stav stroje. Náhled stav na 4 s přehraje.</p>
+   <p style="font-size:14px;color:var(--mu);margin:0">Pásek ${LEDN} LED nad displejem a 24 LED kolem kolečka (ukazují polohu kolečka v barvě stavu). Barvu a animaci lze nastavit pro každý stav stroje. Náhled stav na 4 s přehraje.</p>
    <label for="ledb" class="h2" style="margin:8px 0 0">Jas pásku ${S.ledB} %</label><input type="range" id="ledb" min="10" max="100" step="5" value="${S.ledB}" ${ok?'':'disabled'}>
    <button class="tbtn" data-act="ldef" ${ok?'':'disabled'} style="margin-top:auto">Obnovit výchozí</button></div></div>`}
  else if(t==='time')b=vTime(ok);else if(t==='net')b=vNet(ok);
@@ -1140,7 +1187,7 @@ function tick(t){const dt=Math.min(.1,(t-lastT)/1000);lastT=t;
  requestAnimationFrame(tick)}
 let hl=0;function hudLive(){const n=performance.now();if(n-hl>120){hl=n;hud()}}
 /* ---------- scaling ---------- */
-function fit(){const st=$('#stage'),w=st.clientWidth,h=window.innerHeight-st.getBoundingClientRect().top-window.scrollY-16;const s=Math.min(w/1816,Math.max(.3,h/990));$('#panel').style.transform=`scale(${s})`;st.style.height=990*s+'px'}
+let ZOOM=false;function fit(){const st=$('#stage'),w=st.clientWidth,h=window.innerHeight-st.getBoundingClientRect().top-window.scrollY-16;const s=ZOOM?w/2010:Math.min(w/2010,Math.max(.42,h/2380));$('#rig').style.transform=`scale(${s})`;$('#rig').style.left=Math.max(0,(w-2010*s)/2)+'px';st.style.height=2380*s+'px';const z=$('#zoom');if(z)z.textContent=ZOOM?'Celý panel':'Přiblížit'}
 new ResizeObserver(fit).observe(document.body);window.addEventListener('resize',fit);
 $('#ledstrip').innerHTML='<i></i>'.repeat(LEDN);render();fit();requestAnimationFrame(tick);
 }
