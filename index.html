@@ -394,7 +394,7 @@ function start(){
 }
 function stop(){if(S.state==='homing'){S.state='stop';S.refRun=false;S.xtgt=null;if(S.rhome){S.rhome=false;S.rtgt=S.rang}S.hm=null;toast('Najíždění do výchozí polohy přerušeno');render();return}if(S.state==='run'){if(S.stopReq)return toast('Stroj už zastavuje na konci cyklu – okamžitě zastaví jen TOTAL STOP');S.stopReq=true;toast('STOP: stroj dokončí cyklus a zastaví ve výchozí poloze');render()}}
 /* ---------- render ---------- */
-function autoMode(){return S.screen==='servis'?{PN:'step',M1:'pot',X1:'zero',R1:'step',IO:'step'}[S.drv]:({main:'pot',stat:'step',recept:'step',alarm:'step',users:'step',maint:'step',set:'step'})[S.screen]}
+function autoMode(){return S.screen==='servis'?{PN:'step',M1:'pot',X1:'zero',R1:'step',IO:'step'}[S.drv]:({main:'step',stat:'step',recept:'step',alarm:'step',users:'step',maint:'step',set:'step'})[S.screen]}
 function curMode(){return S.wOver||autoMode()}
 const isHz=()=>S.screen==='servis'&&S.drv==='M1';
 const potGet=()=>isHz()?S.hz*2:S.speed;
@@ -402,7 +402,7 @@ function potSet(v){v=Math.max(0,Math.min(100,v));if(isHz())S.hz=Math.round(v/2);
 function wTarget(){const m=curMode();
  if(m==='pot')return isHz()?['Frekvence M1',S.hz+' Hz']:['Rychlost (override)',S.speed+' %'];
  if(m==='zero')return['Ruční posuv X1',fmt(S.ax,.1)+' mm'];
- return({main:['Rychlost po 5 %',S.speed+' %'],servis:({PN:['Výběr válce',CY[S.selCy].id],R1:['Natočení R1 po 1°',fmt(((S.rtgt%360)+360)%360,1)+'°'],M1:['Frekvence M1 po 1 Hz',S.hz+' Hz'],X1:['Jemný posuv X1 po 0,5 mm',fmt(S.ax,.1)+' mm'],IO:['Výběr čidla',AN[S.anSel][1]]})[S.drv],stat:['Období',{shift:'Směna',day:'Den',week:'Týden'}[S.period]],recept:[PAR[S.selPar][0],fmt(S.edit[S.selRec][S.selPar],PAR[S.selPar][4])+' '+PAR[S.selPar][1]],alarm:['Výběr hlášení',(S.selAl+1)+'.'],users:['Výběr uživatele',(USERS[S.selU]||USERS[0]).name],maint:['Výběr úkolu',(S.selM+1)+'/'+S.mt.length],set:S.setTab==='led'?['Stav LED',LEDS[S.selL][1]]:['Výběr uživatele',(USERS[S.selU]||USERS[0]).name]})[S.screen]}
+ return({main:['Kolečko','ukazuje stav stroje'],servis:({PN:['Výběr válce',CY[S.selCy].id],R1:['Natočení R1 po 1°',fmt(((S.rtgt%360)+360)%360,1)+'°'],M1:['Frekvence M1 po 1 Hz',S.hz+' Hz'],X1:['Jemný posuv X1 po 0,5 mm',fmt(S.ax,.1)+' mm'],IO:['Výběr čidla',AN[S.anSel][1]]})[S.drv],stat:['Období',{shift:'Směna',day:'Den',week:'Týden'}[S.period]],recept:[PAR[S.selPar][0],fmt(S.edit[S.selRec][S.selPar],PAR[S.selPar][4])+' '+PAR[S.selPar][1]],alarm:['Výběr hlášení',(S.selAl+1)+'.'],users:['Výběr uživatele',(USERS[S.selU]||USERS[0]).name],maint:['Výběr úkolu',(S.selM+1)+'/'+S.mt.length],set:S.setTab==='led'?['Stav LED',LEDS[S.selL][1]]:['Výběr uživatele',(USERS[S.selU]||USERS[0]).name]})[S.screen]}
 function header(){
  const n=S.alarms.length,err=S.alarms.some(a=>AL[a.c][0]==='e'),mat=!err&&S.alarms.some(a=>AL[a.c][0]==='m');
  const st=S.estop||S.state==='estop'?'estop':(!S.user&&S.state!=='error'?'off':S.state==='run'&&S.alarms.some(a=>AL[a.c][0]==='m')?'material':S.state==='run'&&S.stopReq?'stopping':S.state);
@@ -794,7 +794,7 @@ function hud(){const e=$('#whud');if(!e)return;const [l,v]=wTarget();e.querySele
 function stepAct(d){
  if(S.screen==='main'||S.screen==='servis'&&false){}
  switch(S.screen){
-  case'main':S.speed=Math.max(0,Math.min(100,S.speed+5*d));break;
+  case'main':break;
   case'users':S.selU=Math.max(0,Math.min(USERS.length-1,S.selU+d));break;
   case'maint':S.selM=Math.max(0,Math.min(S.mt.length-1,S.selM+d));break;
   case'set':if(S.setTab==='led')S.selL=Math.max(0,Math.min(LEDS.length-1,S.selL+d));else S.selU=Math.max(0,Math.min(USERS.length-1,S.selU+d));break;
@@ -881,8 +881,7 @@ function act(a,g){
   case'espgo':S.screen='set';S.setTab='sys';render();break;
   case'esprc':ESP.tries=0;espConnect();render();break;
   case'espauto':{const v=!espAuto();try{localStorage.setItem('espAuto',v?'1':'0')}catch(e){}if(v)espConnect();else{clearTimeout(ESP.timer);if(ESP.ws){ESP.ws.onclose=null;ESP.ws.close();ESP.ws=null}espSet('off')}render();break}
-  case'espsave':{const e=$('#espurl');const v=e?e.value.trim():'';if(!/^wss?:\/\/.+/.test(v))return toast('Adresa musí začínat ws:// nebo wss://');try{localStorage.setItem('espUrl',v)}catch(x){}toast('Adresa ESP uložena','ok');ESP.tries=0;espConnect();render();break}
-  case'espdef':try{localStorage.removeItem('espUrl')}catch(x){}ESP.tries=0;espConnect();render();break;
+  case'esphrj':espCmd('hrj');toast('Registry desky načteny');break;
   case'ansel':S.anSel=+g;render();break;
   case'drv':S.drv=g;S.wOver=null;Wl.def=0;S.jog=0;render();break;
   case'op':drvOp(g);break;
@@ -1066,10 +1065,9 @@ function vSet(){const t=S.setTab,ok=can('users');
  else if(t==='time')b=vTime(ok);else if(t==='net')b=vNet(ok);else if(t==='wheel')b=vWheel(ok);
  else b=`<div class="card2" style="flex:1"><p class="h2">Automatické odhlášení po nečinnosti</p><div class="seg">${[[0,'Vypnuto'],[1,'1 min'],[5,'5 min'],[10,'10 min'],[30,'30 min']].map(([v,l])=>`<button class="${S.autoMin===v?'sel':''}" data-act="aset" data-arg="${v}" ${ok?'':'disabled'}>${l}</button>`).join('')}</div>
   <p style="font-size:15px;color:var(--mu);max-width:640px">Platí jen když stroj stojí. Minutu před odhlášením se zobrazí odpočet, který zruší jakýkoli dotyk. Pro vyzkoušení v náhledu zvolte 1 min.</p>
-  <p class="h2" style="margin-top:22px">Připojení k řídicí jednotce ESP</p>
-  <div style="display:flex;gap:10px;align-items:center;max-width:860px"><input id="espurl" data-kb inputmode="none" autocomplete="off" value="${esc(espUrl())}" aria-label="Adresa ESP (WebSocket)" class="inp" style="flex:1"><button class="tbtn" data-act="espsave">Uložit a připojit</button><button class="tbtn" data-act="esprc">Připojit znovu</button><button class="tbtn sm ${espAuto()?'on':''}" data-act="espauto">Automaticky ${espAuto()?'ZAP':'VYP'}</button></div>
-  <div class="mc" style="max-width:860px"><span>Stav</span><b data-live="espst">${espTxt()}</b></div>
-  <p style="font-size:13px;color:var(--mu);margin:4px 0 0;max-width:860px">Po otevření stránky se web sám připojí a při výpadku to zkouší znovu. Výchozí adresa je ${esc(espDefUrl())} <button class="lnk" data-act="espdef">obnovit výchozí</button>. Tlačítka, TOTAL STOP, RFID a kolečko z ESP ovládají panel stejně jako na obrazovce, web posílá zpět stav LED pásku, kontrolek a režim kolečka.</p>
+  <p class="h2" style="margin-top:22px">Připojení k desce (ESP přes most panel_bridge.py)</p>
+  <div style="display:flex;gap:10px;align-items:center;max-width:860px"><div class="mc" style="flex:1;border:0"><span>Stav</span><b data-live="espst">${espTxt()}</b></div><button class="tbtn" data-act="esprc">Připojit znovu</button><button class="tbtn sm ${espAuto()?'on':''}" data-act="espauto">Automaticky ${espAuto()?'ZAP':'VYP'}</button></div>
+  <p style="font-size:13px;color:var(--mu);margin:4px 0 0;max-width:860px">Stránku otevřete přes most (http://localhost:8766/). Po načtení se k desce připojí sama a při výpadku to zkouší znovu. Vstupy DI1–8 = START, STOP, KVITACE, F1–F4, T.STOP. Výstupy DO1–8 = kontrolky START, STOP, KVITACE, F1–F4 a stav stroje. Kolečko dostává režim a parametry z Nastavení → Kolečko a kroužek ukazuje stav stroje na hlavní obrazovce.</p>
   <p class="h2" style="margin-top:22px">Informace o systému</p><div class="mc" style="max-width:520px"><span>Stroj</span><b>JS-240 · v. č. 2026-0147</b></div><div class="mc" style="max-width:520px"><span>Terminál</span><b>reTerminal DM 10,1″ · 1280 × 720</b></div><div class="mc" style="max-width:520px"><span>Verze HMI</span><b>náhled v11</b></div><div class="mc" style="max-width:520px"><span>Síť</span><b>${S.net.cable?'Ethernet '+S.net.e.ip:S.net.wcon?'Wi-Fi '+S.net.wcon:'nepřipojeno'}</b></div></div>`;
  return `<div style="display:flex;flex-direction:column;gap:12px;height:100%">${tabs}${b}</div>`}
 function setAct(a,g){if(a==='lsel'){S.selL=+g;render();return}if(a==='lprev'){S.ledPrev=g;clearTimeout(S.lpT);S.lpT=setTimeout(()=>{S.ledPrev=null},4000);toast('Náhled LED: '+LEDS.find(x=>x[0]===g)[1]);return}
@@ -1194,38 +1192,60 @@ function vWheel(ok){const W=S.wk,dis=ok?'':'disabled';
   ${g==='com'?`<div class="wkr"><div><b>Směr otáčení</b><small>obrátí plus a minus</small></div><div class="seg"><button class="${W.dir>0?'sel':''}" data-act="wkdir" data-arg="1" ${dis}>Normální</button><button class="${W.dir<0?'sel':''}" data-act="wkdir" data-arg="-1" ${dis}>Obrácený</button></div></div>
    <div class="wkr"><div><b>Cvaknutí na konci seznamu</b><small>haptická odezva při dosažení meze</small></div><button class="tbtn sm ${W.haptic?'on':''}" data-act="wkhap" ${dis}>${W.haptic?'ZAP':'VYP'}</button></div>`:''}</div>`).join('')}</div>
  <div style="display:flex;gap:10px;align-items:center"><span style="font-size:13px;color:var(--mu);flex:1">Změny se ihned projeví v simulaci${ESP.st==='on'?' a odešlou se do kolečka':' a do kolečka se odešlou po připojení k ESP'}. Vyzkoušejte je kolečkem vpravo.</span><button class="tbtn" data-act="wkdef" ${dis}>Obnovit výchozí</button></div>`}
-function wkSend(){espSend({t:'wheelcfg',...S.wk})}
+function wkSend(){ESP.sent={}}
 
-/* ---------- připojení k ESP (WebSocket) ----------
-   ESP posílá JSON: {"t":"btn","id":"start|stop|ack|f1..f4","ev":"down|up"} · {"t":"estop","v":true|false}
-   {"t":"rfid","uid":"04:A3:7F:21"} · {"t":"wheel","d":1|-1} · {"t":"di","id":"B40","v":true} · {"t":"ai","id":"PT1","v":6.2}
-   Web posílá: {"t":"out","led":{...},"lamps":{...},"wheel":"pot|step|zero","fk":[...],"state":"..."} při každé změně */
-const ESP={ws:null,st:'off',tries:0,timer:null,rx:0,tx:0,last:0,lastOut:'',err:''};
-function espDefUrl(){return location.protocol==='http:'&&location.hostname?`ws://${location.host}/ws`:'ws://esp32.local/ws'}
-function espUrl(){try{return localStorage.getItem('espUrl')||espDefUrl()}catch(e){return espDefUrl()}}
+/* ---------- připojení k desce přes most panel_bridge.py (HTTP + SSE, stejný původ) ----------
+   Most běží na Macu/reTerminalu: http://localhost:8766/ servíruje tuto stránku.
+   GET /api/ping, GET /api/events (SSE: J{...} telemetrie, H[...] registry, X = deska odpojena), POST /api/cmd (hr <reg> <hodnota>, ack, mode, hrj, stream). */
+const ESP={es:null,st:'off',tries:0,timer:null,rx:0,tx:0,err:'',port:'',board:false,T:null,hr:{},q:[],busy:false,lastC:null,lastV:null,lastM:null,sent:{},hb:0};
+/* vstupy DI1–8 → funkce panelu (předpoklad: stejné pořadí jako výstupy DO1–8) */
+const DIMAP=['start','stop','ack','f1','f2','f3','f4','tstop'];
+const MODEHR={pot:2,step:3,zero:4};
 function espAuto(){try{return localStorage.getItem('espAuto')!=='0'}catch(e){return true}}
-function espSet(st,err){if(ESP.st===st&&!err)return;ESP.st=st;if(err!==undefined)ESP.err=err;const c=$('#espchip');if(c){c.className='chip esp '+st;c.querySelector('span').textContent=espLbl()}const s=$('[data-live="espst"]');if(s)s.textContent=espTxt()}
-const espLbl=()=>({on:'ESP',conn:'ESP…',wait:'ESP offline',off:'ESP vyp.',blocked:'ESP –'})[ESP.st];
-const espTxt=()=>({on:`Připojeno k ${espUrl()} · přijato ${ESP.rx} · odesláno ${ESP.tx}`,conn:`Připojuji k ${espUrl()}…`,wait:`Spojení nenavázáno, další pokus za ${Math.min(10,2**ESP.tries)} s (${ESP.err||'ESP neodpovídá'})`,off:'Automatické připojení je vypnuto',blocked:ESP.err})[ESP.st];
-function espConnect(){clearTimeout(ESP.timer);if(ESP.ws){try{ESP.ws.onclose=null;ESP.ws.close()}catch(e){}ESP.ws=null}
- const u=espUrl();if(location.protocol==='https:'&&u.startsWith('ws:')){espSet('blocked','Stránka běží přes HTTPS, prohlížeč nepovolí ws:// spojení. Otevřete náhled z ESP (http://…) nebo ze souboru.');return}
- espSet('conn');let ws;try{ws=new WebSocket(u)}catch(e){return espRetry('neplatná adresa')}ESP.ws=ws;
- ws.onopen=()=>{ESP.tries=0;espSet('on','');espSend({t:'hello',hmi:'JS-240',ver:'náhled'});ESP.lastOut='';espOut(true);wkSend();toast('Připojeno k ESP','ok')};
- ws.onmessage=e=>{ESP.rx++;ESP.last=performance.now();let m;try{m=JSON.parse(e.data)}catch(x){return}espIn(m)};
- ws.onerror=()=>{};ws.onclose=()=>{const was=ESP.st==='on';ESP.ws=null;if(was)toast('Spojení s ESP přerušeno');espRetry(was?'spojení přerušeno':'ESP neodpovídá')}}
+function espSet(st,err){ESP.st=st;if(err!==undefined)ESP.err=err;const c=$('#espchip');if(c){c.className='chip esp '+st;c.querySelector('span').textContent=espLbl()}const s=$('[data-live="espst"]');if(s)s.textContent=espTxt()}
+const espLbl=()=>({on:'Deska',conn:'Deska…',wait:'Deska offline',nob:'Most bez desky',off:'Deska vyp.',blocked:'Deska –'})[ESP.st];
+const espTxt=()=>({on:`Most ${location.host} · deska ${ESP.port} připojena · přijato ${ESP.rx} · odesláno ${ESP.tx}`,conn:'Připojuji k mostu…',wait:`Most neodpovídá, další pokus za ${Math.min(10,2**ESP.tries)} s (${ESP.err||'most neběží'})`,nob:`Most běží, ale deska na ${ESP.port||'USB'} není připojená – zkouším znovu`,off:'Automatické připojení je vypnuto',blocked:ESP.err})[ESP.st];
+function espConnect(){clearTimeout(ESP.timer);if(ESP.es){ESP.es.close();ESP.es=null}
+ if(!/^https?:$/.test(location.protocol)||!location.host||location.hostname.endsWith('claude.ai')||location.hostname.endsWith('claudeusercontent.com')){espSet('blocked','Tato stránka neběží z mostu. K desce se připojí jen stránka otevřená přes most: http://localhost:8766/ (spuštěný panel_bridge.py).');return}
+ espSet('conn');fetch('/api/ping',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(!j.bridge)throw 0;ESP.port=j.port||'';ESP.tries=0;espStream(j.connected)}).catch(()=>espRetry('most neběží'))}
+function espStream(conn){const es=new EventSource('/api/events');ESP.es=es;espSet(conn?'on':'nob','');ESP.sent={};
+ es.onmessage=e=>{ESP.rx++;const d=e.data;if(d==='X'){if(ESP.st==='on'){toast('Deska odpojena od mostu');}espSet('nob');return}
+  if(ESP.st!=='on'){espSet('on');ESP.sent={};toast('Deska připojena','ok')}
+  if(d[0]==='J'){try{espTele(JSON.parse(d.slice(1)))}catch(x){}}else if(d[0]==='H'){try{const a=JSON.parse(d.slice(1));a.forEach((v,i)=>ESP.hr[i]=v)}catch(x){}}};
+ es.onerror=()=>{es.close();ESP.es=null;if(ESP.st==='on')toast('Spojení s mostem přerušeno');espRetry('spojení přerušeno')}}
 function espRetry(why){if(!espAuto()){espSet('off');return}ESP.tries=Math.min(ESP.tries+1,4);espSet('wait',why);ESP.timer=setTimeout(espConnect,Math.min(10,2**ESP.tries)*1000)}
-function espSend(o){if(ESP.ws&&ESP.ws.readyState===1){ESP.ws.send(JSON.stringify(o));ESP.tx++}}
-function espIn(m){const dn=m.ev!=='up';
- if(m.t==='btn'){const id=m.id;if(!dn)return;if(id==='start')$('#bStart').click();else if(id==='stop')$('#bStop').click();else if(id==='ack')$('#bAck').click();else if(/^f[1-4]$/.test(id))fkey(+id[1]-1)}
- else if(m.t==='estop'){if(!!m.v!==S.estop)$('#estop').click()}
- else if(m.t==='rfid'){const u=USERS.find(x=>x.card&&x.card.toLowerCase()===String(m.uid).toLowerCase());if(!u)return toast('Neznámá karta '+m.uid);const c=document.querySelector(`[data-card="${u.id}"]`);if(c)c.click();else{S.user=S.user&&S.user.id===u.id?null:u;S.loginAsk=false;toast(S.user?`Přihlášen: ${u.name} (${u.role})`:'Odhlášeno');render()}}
- else if(m.t==='wheel'){const k=$('#knob'),n=Math.max(-10,Math.min(10,m.d|0));for(let i=0;i<Math.abs(n);i++)k&&k.dispatchEvent(new KeyboardEvent('keydown',{key:n>0?'ArrowRight':'ArrowLeft'}))}
- else if(m.t==='ping')espSend({t:'pong'})}
-function espOut(force){if(ESP.st!=='on')return;const st=ledState(),[c,a]=S.led[st],cls=id=>{const e=$(id);return e?(e.className.includes('blink')?'blink':e.className.includes('lit')?'on':'off'):'off'};
- const o={t:'out',state:S.state,led:{state:st,color:c,anim:a,bright:S.ledB},lamps:{start:cls('#bStart'),stop:cls('#bStop'),ack:cls('#bAck')},wheel:curMode(),fk:fks().map(f=>f[0])};
- const j=JSON.stringify(o);if(force||j!==ESP.lastOut){ESP.lastOut=j;espSend(o)}}
-setInterval(()=>espOut(false),200);
+function espCmd(line){ESP.q.push(line);espPump()}
+function espPump(){if(ESP.busy||!ESP.q.length||ESP.st!=='on')return;ESP.busy=true;const l=ESP.q.shift();fetch('/api/cmd',{method:'POST',body:l}).then(()=>{ESP.tx++}).catch(()=>{}).finally(()=>{ESP.busy=false;espPump()})}
+function espHR(r,v){v=Math.round(v);if(ESP.sent[r]===v)return;ESP.sent[r]=v;espCmd(`hr ${r} ${v}`)}
+const espSend=()=>{};
+function espTele(j){ESP.T=j;
+ /* tlačítka: čítače náběžných hran DI1–8 */
+ if(Array.isArray(j.c)){if(ESP.lastC)j.c.forEach((n,i)=>{const k=n-ESP.lastC[i];if(k>0&&k<5)espBtn(DIMAP[i])});ESP.lastC=j.c.slice()}
+ /* TOTAL STOP na desce */
+ const ts=!!(j.st&1);if(ts&&!S.estop)$('#estop').click();
+ /* kolečko */
+ const m=curMode(),v=+j.v;if(ESP.lastM!==j.m){ESP.lastM=j.m;ESP.lastV=v;return}
+ if(m==='pot'&&j.m===2){if(ESP.lastV!==null&&Math.abs(v-ESP.lastV)>=5){potSet(v/10);ESP.sent[1]=Math.round(v);render();hud()}}
+ else if(m==='step'&&j.m===3){const d=v-(ESP.lastV??v);if(d){const n=Math.max(-10,Math.min(10,d))*S.wk.dir;for(let i=0;i<Math.abs(n);i++)stepAct(Math.sign(n));Wl.a+=WSA()*n;drawWheel()}}
+ else if(m==='zero'&&(j.m===4||j.m===5)){const x=Math.abs(v)<S.wk.zdead/S.wk.zmax*1000?0:v;S.jog=x/1000*S.wk.dir;Wl.def=S.jog*S.wk.zmax;drawWheel()}
+ ESP.lastV=v}
+function espBtn(id){if(id==='start')$('#bStart').click();else if(id==='stop')$('#bStop').click();else if(id==='ack')$('#bAck').click();else if(id==='tstop'){$('#bTs').click()}else if(/^f[1-4]$/.test(id))fkey(+id[1]-1)}
+function espOut(){if(ESP.st!=='on')return;
+ const lamp=id=>{const e=$(id);return e?(e.className.includes('blink')?2:e.className.includes('lit')?1:0):0};
+ espHR(20,lamp('#bStart'));espHR(21,lamp('#bStop'));espHR(22,lamp('#bAck'));
+ fks().forEach((f,i)=>espHR(23+i,f&&f[0]?1:0));
+ espHR(27,S.state==='run'?1:(S.state==='error'||S.estop)?2:0);
+ const ls=ledState();espHR(44,({run:1,material:2,warn:3,error:4,estop:6,estopr:6,homing:7})[ls]??(S.state==='run'&&S.stopReq?5:0));
+ espHR(45,S.screen==='main'?1:0);espHR(41,S.wk.led);espHR(43,S.wk.dir>0?0:1);
+ const m=curMode();espHR(0,MODEHR[m]);
+ if(m==='pot')espHR(1,potGet()*10);
+ if(m==='step')espHR(4,WSA()*10);
+ if(m==='zero')espHR(46,S.wk.zspring>=50?0:1);
+ const es=S.estop||S.state==='estop';if(es)espHR(14,6);else if(ESP.sent[14]===6)espHR(14,1);
+ if(performance.now()-ESP.hb>1000){ESP.hb=performance.now();delete ESP.sent[44]}}
+setInterval(espOut,100);
 setTimeout(()=>{if(espAuto())espConnect();else espSet('off')},300);
+
 
 /* ---------- simulation ---------- */
 let lastT=performance.now(),cycT=0,secT=0;
