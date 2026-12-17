@@ -268,6 +268,62 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowr
 .sim .blk{padding:20px;gap:14px;align-items:stretch}.sim .lbl{font-size:22px}
 .sim .card{font-size:22px;padding:12px 14px}.sim .modes{flex-direction:column}.sim .modes button{font-size:22px;padding:12px}
 .sim #ledglow.ledbar{position:relative;left:auto;right:auto;top:auto;height:30px;border-radius:15px;padding:6px 10px;background:#141618;box-shadow:inset 0 2px 4px #000}
+
+/* ===== Sběrnice CAN – moduly v simulaci ===== */
+.canbus{width:100%;max-width:2374px;margin-top:10px;color:#dfe4e8}
+.cbh{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;color:var(--ink)}
+.cbh h2{font:600 22px/1.1 Barlow;margin:0 0 4px}.cbh p{margin:0;color:var(--mut);font-size:14px;max-width:900px}
+.cbadd{display:flex;gap:8px;flex-wrap:wrap}
+.cbadd button,.cbtn{border:0;border-radius:10px;background:#1f5f86;color:#fff;font:600 15px Barlow;padding:10px 14px;min-height:40px;cursor:pointer}
+.cbadd button.gh{background:#2b2f33;color:#dfe4e8}
+.cbwrap{margin-top:14px;overflow-x:auto;padding-bottom:10px}.cbin{position:relative;display:inline-block;min-width:100%;padding-top:34px;vertical-align:top}
+.cbline{position:absolute;left:0;right:0;top:6px;height:14px}
+.cbline i{position:absolute;left:0;right:0;height:4px;border-radius:2px}.cbline i:first-child{top:0;background:#e8c21a}.cbline i:last-child{top:8px;background:#2fa65a}
+.cbline b{position:absolute;right:0;top:-6px;transform:translateX(0);background:#2b2f33;color:#dfe4e8;font:600 12px Barlow;padding:3px 8px;border-radius:6px}
+.cbline span{position:absolute;left:0;top:-22px;font:600 12px Barlow;color:var(--mut);letter-spacing:.05em}
+.cbrow{display:flex;flex-wrap:nowrap;gap:18px;align-items:stretch}.cm{flex:none}
+.cm{position:relative;width:300px;border-radius:16px;background:#1f2225;box-shadow:inset 0 2px 6px #0007,0 1px 0 #ffffff12;padding:14px;display:flex;flex-direction:column;gap:10px}
+.cm::before{content:"";position:absolute;left:50%;top:-28px;width:3px;height:28px;background:linear-gradient(90deg,#e8c21a 50%,#2fa65a 50%)}
+.cm.rt{width:210px;justify-content:center;background:#15181b}
+.cm.off{opacity:.55}.cm.off::before{background:repeating-linear-gradient(#e8c21a 0 4px,#0000 4px 8px)}
+.cmh{display:flex;align-items:center;gap:8px}
+.cmh b{flex:1;font:600 18px Barlow Condensed;letter-spacing:.04em;text-transform:uppercase}
+.cmh .x{border:0;background:#2b2f33;color:#c9ced3;border-radius:8px;width:32px;height:32px;font-size:18px;cursor:pointer}
+.cms{display:flex;align-items:center;gap:8px;font-size:13px;color:#9aa4ad;flex-wrap:wrap}
+.cms label{display:flex;align-items:center;gap:6px}
+.cms input,.cms select,.cm select{background:#2b2f33;color:#e6edf3;border:0;border-radius:8px;padding:6px 8px;font:500 14px Barlow;min-height:32px}
+.cms input[type=number]{width:64px}
+.cpw{border:0;border-radius:999px;padding:5px 10px;font:600 12px Barlow;cursor:pointer;background:#16351f;color:#7dffa8;display:flex;align-items:center;gap:6px}
+.cpw::before{content:"";width:8px;height:8px;border-radius:50%;background:#2ee06a;box-shadow:0 0 6px #2ee06a}
+.cpw.off{background:#3a2a10;color:#ffcf70}.cpw.off::before{background:#ffb020;box-shadow:none}
+.cwarn{font-size:12px;color:#ffcf70}
+.cvis{display:flex;justify-content:center;align-items:center;min-height:250px;border-radius:12px;background:radial-gradient(circle at 50% 40%,#2a2f34,#16191c)}
+/* maják */
+.bcn{display:flex;flex-direction:column;align-items:center}
+.bcn .bcap{width:62px;height:14px;border-radius:30px 30px 4px 4px;background:linear-gradient(#5a6168,#30353a)}
+.bcn i{display:block;width:70px;height:19px;margin-top:2px;border-radius:5px;background:#3a4046;box-shadow:inset 0 0 0 1px #ffffff14,inset 0 -6px 8px #0004;transition:background .08s}
+.bcn .base{width:84px;height:26px;margin-top:3px;border-radius:4px 4px 10px 10px;background:linear-gradient(#3b4146,#202428)}
+.bcn .pole{width:16px;height:22px;background:#2a2e32}
+/* pásek */
+.cstrip{display:grid;gap:2px;width:100%;padding:10px;background:#0f1113;border-radius:8px;box-shadow:inset 0 1px 4px #000}
+.cstrip i{min-width:0;height:14px;border-radius:2px;background:#202428}
+/* tlačítka Eaton */
+.ebox{display:flex;flex-direction:column;gap:12px;padding:16px 14px;border-radius:10px;background:linear-gradient(#e4e5e1,#c8cac6);box-shadow:0 6px 14px #0007,inset 0 1px 0 #fff}
+.ebrow{display:flex;align-items:center;gap:12px}
+.ebt{width:58px;height:58px;flex:none;border-radius:50%;border:0;padding:0;position:relative;cursor:pointer;background:radial-gradient(circle,#c2c6c9,#7f868b 62%,#4d5357);box-shadow:0 4px 6px #0006}
+.ebt span{position:absolute;inset:8px;border-radius:50%;transition:background .2s,box-shadow .2s;background:radial-gradient(circle at 40% 30%,#fff,#dcdfe1)}
+.ebt:active span{transform:scale(.92)}
+.ebt.g span{background:radial-gradient(circle at 40% 30%,#9fd8ad,#2f7a45)}.ebt.g.lit span{background:radial-gradient(circle at 40% 30%,#e9ffef,#2ee06a 50%,#139840);box-shadow:0 0 18px 4px #2ee06acc}
+.ebt.r span{background:radial-gradient(circle at 40% 30%,#e6a29c,#8a231c)}.ebt.r.lit span{background:radial-gradient(circle at 40% 30%,#ffe0dc,#ff3b2e 50%,#b8130b);box-shadow:0 0 18px 4px #ff3b2ecc}
+.ebt.b span{background:radial-gradient(circle at 40% 30%,#a9c8ec,#244f86)}.ebt.b.lit span{background:radial-gradient(circle at 40% 30%,#e3f1ff,#3a9bff 50%,#1660c4);box-shadow:0 0 18px 4px #3a9bffcc}
+.ebt.y span{background:radial-gradient(circle at 40% 30%,#f3e3a0,#a8860f)}.ebt.y.lit span{background:radial-gradient(circle at 40% 30%,#fff7d6,#ffca05 50%,#c79a00);box-shadow:0 0 18px 4px #ffca05cc}
+.ebcfg{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}.ebcfg div{display:flex;gap:4px}.ebcfg input,.ebcfg select{min-width:0;flex:1;background:#fff;color:#1c2227;border:0;border-radius:6px;padding:4px 6px;font:500 13px Barlow;box-shadow:inset 0 0 0 1px #0003}
+.ebt.w.lit span{background:radial-gradient(circle at 40% 30%,#fff,#fff 50%,#e4e7e9);box-shadow:0 0 18px 4px #ffffffcc}
+.ebt.blink.lit span{animation:lampb 1s steps(1) infinite}
+.ebrow small{font:700 12px Barlow Condensed;color:#3a3f44;width:22px}
+/* CAN-TOUCH */
+.tch{width:240px;height:240px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}.cvis{user-select:none;-webkit-user-select:none}
+.tch .tctr{cursor:pointer}
 </style>
 </head>
 <body>
@@ -298,11 +354,11 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowr
   <aside class="sim" style="left:2014px">
    <div class="blk"><div class="lbl">Simulace · přiložit kartu</div><div class="cards" id="cards"></div></div>
    <div class="blk"><div class="lbl">Režim kolečka</div><div class="modes" id="modes"></div></div>
-   <div class="blk"><div class="lbl">LED pásek stroje</div><div class="ledbar" id="ledglow" aria-hidden="true"><div id="ledstrip"></div></div><div class="lbl" data-live="ledst" style="text-transform:none;font-weight:500;text-align:center"></div></div>
    <div class="blk"><div class="lbl">TOTAL STOP (hřib)</div><div class="lbl" id="esl" style="text-transform:none;font-weight:500;text-align:center"></div></div>
   </aside>
   </div>
  </div>
+ <section class="canbus" id="canbus" aria-label="Sběrnice CAN – moduly"></section>
 </div>
 <script>
 {
@@ -338,6 +394,7 @@ const AL={
  E305:['e','Válec Y2 nedosáhl polohy B22 (2,0 s)','Lisovací válec nedojel do vysunuté polohy v časovém limitu.',['Zkontrolujte čidlo B22 a jeho kabel.','Zkontrolujte škrticí ventil a mechaniku válce.','Stiskněte KVITACE.']],
  M110:['m','Došel materiál v zásobníku','Čidlo B40 nevidí kus v zásobníku. Stroj dokončil cyklus a čeká na doplnění.',['Doplňte zásobník polotovarů.','Stiskněte KVITACE – stroj pokračuje.']],
  W115:['w','Zásobník kusů téměř prázdný','Čidlo B41 hlásí poslední kusy v zásobníku. Stroj pokračuje.',['Připravte polotovary k doplnění.']],
+ W130:['w','CAN modul nekomunikuje','Modul na sběrnici CAN neposílá heartbeat déle než 750 ms. Stroj běží dál, ale světla nebo tlačítka modulu nefungují.',['Zkontrolujte napájení 24 V modulu.','Zkontrolujte konektor CAN H / CAN L a zakončovací odpor 120 Ω na konci sběrnice.','Po obnovení komunikace hlášení samo odejde.']],
  W402:['w','Teplota motoru M1 nad 70 °C','Servo osy X se přehřívá, výkon může být omezen.',['Zkontrolujte ventilátor rozvaděče.','Snižte rychlost osy X v receptuře.']],
  I010:['i','Dávka dokončena','Byl vyroben požadovaný počet kusů.',['Odeberte přepravku, potvrďte novou dávku tlačítkem F2.']]};
 const SEVN={e:'Blokační chyba',w:'Neblokační chyba',m:'Materiál',i:'Info'};
@@ -567,7 +624,7 @@ function vServ(){const lock=S.state==='run'&&S.drv!=='IO',d=DRV[S.drv];
    ${S.drv==='PN'?'<button class="tbtn sm" style="margin-left:auto" data-act="op" data-arg="cyhome">Vše do výchozí polohy</button>':''}</div>
   <div class="locr">${d.loc?`<div class="loc">${ic('pin',20)}<span>Umístění: <b>${d.loc}</b></span></div>`:''}<div class="stcs">${dstat().map(([c,l,v])=>`<span class="stc ${c}"><i></i><small>${l}</small><b>${v}</b></span>`).join('')}</div></div>
   ${S.drv==='IO'?vIO():DV[S.drv]()}
-  ${S.drv==='IO'?'':`<div style="margin-top:auto"><p class="h2" style="margin:0 0 2px">Čidla a signály</p><div class="sens">${SN[S.drv].map(x=>`<div><i class="led" data-led="${x[3]}"></i><b>${x[1]}</b><span>${x[2]}</span><em>${x[0]}</em></div>`).join('')}</div></div>`}
+  ${S.drv==='IO'?'':`<div style="margin-top:auto"><p class="h2" style="margin:0 0 2px">Čidla a signály</p><div class="sens">${SN[S.drv].map(x=>`<div><i class="led" data-led="${x[3]}"></i><b>${x[1]}</b><span>${x[2]}</span><em>${x[0]}</em></div>`).join('')}</div></div></div>`}
  </div></div></div>`}
 let stT;
 function updSteps(anim){const tr=$('#rtrack');const prev=shownStep;shownStep=S.step;if(!tr)return;const n=STEPS.length,items=tr.children,run=S.state==='run';
@@ -1010,7 +1067,7 @@ let WLC=null;function paintWheel(){if(!WLC)return;const{r,g,b,a,k,t}=WLC;documen
 function ledTick(t){const st=ledState(),[c,a]=S.led[st],[r,g,b]=hex2(c),k=S.ledB/100*(st==='off'?.3:1);
  const L=document.querySelectorAll('#ledstrip i');for(let i=0;i<L.length;i++){const v=ledI(a,i,t/1000)*k;L[i].style.background=`rgb(${r*v|0},${g*v|0},${b*v|0})`}
  const gl=$('#ledglow');if(gl){const v=ledI(a,LEDN/2,t/1000)*k;gl.style.boxShadow=`0 0 24px 4px rgba(${r},${g},${b},${(a==='běžící'||a==='vlna'?.35:v*.55).toFixed(2)})`}
- WLC={r,g,b,a,k,t};paintWheel();
+ WLC={r,g,b,a,k,t};paintWheel();canTick(t,r,g,b,a,k);
  setL('ledst',LEDS.find(x=>x[0]===st)[1])}
 /* údržba */
 S.mt=[{n:'Mazání vedení pojezdu X1',i:200,u:'h',done:158,where:'X1 · portál'},{n:'Čištění filtru a odvodnění úpravné jednotky',i:500,u:'h',done:190,where:'Pneumatika'},{n:'Kontrola napnutí pásu dopravníku',i:1000,u:'h',done:880,where:'M1 · St. 1'},
@@ -1257,7 +1314,96 @@ let hl=0;function hudLive(){const n=performance.now();if(n-hl>120){hl=n;hud()}}
 /* ---------- scaling ---------- */
 let ZOOM=false;function fit(){const st=$('#stage'),w=st.clientWidth,h=window.innerHeight-st.getBoundingClientRect().top-window.scrollY-16;const s=ZOOM?w/2374:Math.min(w/2374,Math.max(.3,h/2928));$('#rig').style.transform=`scale(${s})`;$('#rig').style.left=Math.max(0,(w-2374*s)/2)+'px';st.style.height=2928*s+'px';const z=$('#zoom');if(z)z.textContent=ZOOM?'Celý panel':'Přiblížit'}
 new ResizeObserver(fit).observe(document.body);window.addEventListener('resize',fit);
-$('#ledstrip').innerHTML='<i></i>'.repeat(LEDN);render();fit();requestAnimationFrame(tick);
+
+/* ---------- Sběrnice CAN: moduly v simulaci ----------
+   Stejný model jako machines/JS-240/machine.yaml (can.modules) a simulátor /sim služby nrote-core:
+   type light (light_role beacon: tiers × pixels_per_tier, strip: segments), type button (box eaton, inputs/lamps), type touch. */
+const CTYPE={beacon:['Maják','CAN-light · maják'],strip:['LED pásek','CAN-light · WS2814F, segment 10 cm'],button:['Tlačítka','CAN-button · krabička Eaton, 4 vstupy + 4 kontrolky'],touch:['CAN-TOUCH','CAN-TOUCH V5.5 · 8 segmentů + střed, 20 LED']};
+const kindOf=m=>m.type==='light'?m.light_role:m.type;
+const CMDS=[['start','START'],['stop','STOP'],['ack','KVITACE'],['tstop','TSTOP'],['home','Výchozí poloha'],['f1','F1'],['f2','F2'],['f3','F3'],['f4','F4'],['plc','jen bit do PLC']];
+const BCOL=[['green','zelená'],['white','bílá'],['blue','modrá'],['yellow','žlutá'],['red','červená']];
+const BCLS={green:'g',white:'w',blue:'b',yellow:'y',red:'r'};
+const CNEW={beacon:()=>({role:'majak',type:'light',name:'Maják',light_role:'beacon',tiers:9,pixels_per_tier:1,chip:'WS2814F'}),
+ strip:()=>({role:'pasek',type:'light',name:'LED pásek',light_role:'strip',segments:50,chip:'WS2814F'}),
+ button:()=>({role:'tlacitka',type:'button',name:'Tlačítka',box:'eaton',inputs:[{in:1,cmd:'start',label:'START',color:'green'},{in:2,cmd:'stop',label:'STOP',color:'white'},{in:3,cmd:'ack',label:'KVITACE',color:'blue'},{in:4,plc_input:0,label:'Dveře',color:'yellow'}]}),
+ touch:()=>({role:'touch',type:'touch',name:'Dotykové kolečko',center:'ack'})};
+const CAN={add:false,m:[Object.assign(CNEW.beacon(),{node:10}),Object.assign(CNEW.strip(),{node:20}),Object.assign(CNEW.button(),{node:40,name:'Tlačítka u dveří'}),Object.assign(CNEW.touch(),{node:60})].map(m=>Object.assign(m,{on:true})),touch:{}};
+const inCmd=x=>x.cmd||'plc';
+const cmdN=c=>(CMDS.find(x=>x[0]===c)||['',''])[1];
+const cLive=m=>m.on&&m.node!=null;
+function canVis(m,i){const k=kindOf(m);
+ if(k==='beacon')return `<div class="bcn"><div class="bcap"></div>${'<i></i>'.repeat(m.tiers)}<div class="base"></div><div class="pole"></div></div>`;
+ if(k==='strip')return `<div style="width:100%;display:flex;flex-direction:column;gap:8px;align-items:stretch"><div class="cstrip" style="grid-template-columns:repeat(${Math.min(m.segments,25)},1fr)">${'<i></i>'.repeat(m.segments)}</div><div style="font-size:13px;color:#9aa4ad;text-align:center">${m.segments} segmentů × 10 cm = ${fmt(m.segments/10,.1)} m</div></div>`;
+ if(k==='button')return `<div class="ebox">${m.inputs.map((x,j)=>`<div class="ebrow"><small>I${x.in}</small><button class="ebt ${BCLS[x.color]||'w'}" data-can="press" data-i="${i}" data-j="${j}" aria-label="Vstup ${x.in}: ${esc(x.label)}"><span></span></button><div class="ebcfg"><input value="${esc(x.label)}" data-blab="${i}:${j}" aria-label="Štítek"><div><select data-bcmd="${i}:${j}" aria-label="Funkce">${CMDS.map(c=>`<option value="${c[0]}" ${c[0]===inCmd(x)?'selected':''}>${c[1]}</option>`).join('')}</select><select data-bcol="${i}:${j}" aria-label="Barva">${BCOL.map(c=>`<option value="${c[0]}" ${c[0]===x.color?'selected':''}>${c[1]}</option>`).join('')}</select></div></div></div>`).join('')}</div>`;
+ let leds='';for(let j=0;j<20;j++){const a=(j*18-90)*Math.PI/180;leds+=`<circle data-tl="${j}" cx="${(120+97*Math.cos(a)).toFixed(1)}" cy="${(120+97*Math.sin(a)).toFixed(1)}" r="5.2" fill="#e9edf0"/>`}
+ return `<svg class="tch" data-tch="${i}" viewBox="0 0 240 240" role="img" aria-label="CAN-TOUCH – tažením po kruhu otáčíte, střed = ${cmdN(m.center)}">
+  <circle cx="120" cy="120" r="118" fill="#42698C"/><circle cx="120" cy="120" r="111" fill="#15191d"/><circle cx="120" cy="120" r="84" fill="#23292e" stroke="#4b555d" stroke-width="2"/>${leds}
+  <text x="120" y="82" text-anchor="middle" font-family="Inter,Barlow,Arial" font-weight="800" font-style="italic" font-size="19" fill="#fff">N-ROTE</text>
+  <path d="M90 96l4-8h3l-4 8zM94 96l4-8h3l-4 8zM98 96l4-8h3l-4 8z" fill="#FFCA05"/><text x="132" y="96" text-anchor="middle" font-family="Inter,Barlow,Arial" font-weight="700" font-size="10" letter-spacing="3.5" fill="#fff">TOUCH</text>
+  <g class="tctr" data-can="ctr" data-i="${i}"><circle cx="120" cy="140" r="31" fill="#1b2025" stroke="#4b555d" stroke-width="1.5"/>
+  <path d="M106 130a15 15 0 0 1 28 0" fill="none" stroke="#FFCA05" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M116 156v-21a3 3 0 0 1 6 0v10l1-.2a3 3 0 0 1 5 1.4l.3-.1a3 3 0 0 1 4.6 2l.2 0a3 3 0 0 1 4 2.6v4.3c0 5-3 9-8 9h-6c-3 0-5-1-7-3l-6-7a2.6 2.6 0 0 1 3.8-3.5z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></g></svg>`}
+function canRender(){const el=$('#canbus');if(!el)return;
+ const dup=n=>n!=null&&CAN.m.filter(x=>x.node===n).length>1;
+ el.innerHTML=`<div class="cbh"><div><h2>Sběrnice CAN · moduly</h2><p>Moduly na CAN reTerminalu (can0, 500 kbit/s, CANopen), stejný model jako machine.yaml a simulátor služby nrote-core. Světla ukazují stav stroje, tlačítka a dotyk ovládají stroj. Maják i LED pásek mají stejnou desku CAN-light.</p></div>
+  <div class="cbadd">${CAN.add?Object.keys(CTYPE).map(k=>`<button data-can="new" data-t="${k}">+ ${CTYPE[k][0]}</button>`).join('')+'<button class="gh" data-can="addx">Zrušit</button>':'<button data-can="add">+ Vložit modul</button>'}</div></div>
+ <div class="cbwrap"><div class="cbin"><div class="cbline"><span>CAN H · CAN L</span><i></i><i></i><b>120 Ω</b></div><div class="cbrow">
+  <div class="cm rt"><div class="cmh"><b>reTerminal DM</b></div><div class="cms">Uzel 1 · master · heartbeat 250 ms</div><div class="cms">Zakončení 120 Ω na obou koncích sběrnice</div></div>
+  ${CAN.m.map((m,i)=>{const k=kindOf(m);return `<div class="cm ${cLive(m)?'':'off'}" data-mi="${i}">
+   <div class="cmh"><b>${esc(CTYPE[k][0])}</b><button class="cpw ${m.on?'':'off'}" data-can="pwr" data-i="${i}" title="Simulovat výpadek komunikace">${m.on?(m.node==null?'bez adresy':'online'):'nekomunikuje'}</button><button class="x" data-can="del" data-i="${i}" aria-label="Odebrat modul">×</button></div>
+   <div class="cms">${esc(CTYPE[k][1])}${k==='beacon'?` · ${m.tiers} pater`:''}</div>
+   <div class="cms"><label>Uzel <input type="number" min="2" max="127" value="${m.node??''}" placeholder="LSS" data-cnode="${i}"></label><label style="flex:1">Název <input value="${esc(m.name)}" data-cname="${i}" style="width:100%"></label></div>
+   ${dup(m.node)?'<div class="cwarn">Číslo uzlu je na sběrnici dvakrát – moduly by si kolidovaly.</div>':''}${m.node==null?'<div class="cwarn">Modul bez adresy – číslo uzlu mu přidělí servis přes LSS. Do té doby nekomunikuje.</div>':''}
+   <div class="cvis">${canVis(m,i)}</div>
+   ${k==='beacon'?`<div class="cms"><label>Pater <input type="number" min="1" max="15" value="${m.tiers}" data-ctier="${i}"></label><label>LED na patro <input type="number" min="1" max="16" value="${m.pixels_per_tier}" data-cppt="${i}"></label></div>`:''}
+   ${k==='strip'?`<div class="cms"><label>Počet segmentů <input type="number" min="1" max="150" value="${m.segments}" data-cseg="${i}"></label></div>`:''}
+   ${k==='button'?`<div class="cms"><label>Počet tlačítek <select data-cn="${i}">${[1,2,3,4].map(n=>`<option ${n===m.inputs.length?'selected':''}>${n}</option>`).join('')}</select></label></div>`:''}
+   ${k==='touch'?`<div class="cms"><label>Střed (simulace) <select data-cctr="${i}">${CMDS.map(x=>`<option value="${x[0]}" ${x[0]===m.center?'selected':''}>${x[1]}</option>`).join('')}</select></label><span>Tažení po kruhu = kolečko</span></div>`:''}
+  </div>`}).join('')}</div></div></div>`}
+function canComm(){const bad=CAN.m.some(m=>!m.on);if(bad)raise('W130');else if(S.alarms.some(a=>a.c==='W130')){S.alarms=S.alarms.filter(a=>a.c!=='W130');S.hist.unshift({c:'W130',t:now(),st:'Odešlo'})}render()}
+function canCmd(c,src){if(c==='plc')return toast(`${src}: vstup poslán do PLC`,'i');if(c==='home')return homeStart();espBtn(c)}
+$('#canbus').addEventListener('click',e=>{const t=e.target.closest('[data-can]');if(!t)return;const a=t.dataset.can,i=+t.dataset.i,m=CAN.m[i];
+ if(a==='add'||a==='addx'){CAN.add=a==='add';canRender();return}
+ if(a==='new'){const ty=t.dataset.t,used=CAN.m.map(x=>x.node);let n={beacon:10,strip:20,button:40,touch:60}[ty];while(used.includes(n))n++;
+  const nm=Object.assign(CNEW[ty](),{node:n,on:true});CAN.m.push(nm);CAN.add=false;canRender();toast(`Vložen modul ${CTYPE[ty][0]} · uzel ${n}`,'ok');return}
+ if(a==='del'){CAN.m.splice(i,1);canRender();canComm();return}
+ if(a==='pwr'){m.on=!m.on;canRender();canComm();toast(m.on?`${m.name}: komunikace obnovena`:`${m.name} (uzel ${m.node??'–'}) nekomunikuje`,m.on?'ok':'wa');return}
+ if(!cLive(m))return toast(`${m.name} nekomunikuje – stisk se nepřenese`,'wa');
+ if(a==='press')canCmd(inCmd(m.inputs[+t.dataset.j]),m.name);
+ if(a==='ctr'){CAN.touch[i]={seg:-1,t:performance.now()};canCmd(m.center,m.name)}});
+$('#canbus').addEventListener('change',e=>{const t=e.target,d=t.dataset,I=v=>CAN.m[+v],cl=(v,lo,hi)=>Math.max(lo,Math.min(hi,Math.round(+v)||lo));
+ if(d.cnode!==undefined){I(d.cnode).node=t.value===''?null:cl(t.value,2,127);canRender()}
+ else if(d.cname!==undefined){const m=I(d.cname);m.name=t.value.trim()||CNEW[kindOf(m)]().name}
+ else if(d.cseg!==undefined){I(d.cseg).segments=cl(t.value,1,150);canRender()}
+ else if(d.ctier!==undefined){const m=I(d.ctier);m.tiers=cl(t.value,1,15);if(m.tiers*m.pixels_per_tier>150)m.pixels_per_tier=Math.floor(150/m.tiers);canRender()}
+ else if(d.cppt!==undefined){const m=I(d.cppt);m.pixels_per_tier=Math.min(cl(t.value,1,16),Math.floor(150/m.tiers));canRender()}
+ else if(d.cn!==undefined){const m=I(d.cn),n=+t.value,D=CNEW.button().inputs;while(m.inputs.length<n)m.inputs.push(Object.assign({},D[m.inputs.length]));m.inputs.length=n;canRender()}
+ else if(d.cctr!==undefined){I(d.cctr).center=t.value;canRender()}
+ else if(d.blab||d.bcmd||d.bcol){const[i,j]=(d.blab||d.bcmd||d.bcol).split(':').map(Number),x=CAN.m[i].inputs[j];
+  if(d.blab)x.label=t.value.trim()||'IN'+x.in;
+  else if(d.bcol)x.color=t.value;
+  else if(t.value==='plc'){delete x.cmd;x.plc_input=x.in-1}else{x.cmd=t.value;delete x.plc_input;const l=cmdN(t.value);if(l&&l!=='jen bit do PLC')x.label=l}
+  canRender()}});
+/* dotyk: tažení po kruhu → krok kolečka po 45° (8 segmentů) */
+let TD=null;const tAng=(sv,e)=>{const r=sv.getBoundingClientRect();return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))*180/Math.PI};
+$('#canbus').addEventListener('pointerdown',e=>{const sv=e.target.closest('.tch');if(!sv||e.target.closest('.tctr'))return;const i=+sv.dataset.tch;if(!cLive(CAN.m[i]))return toast(`${CAN.m[i].name} nekomunikuje`,'wa');
+ TD={sv,i,last:tAng(sv,e),acc:0};sv.setPointerCapture(e.pointerId);CAN.touch[i]={seg:tAng(sv,e),t:performance.now()}});
+$('#canbus').addEventListener('pointermove',e=>{if(!TD)return;const a=tAng(TD.sv,e);let d=a-TD.last;if(d>180)d-=360;if(d<-180)d+=360;TD.last=a;TD.acc+=d;CAN.touch[TD.i]={seg:a,t:performance.now()};
+ while(Math.abs(TD.acc)>=45){const s=Math.sign(TD.acc);TD.acc-=45*s;$('#knob').dispatchEvent(new KeyboardEvent('keydown',{key:s>0?'ArrowRight':'ArrowLeft',bubbles:true}))}});
+const tUp=()=>{TD=null};$('#canbus').addEventListener('pointerup',tUp);$('#canbus').addEventListener('pointercancel',tUp);
+const lampOf=c=>c==='start'?$('#bStart'):c==='stop'?$('#bStop'):c==='ack'?$('#bAck'):c==='tstop'?$('#bTs'):/^f[1-4]$/.test(c)?$(`#fkeys .fk:nth-child(${c[1]})`):null;
+function canTick(t,r,g,b,a,k){const el=$('#canbus');if(!el)return;const ts=t/1000;
+ const col=(i,n)=>{const v=ledI(a,i*LEDN/n,ts)*k;return[v,`rgb(${Math.min(255,r*v+40)|0},${Math.min(255,g*v+44)|0},${Math.min(255,b*v+48)|0})`]};
+ CAN.m.forEach((m,i)=>{const box=el.querySelector(`[data-mi="${i}"]`);if(!box)return;const k2=kindOf(m),on=cLive(m);
+  if(m.type==='light'){const L=box.querySelectorAll(k2==='beacon'?'.bcn i':'.cstrip i'),n=L.length;
+   for(let j=0;j<n;j++){const q=k2==='beacon'?n-1-j:j;if(!on){L[j].style.background='';L[j].style.boxShadow='';continue}const[v,c]=col(q,n);L[j].style.background=c;L[j].style.boxShadow=v>.45?`0 0 ${k2==='beacon'?14:6}px rgba(${r},${g},${b},${(v*.8).toFixed(2)})`:''}}
+  else if(m.type==='touch'){const tc=CAN.touch[i],hot=tc&&performance.now()-tc.t<450?tc.seg:null;
+   box.querySelectorAll('[data-tl]').forEach(e=>{const j=+e.dataset.tl;if(!on){e.setAttribute('fill','#3a4046');return}
+    if(hot!==null){const la=j*18-90;let d=Math.abs(((la-hot)%360+540)%360-180);if(hot===-1||d<30){e.setAttribute('fill','#ffffff');return}}
+    e.setAttribute('fill',col(j,20)[1])})}
+  else if(m.type==='button'){box.querySelectorAll('.ebt').forEach((e,j)=>{const p=lampOf(inCmd(m.inputs[j])),lit=on&&!!p&&(p.classList.contains('lit')||p.classList.contains('on'));
+   e.classList.toggle('lit',lit);e.classList.toggle('blink',lit&&p.classList.contains('blink'))})}})}
+canRender();render();fit();requestAnimationFrame(tick);
 /* ---------- napojení na službu nrote-core (reterminal/nrote_core/static/nrote-live.js) ----------
    Stránka běží dál jako samostatný náhled. Na reTerminalu nrote-live.js přes HMI.hook() přesměruje
    ovládání do PLC a stav stroje přebírá z PLC. */
