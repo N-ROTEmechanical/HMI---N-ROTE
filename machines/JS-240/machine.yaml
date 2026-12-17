@@ -76,30 +76,62 @@ can:
   sync_ms: 100
   node_timeout_ms: 750
   modules:
-    - {role: majak, type: light, node: 10, name: Maják, light_role: beacon, pixels: 24, chip: WS2812B}   # počet LED a čip majáku ověřit
-    - {role: pasek, type: light, node: 20, name: LED pásek, light_role: strip, pixels: 50, chip: WS2814F}
+    # Maják a LED pásek mají stejnou desku CAN-light. Maják: 9 barevných pater (pixels_per_tier LED na patro),
+    # pásek: libovolný počet segmentů. LED McLED ML-129-007-90 (WS2814F RGBW, 24 V): 1 pixel = 10cm segment = 1 patro majáku.
+    - {role: majak, type: light, node: 10, name: Maják, light_role: beacon, tiers: 9, pixels_per_tier: 1, chip: WS2814F}
+    - {role: pasek, type: light, node: 20, name: LED pásek, light_role: strip, segments: 50, chip: WS2814F}
     - role: tlacitka
       type: button
       node: 40
       name: Tlačítka u dveří
+      box: eaton              # tlačítka v krabičce Eaton (jen pro simulátor a štítky)
       inputs:                 # vstup 1–4 → příkaz pro PLC (start, stop, ack, tstop, home, f1–f4) nebo jen bit Inputs[n] v DB
-        - {in: 1, cmd: start}
-        - {in: 2, cmd: stop}
-        - {in: 3, cmd: ack}
-        - {in: 4, plc_input: 0}
+        - {in: 1, cmd: start, label: START, color: green}
+        - {in: 2, cmd: stop, label: STOP, color: white}
+        - {in: 3, cmd: ack, label: KVITACE, color: blue}
+        - {in: 4, plc_input: 0, label: Dveře, color: yellow}
       object: {debounce_ms: 20, hold_ms: 800}   # parametry modulu (SDO 0x2200), nepovinné
       lamps:                  # zdroj: start, stop, ack, breathe, plc:<index>, on, off
         - {out: 1, source: start}
         - {out: 2, source: stop}
         - {out: 3, source: ack}
         - {out: 4, source: "plc:0"}
-    - {role: touch, type: touch, node: 60, name: Dotykové kolečko}
+    # CAN-TOUCH: kapacitní tlačítko s gesty a barevným prstencem. Na stroji jich může být víc, každý s jinou funkcí.
+    # Gesta: tap (ťuknutí na střed), hold (střed podržený hold_ms), touch (prstenec držený – úroveň),
+    #        rotate_cw / rotate_ccw (krok otočení po / proti směru hodin), sector_1..N (dotyk výseče prstence,
+    #        výseč 1 nahoře, po směru hodin, počet `sectors`).
+    # Akce:  cmd: start|stop|ack|tstop|home|single|f1..f4   příkaz do PLC
+    #        plc_input: n                                     bit Hmi.Input[n] (u gesta touch po dobu dotyku, jinak impulz 300 ms)
+    #        hmi: f1..f4 | wheel | nav:<obrazovka>           akce v grafice (F-tlačítko, krok kolečka HMI, přepnutí obrazovky)
+    # led:   state (barva podle stavu stroje), plc:<i> (PLC vybírá scénu v Plc.Lamp[i], 0 = podle stavu), nebo číslo scény
+    - role: touch
+      type: touch
+      node: 60
+      name: Touch u obsluhy
+      hold_ms: 800
+      gestures:
+        tap: {cmd: ack}
+        hold: {cmd: stop}
+        rotate_cw: {hmi: wheel}
+        rotate_ccw: {hmi: wheel}
+      led: state
+    - role: touch_vstup
+      type: touch
+      node: 61
+      name: Touch u vkládání dílu
+      sectors: 4
+      gestures:
+        tap: {plc_input: 4}       # potvrzení vložení dílu
+        sector_1: {plc_input: 5}
+        sector_3: {plc_input: 6}
+        touch: {plc_input: 7}
+      led: "plc:1"
 
 # Stav PLC → číslo světelné scény (definice scén nahrává servis přes SDO, viz docs/can-protocol.md)
 lights:
   state_scene:
     init: 11
-    stopped: 0
+    stopped: 10        # bílá = stroj stojí (konvence N-ROTE)
     ready: 1
     run: 2
     stopping: 3

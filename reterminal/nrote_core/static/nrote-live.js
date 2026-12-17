@@ -243,6 +243,12 @@
         const ev = m.event;
         if (ev.kind === 'warn') toast(ev.text, 'wa');
         else if (ev.kind === 'rfid') rfid(ev);
+        else if (ev.kind === 'gesture') {               // gesto CAN-TOUCH s akcí pro grafiku (hmi: v machine.yaml)
+          const a = String(ev.action || '');
+          if (/^f[1-4]$/.test(a)) H.fkey(+a[1] - 1);
+          else if (a === 'wheel') H.wstep(ev.gesture === 'rotate_ccw' ? -1 : 1);   // krok kolečka HMI
+          else if (a.startsWith('nav:')) H.act('nav', a.slice(4));
+        }
         else if (ev.kind === 'login' && !S.user) { S.loginAsk = true; clearTimeout(S.laT); S.laT = setTimeout(() => { S.loginAsk = false; render(); }, 5000); render(); }
       }
     };
