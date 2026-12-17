@@ -916,7 +916,7 @@ document.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-hold
 document.addEventListener('pointerup',()=>{if(hold==='blow')S.cylT[3]=0;hold=null;document.querySelectorAll('[data-hold].on').forEach(x=>x.classList.remove('on'))});
 $('#rpad').addEventListener('click',()=>{if(S.user){S.user=null;if(S.state==='run')S.state='stop';toast('Odhlášeno');render()}else toast('Vyberte kartu vpravo a přiložte ji')});
 $('#bStart').addEventListener('click',()=>{S.single=false;start()});
-$('#bStop').addEventListener('click',stop);
+$('#bStop').addEventListener('click',()=>stop());
 $('#bAck').addEventListener('click',ack);
 $('#bTs').addEventListener('click',()=>{if(S.estop||S.state==='estop'){toast('T.STOP je aktivní – stiskněte KVITACE');return}S.homed=false;S.refRun=false;S.xtgt=null;S.rhome=false;S.m1=0;S.hm=null;S.state='estop';raise('E001');render()});
 $('#estop').addEventListener('click',()=>{S.estop=!S.estop;if(S.estop){S.homed=false;S.refRun=false;S.xtgt=null;S.rhome=false;S.m1=0;S.hm=null;S.state='estop';raise('E001')}else{toast('TOTAL STOP odjištěn – stiskněte KVITACE')}render()});
@@ -1250,7 +1250,8 @@ setTimeout(()=>{if(espAuto())espConnect();else espSet('off')},300);
 /* ---------- simulation ---------- */
 let lastT=performance.now(),cycT=0,secT=0;
 function tick(t){const dt=Math.min(.1,(t-lastT)/1000);lastT=t;
- if(S.state==='run'&&!S.alarms.some(a=>AL[a.c][0]==='m')){const r=REC[S.prog].v,len=r[7]/Math.max(.05,S.speed/100);cycT+=dt;S.stepLen=len/STEPS.length;S.ph+=dt/(len/STEPS.length);
+ /* window.NR.live = stav řídí PLC přes nrote-core (nrote-live.js), simulace cyklu stojí */
+ if(!(window.NR&&NR.live)&&S.state==='run'&&!S.alarms.some(a=>AL[a.c][0]==='m')){const r=REC[S.prog].v,len=r[7]/Math.max(.05,S.speed/100);cycT+=dt;S.stepLen=len/STEPS.length;S.ph+=dt/(len/STEPS.length);
   if(S.ph>=1){S.ph=0;S.step++;if(S.step>=STEPS.length){S.step=0;S.lastCyc=cycT*(.97+Math.random()*.06)*Math.max(.05,S.speed/100)/Math.max(.05,S.speed/100);cycT=0;
    if(Math.random()<.025)S.nok++;else S.ok++;
    const rnd=Math.random();if(rnd<.012)raise('E201');else if(rnd<.022)raise('E305');else if(rnd<.03)raise('M110');else if(rnd<.045)raise('W115');
@@ -1274,6 +1275,13 @@ let hl=0;function hudLive(){const n=performance.now();if(n-hl>120){hl=n;hud()}}
 let ZOOM=false;function fit(){const st=$('#stage'),w=st.clientWidth,h=window.innerHeight-st.getBoundingClientRect().top-window.scrollY-16;const s=ZOOM?w/2010:Math.min(w/2010,Math.max(.42,h/2380));$('#rig').style.transform=`scale(${s})`;$('#rig').style.left=Math.max(0,(w-2010*s)/2)+'px';st.style.height=2380*s+'px';const z=$('#zoom');if(z)z.textContent=ZOOM?'Celý panel':'Přiblížit'}
 new ResizeObserver(fit).observe(document.body);window.addEventListener('resize',fit);
 $('#ledstrip').innerHTML='<i></i>'.repeat(LEDN);render();fit();requestAnimationFrame(tick);
+/* ---------- napojení na službu nrote-core (reterminal/nrote_core/static/nrote-live.js) ----------
+   Stránka běží dál jako samostatný náhled. Na reTerminalu nrote-live.js přes HMI.hook() přesměruje
+   ovládání do PLC a stav stroje přebírá z PLC. */
+window.HMI={S,STEPS,AL,USERS,render,toast,now,can,
+ hook(name,wrap){const o={start,stop,ack,homeStart,homeTick,espBtn}[name],f=wrap(o);
+  if(name==='start')start=f;else if(name==='stop')stop=f;else if(name==='ack')ack=f;
+  else if(name==='homeStart')homeStart=f;else if(name==='homeTick')homeTick=f;else if(name==='espBtn')espBtn=f}};
 }
 </script>
 </body>
