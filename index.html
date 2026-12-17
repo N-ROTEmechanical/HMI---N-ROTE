@@ -826,8 +826,9 @@ kn.addEventListener('wheel',e=>{e.preventDefault();const d=e.deltaY<0?1:-1,m=cur
  if(m==='pot'){potSet(potGet()+2*d);render();hud()}
  else if(m==='step'){Wl.a+=WSA()*d;stepAct(d);drawWheel()}
  else{Wl.def=Math.max(-S.wk.zmax,Math.min(S.wk.zmax,Wl.def+25*d));S.jog=Math.abs(Wl.def)<=S.wk.zdead?0:Wl.def/S.wk.zmax;drawWheel();hud();clearTimeout(wt);wt=setTimeout(springBack,350)}},{passive:false});
-kn.addEventListener('keydown',e=>{const d=e.key==='ArrowRight'||e.key==='ArrowUp'?1:e.key==='ArrowLeft'||e.key==='ArrowDown'?-1:0;if(!d)return;e.preventDefault();const m=curMode();
- if(m==='pot'){potSet(potGet()+2*d);render();hud()}else if(m==='step'){Wl.a+=WSA()*d;stepAct(d);drawWheel()}else{Wl.def=Math.max(-S.wk.zmax,Math.min(S.wk.zmax,Wl.def+30*d));S.jog=Math.abs(Wl.def)<=S.wk.zdead?0:Wl.def/S.wk.zmax;drawWheel();hud();clearTimeout(wt);wt=setTimeout(springBack,350)}});
+kn.addEventListener('keydown',e=>{const d=e.key==='ArrowRight'||e.key==='ArrowUp'?1:e.key==='ArrowLeft'||e.key==='ArrowDown'?-1:0;if(!d)return;e.preventDefault();wstep(d)});
+function wstep(d){const m=curMode();
+ if(m==='pot'){potSet(potGet()+2*d);render();hud()}else if(m==='step'){Wl.a+=WSA()*d;stepAct(d);drawWheel()}else{Wl.def=Math.max(-S.wk.zmax,Math.min(S.wk.zmax,Wl.def+30*d));S.jog=Math.abs(Wl.def)<=S.wk.zdead?0:Wl.def/S.wk.zmax;drawWheel();hud();clearTimeout(wt);wt=setTimeout(springBack,350)}}
 /* ---------- actions ---------- */
 function fkey(i){const f=fks()[i][1];
  switch(f){
@@ -1279,7 +1280,7 @@ $('#ledstrip').innerHTML='<i></i>'.repeat(LEDN);render();fit();requestAnimationF
 /* ---------- napojení na službu nrote-core (reterminal/nrote_core/static/nrote-live.js) ----------
    Stránka běží dál jako samostatný náhled. Na reTerminalu nrote-live.js přes HMI.hook() přesměruje
    ovládání do PLC a stav stroje přebírá z PLC. */
-window.HMI={S,STEPS,AL,USERS,CY,CYS,render,toast,now,can,canMan,fkey,act,get hold(){return hold},
+window.HMI={wstep,S,STEPS,AL,USERS,CY,CYS,render,toast,now,can,canMan,fkey,act,get hold(){return hold},
  hook(name,wrap){const o={start,stop,ack,homeStart,homeTick,espBtn,drvOp}[name],f=wrap(o);
   if(name==='start')start=f;else if(name==='stop')stop=f;else if(name==='ack')ack=f;
   else if(name==='homeStart')homeStart=f;else if(name==='homeTick')homeTick=f;else if(name==='espBtn')espBtn=f;else if(name==='drvOp')drvOp=f}};

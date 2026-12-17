@@ -134,7 +134,7 @@ const STATE = { init: ['INIT', '#555'], stopped: ['ZASTAVEN', '#3a3f46'], ready:
   total_stop: ['TOTAL STOP', '#7f1d1d'], manual: ['RUČNÍ', '#6b7280'], homing: ['VÝCHOZÍ POLOHA', '#475569'] };
 const GEST = { tap: 'ťuknutí', hold: 'podržení', touch: 'dotyk prstence', rotate_cw: 'otočení ↻', rotate_ccw: 'otočení ↺' };
 const CMD_N = { start: 'START', stop: 'STOP', ack: 'KVITACE', tstop: 'TSTOP', home: 'výchozí poloha', single: 'jeden cyklus' };
-const actText = a => a.cmd ? (CMD_N[a.cmd] || a.cmd.toUpperCase()) + ' → PLC' : 'plc_input' in a ? `vstup PLC ${a.plc_input}` : a.hmi ? `HMI ${a.hmi}` : '–';
+const actText = a => a.cmd ? (CMD_N[a.cmd] || a.cmd.toUpperCase()) + ' → PLC' : 'plc_input' in a ? `vstup PLC ${a.plc_input}` : a.hmi ? (a.hmi === 'wheel' ? 'kolečko HMI' : `HMI ${a.hmi}`) : '–';
 
 /* ---------- vkládání ---------- */
 document.querySelectorAll('.tile').forEach(t => t.onclick = () => {

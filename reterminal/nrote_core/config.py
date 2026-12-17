@@ -216,6 +216,9 @@ def validate(cfg: dict) -> None:
                     err.append(f"can modul {m.get('role')}: gesto {gname}: neznámý příkaz {act['cmd']}")
                 if "plc_input" in act and not 0 <= int(act["plc_input"]) < cfg["interface"]["inputs"]:
                     err.append(f"can modul {m.get('role')}: gesto {gname}: plc_input mimo rozsah")
+                h = act.get("hmi")
+                if h is not None and not re.fullmatch(r"f[1-4]|wheel|nav:\w+", str(h)):
+                    err.append(f"can modul {m.get('role')}: gesto {gname}: hmi musí být f1–f4, wheel nebo nav:<obrazovka>")
         if m.get("type") in ("light", "touch"):
             led = str(m.get("led", "state"))
             if not (led == "state" or led.isdigit() or re.fullmatch(r"plc:\d+", led)):

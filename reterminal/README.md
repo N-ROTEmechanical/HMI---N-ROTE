@@ -52,13 +52,13 @@ Touch modulů může být na stroji víc a každý má vlastní funkci v `machin
   gestures:
     tap: {plc_input: 4}        # ťuknutí na střed → impulz 300 ms do Hmi.Input[4]
     hold: {cmd: stop}          # podržení středu → příkaz STOP
-    rotate_cw: {hmi: f3}       # každý krok otočení → F3 v HMI
+    rotate_cw: {hmi: wheel}    # každý krok otočení → krok kolečka HMI
     sector_1: {plc_input: 5}
     touch: {plc_input: 7}      # prstenec drží → úroveň v Hmi.Input[7]
   led: "plc:1"        # state = podle stavu stroje, plc:N = scénu vybírá PLC v Plc.Lamp[N], číslo = pevná scéna
 ```
 
-Gesta: `tap`, `hold`, `touch`, `rotate_cw`, `rotate_ccw`, `sector_1`…`sector_N`. Akce: `cmd` (start, stop, ack, tstop, home, single, f1–f4), `plc_input` (bit Hmi.Input), `hmi` (f1–f4 nebo název obrazovky, jen v grafice). Poslední gesto je v tagu `can.<role>.gesture`.
+Gesta: `tap`, `hold`, `touch`, `rotate_cw`, `rotate_ccw`, `sector_1`…`sector_N`. Akce: `cmd` (start, stop, ack, tstop, home, single, f1–f4), `plc_input` (bit Hmi.Input), `hmi` (f1–f4, `wheel` = krok kolečka HMI podle směru otočení, `nav:<obrazovka>`; jen v grafice). Poslední gesto je v tagu `can.<role>.gesture`.
 
 LED: maják a pásek používají pásek McLED ML-129-007-90 (WS2814F RGBW, 24 V). Jeden segment 10 cm = jeden pixel = jedno patro majáku.
 

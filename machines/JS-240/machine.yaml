@@ -102,7 +102,7 @@ can:
     #        výseč 1 nahoře, po směru hodin, počet `sectors`).
     # Akce:  cmd: start|stop|ack|tstop|home|single|f1..f4   příkaz do PLC
     #        plc_input: n                                     bit Hmi.Input[n] (u gesta touch po dobu dotyku, jinak impulz 300 ms)
-    #        hmi: f1..f4 | nav:<obrazovka>                   akce v grafice (F-tlačítko, přepnutí obrazovky)
+    #        hmi: f1..f4 | wheel | nav:<obrazovka>           akce v grafice (F-tlačítko, krok kolečka HMI, přepnutí obrazovky)
     # led:   state (barva podle stavu stroje), plc:<i> (PLC vybírá scénu v Plc.Lamp[i], 0 = podle stavu), nebo číslo scény
     - role: touch
       type: touch
@@ -112,8 +112,8 @@ can:
       gestures:
         tap: {cmd: ack}
         hold: {cmd: stop}
-        rotate_cw: {hmi: f3}
-        rotate_ccw: {hmi: f4}
+        rotate_cw: {hmi: wheel}
+        rotate_ccw: {hmi: wheel}
       led: state
     - role: touch_vstup
       type: touch
