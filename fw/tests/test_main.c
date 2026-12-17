@@ -1,0 +1,398 @@
+/* Testy logiky firmware na PC: CANopen/LSS/SDO, LED engine, tlačítka, dotyk, CY8 konfigurace. */
+#include <string.h>
+#include "button_logic.h"
+#include "canopen.h"
+#include "crc.h"
+#include "cy8cmbr3116.h"
+#include "led_engine.h"
+#include "test.h"
+#include "touch_logic.h"
+#include "ws2812.h"
+
+int test_failures, test_checks;
+
+/* ---------- mock platformy ---------- */
+typedef struct { uint16_t id; uint8_t len; uint8_t d[8]; } frame_t;
+static frame_t sent[64];
+static int nsent;
+static nr_config_t cfg;
+static int stores, rpdos, syncs, comm_events;
+static bool last_comm;
+static uint8_t last_rpdo[8];
+
+bool co_hw_send(uint16_t id, const uint8_t *d, uint8_t len)
+{
+    if (nsent < 64) {
+        sent[nsent].id = id;
+        sent[nsent].len = len;
+        memcpy(sent[nsent].d, d, len);
+        nsent++;
+    }
+    return true;
+}
+void co_hw_set_bitrate(uint8_t b) { (void)b; }
+void co_hook_reset_node(void) {}
+bool co_hook_store(void) { stores++; return true; }
+void co_hook_restore_defaults(void) { config_defaults(&cfg, PRODUCT_LIGHT); }
+void co_hook_rpdo(uint8_t n, const uint8_t *d, uint8_t len, uint32_t now)
+{
+    (void)n; (void)now; rpdos++; memcpy(last_rpdo, d, len);
+}
+void co_hook_sync(uint32_t now) { (void)now; syncs++; }
+void co_hook_comm(bool ok, uint32_t now) { (void)now; comm_events++; last_comm = ok; }
+uint32_t co_hook_od_read(uint16_t i, uint8_t s, uint32_t *v, uint8_t *z) { (void)i; (void)s; (void)v; (void)z; return SDO_ABORT_NO_OBJECT; }
+uint32_t co_hook_od_write(uint16_t i, uint8_t s, uint32_t v, uint8_t z) { (void)i; (void)s; (void)v; (void)z; return SDO_ABORT_NO_OBJECT; }
+
+static void rx(uint16_t id, const uint8_t *d, uint8_t len, uint32_t now) { co_rx(id, d, len, now); }
+static frame_t *find_sent(uint16_t id)
+{
+    for (int i = nsent - 1; i >= 0; --i) if (sent[i].id == id) return &sent[i];
+    return NULL;
+}
+
+/* ---------- LSS fastscan: simulace mastera (CiA 305) ---------- */
+static bool fastscan_ack(uint32_t idn, uint8_t bit, uint8_t sub, uint8_t next, uint32_t now)
+{
+    uint8_t d[8] = { 0x51, (uint8_t)idn, (uint8_t)(idn >> 8), (uint8_t)(idn >> 16), (uint8_t)(idn >> 24), bit, sub, next };
+    nsent = 0;
+    rx(COB_LSS_RX, d, 8, now);
+    return nsent == 1 && sent[0].id == COB_LSS_TX && sent[0].d[0] == 0x4F;
+}
+
+static void test_lss_and_nmt(void)
+{
+    config_defaults(&cfg, PRODUCT_LIGHT);
+    co_init_t init = { PRODUCT_LIGHT, 0xA1B2C3D4u, &cfg };
+    nsent = 0;
+    co_init(&init, 0);
+    co_poll(0);
+    CHECK_EQ(nsent, 0);                       /* bez adresy mlčí */
+    CHECK_EQ(co_node_id(), NODE_ID_UNCONFIGURED);
+
+    /* fastscan – master zjistí všechna 4 čísla identity bit po bitu */
+    CHECK(fastscan_ack(0, 0x80, 0, 0, 1));
+    uint32_t id[4];
+    for (uint8_t sub = 0; sub < 4; ++sub) {
+        uint32_t v = 0;
+        for (int bit = 31; bit >= 0; --bit) {
+            if (!fastscan_ack(v, (uint8_t)bit, sub, sub, 2)) {
+                v |= 1u << bit;
+            }
+        }
+        id[sub] = v;
+        uint8_t next = (uint8_t)((sub + 1) & 3);
+        CHECK(fastscan_ack(v, 0, sub, next, 3));
+    }
+    CHECK_EQ(id[0], NR_VENDOR_ID);
+    CHECK_EQ(id[1], PRODUCT_LIGHT);
+    CHECK_EQ(id[3], 0xA1B2C3D4u);
+    CHECK_EQ(co_lss_state(), LSS_CONFIGURATION);
+
+    /* přidělit node-ID 21 a uložit */
+    uint8_t cfgid[8] = { 0x11, 21 };
+    nsent = 0;
+    rx(COB_LSS_RX, cfgid, 8, 4);
+    CHECK_EQ(sent[0].d[0], 0x11);
+    CHECK_EQ(sent[0].d[1], 0);
+    uint8_t store[8] = { 0x17 };
+    rx(COB_LSS_RX, store, 8, 5);
+    CHECK_EQ(stores, 1);
+    CHECK_EQ(cfg.node_id, 21);
+    uint8_t waiting[8] = { 0x04, 0 };
+    rx(COB_LSS_RX, waiting, 8, 6);
+    CHECK_EQ(co_node_id(), 21);
+
+    /* boot-up a samostatný start */
+    nsent = 0;
+    co_poll(10);
+    frame_t *boot = find_sent(0x700 + 21);
+    CHECK(boot && boot->len == 1 && boot->d[0] == 0);
+    CHECK_EQ(co_nmt_state(), NMT_OPERATIONAL);
+    nsent = 0;
+    co_poll(260);
+    frame_t *hb = find_sent(0x700 + 21);
+    CHECK(hb && hb->d[0] == NMT_OPERATIONAL);
+
+    /* fastscan už neodpovídá (má adresu) */
+    CHECK(!fastscan_ack(0, 0x80, 0, 0, 270));
+
+    /* selective switch + inquire node-ID */
+    uint8_t sel[4][8] = { { 0x40 }, { 0x41 }, { 0x42 }, { 0x43 } };
+    for (int i = 0; i < 4; ++i) {
+        uint32_t v = id[i];
+        sel[i][1] = (uint8_t)v; sel[i][2] = (uint8_t)(v >> 8); sel[i][3] = (uint8_t)(v >> 16); sel[i][4] = (uint8_t)(v >> 24);
+    }
+    nsent = 0;
+    for (int i = 0; i < 4; ++i) rx(COB_LSS_RX, sel[i], 8, 280);
+    CHECK(nsent == 1 && sent[0].d[0] == 0x44);
+    uint8_t inq[8] = { 0x5E };
+    nsent = 0;
+    rx(COB_LSS_RX, inq, 8, 281);
+    CHECK(nsent == 1 && sent[0].d[1] == 21);
+    rx(COB_LSS_RX, waiting, 8, 282);
+}
+
+static void sdo(uint8_t cmd, uint16_t idx, uint8_t sub, uint32_t val, uint32_t now)
+{
+    uint8_t d[8] = { cmd, (uint8_t)idx, (uint8_t)(idx >> 8), sub, (uint8_t)val, (uint8_t)(val >> 8), (uint8_t)(val >> 16), (uint8_t)(val >> 24) };
+    nsent = 0;
+    rx(COB_SDO_RX + 21, d, 8, now);
+}
+
+static uint32_t resp_u32(void) { return sent[0].d[4] | sent[0].d[5] << 8 | sent[0].d[6] << 16 | (uint32_t)sent[0].d[7] << 24; }
+
+static void test_sdo(void)
+{
+    sdo(0x40, 0x1018, 2, 0, 300);
+    CHECK(nsent == 1 && sent[0].id == 0x580 + 21 && sent[0].d[0] == 0x43);
+    CHECK_EQ(resp_u32(), PRODUCT_LIGHT);
+
+    sdo(0x2B, 0x2000, 2, 30, 301);             /* zápis u16 */
+    CHECK_EQ(sent[0].d[0], 0x60);
+    CHECK_EQ(cfg.pixel_count, 30);
+
+    sdo(0x2B, 0x2000, 2, 500, 302);            /* mimo rozsah */
+    CHECK_EQ(sent[0].d[0], 0x80);
+    CHECK_EQ(resp_u32(), SDO_ABORT_RANGE);
+
+    sdo(0x2F, 0x2000, 2, 10, 303);             /* špatná délka */
+    CHECK_EQ(resp_u32(), SDO_ABORT_LENGTH);
+
+    sdo(0x40, 0x5555, 0, 0, 304);
+    CHECK_EQ(resp_u32(), SDO_ABORT_NO_OBJECT);
+
+    sdo(0x23, 0x2106, 1, 0x11223344u, 305);    /* barva scény 6 */
+    CHECK_EQ(cfg.scenes[6].color1, 0x11223344u);
+    sdo(0x40, 0x2106, 1, 0, 306);
+    CHECK_EQ(resp_u32(), 0x11223344u);
+
+    int before = stores;
+    sdo(0x23, 0x1010, 1, 0x65766173u, 307);    /* "save" */
+    CHECK_EQ(stores, before + 1);
+    CHECK_EQ(sent[0].d[0], 0x60);
+
+    sdo(0x40, 0x2200, 1, 0, 308);              /* objekt tlačítek na majáku neexistuje */
+    CHECK_EQ(resp_u32(), SDO_ABORT_NO_OBJECT);
+}
+
+static void test_heartbeat_and_pdo(void)
+{
+    uint8_t hb = NMT_OPERATIONAL;
+    uint8_t pdo[4] = { 2, 200, 0, 0 };
+    rpdos = 0;
+    co_poll(400);
+    CHECK(!co_comm_ok());
+    rx(0x701, &hb, 1, 410);
+    co_poll(411);
+    CHECK(co_comm_ok());
+    CHECK(last_comm);
+    rx(0x200 + 21, pdo, 4, 412);
+    CHECK_EQ(rpdos, 1);
+    CHECK_EQ(last_rpdo[0], 2);
+
+    rx(0x080, NULL, 0, 420);
+    CHECK_EQ(syncs, 1);
+
+    nsent = 0;
+    co_poll(410 + 760);                         /* timeout 750 ms */
+    CHECK(!co_comm_ok());
+    frame_t *em = find_sent(0x080 + 21);
+    CHECK(em && em->d[0] == 0x30 && em->d[1] == 0x81);
+
+    /* NMT stop -> RPDO se ignoruje */
+    uint8_t stop[2] = { 0x02, 21 };
+    rx(0x000, stop, 2, 1200);
+    rx(0x200 + 21, pdo, 4, 1201);
+    CHECK_EQ(rpdos, 1);
+    uint8_t start[2] = { 0x01, 0 };
+    rx(0x000, start, 2, 1202);
+    rx(0x200 + 21, pdo, 4, 1203);
+    CHECK_EQ(rpdos, 2);
+
+    uint8_t tp[6] = { 1, 2, 3, 4, 5, 6 };
+    nsent = 0;
+    CHECK(co_tpdo(1, tp, 6));
+    CHECK(nsent == 1 && sent[0].id == 0x180 + 21 && sent[0].len == 6);
+}
+
+static void test_led_engine(void)
+{
+    nr_config_t c;
+    config_defaults(&c, PRODUCT_LIGHT);
+    c.pixel_count = 10;
+    c.max_brightness = 255;
+    px_t f[LED_MAX_PIXELS];
+    led_init(&c, 0);
+    led_set_scene(SCENE_RUN, 255, false, 0);
+    CHECK_EQ(led_render(f, 5), 10);
+    CHECK(f[0].g == 255 && f[0].r == 0 && f[9].g == 255);
+
+    led_set_scene(SCENE_RUN, 128, false, 10);    /* jas */
+    led_render(f, 10);
+    CHECK_EQ(f[3].g, 128);
+
+    c.max_brightness = 128;                       /* strop */
+    led_set_scene(SCENE_RUN, 255, false, 20);
+    led_render(f, 20);
+    CHECK_EQ(f[3].g, 128);
+    c.max_brightness = 255;
+
+    led_set_scene(SCENE_FAULT, 255, false, 100);  /* blikání 800 ms, 50 % */
+    led_render(f, 100 + 100);
+    CHECK_EQ(f[0].r, 255);
+    led_render(f, 100 + 500);
+    CHECK_EQ(f[0].r, 0);
+
+    /* SYNC: po změně scény čeká animace na další SYNC */
+    led_on_sync(1000);
+    led_set_scene(SCENE_ESTOP, 255, false, 1050);  /* 300 ms blikání */
+    led_render(f, 1150);
+    CHECK_EQ(f[0].r, 255);                         /* fáze 0 drží */
+    led_on_sync(1100);
+    led_render(f, 1100 + 200);                     /* 200 ms po startu = druhá půlka */
+    CHECK_EQ(f[0].r, 0);
+
+    /* přepsání při ztrátě komunikace */
+    led_set_override(SCENE_NO_COMM, 2000);
+    CHECK_EQ(led_current_scene(), SCENE_NO_COMM);
+    led_set_override(0xFF, 2001);
+    CHECK_EQ(led_current_scene(), SCENE_ESTOP);
+
+    /* běžící světlo: právě 3 px svítí */
+    led_set_scene(SCENE_HOMING, 255, false, 3000);
+    led_render(f, 3000);
+    int lit = 0;
+    for (int i = 0; i < 10; ++i) lit += f[i].w == 255;
+    CHECK_EQ(lit, 3);
+}
+
+static void test_ws_encode(void)
+{
+    static uint8_t slots[WS_MAX_SLOTS];
+    px_t p = { 0x80, 0x01, 0x00, 0xFF };
+    uint32_t n = ws_encode(slots, &p, 1, PIXEL_RGBW, 0x0123);
+    CHECK_EQ(n, 32 + WS_RESET_SLOTS + 1);
+    CHECK_EQ(slots[0], WS_ONE_TICKS);              /* R MSB */
+    CHECK_EQ(slots[1], WS_ZERO_TICKS);
+    CHECK_EQ(slots[15], WS_ONE_TICKS);             /* G LSB */
+    CHECK_EQ(slots[24], WS_ONE_TICKS);             /* W */
+    CHECK_EQ(slots[32], 0);
+    n = ws_encode(slots, &p, 1, PIXEL_RGB, 0x1023); /* GRB */
+    CHECK_EQ(n, 24 + WS_RESET_SLOTS + 1);
+    CHECK_EQ(slots[7], WS_ONE_TICKS);              /* G LSB první */
+    CHECK_EQ(slots[8], WS_ONE_TICKS);              /* R MSB */
+}
+
+static void test_buttons(void)
+{
+    btn_state_t b;
+    btn_init(&b, 0x08, 0);                         /* IN4 držen od startu */
+    CHECK(!btn_update(&b, 0x08, 1000, 20, 800));
+    CHECK_EQ(b.hold, 0);                           /* bez držení */
+    CHECK_EQ(b.edges[3], 0);
+
+    btn_update(&b, 0x09, 1001, 20, 800);           /* IN1 stisk, zákmit */
+    btn_update(&b, 0x08, 1005, 20, 800);
+    btn_update(&b, 0x09, 1008, 20, 800);
+    CHECK_EQ(b.stable & 1, 0);
+    CHECK(btn_update(&b, 0x09, 1028, 20, 800));
+    CHECK_EQ(b.stable & 1, 1);
+    CHECK_EQ(b.edges[0], 1);
+    CHECK(btn_update(&b, 0x09, 1028 + 800, 20, 800));
+    CHECK_EQ(b.hold, 1);
+    btn_update(&b, 0x08, 2000, 20, 800);
+    CHECK(btn_update(&b, 0x08, 2020, 20, 800));
+    CHECK_EQ(b.hold, 0);
+    uint8_t t[6];
+    btn_tpdo(&b, t);
+    CHECK(t[0] == 0x08 && t[1] == 1 && t[4] == 0 && t[5] == 0);
+
+    CHECK_EQ(lamp_duty(LAMP_ON, 0, 100), 1000);
+    CHECK_EQ(lamp_duty(LAMP_ON, 0, 50), 500);
+    CHECK_EQ(lamp_duty(LAMP_BLINK_SLOW, 600, 100), 0);
+    CHECK_EQ(lamp_duty(LAMP_OFF, 0, 100), 0);
+}
+
+static void test_touch(void)
+{
+    uint16_t r[8] = { 0 };
+    r[0] = 200;
+    CHECK_EQ(touch_angle10(r, 60), 0);
+    r[1] = 200;
+    int a = touch_angle10(r, 60);
+    CHECK(a > 0 && a < 450);
+    r[0] = 0; r[1] = 0; r[7] = 200; r[0] = 200;
+    a = touch_angle10(r, 60);
+    CHECK(a > 3150 && a < 3600);
+
+    touch_cfg_t tc = { 60, 24, 400 };
+    touch_state_t s;
+    touch_init(&s);
+    uint16_t z[8] = { 0 };
+    touch_update(&s, z, 0, 0, false, 0, &tc);
+    touch_update(&s, z, 0, 0, false, 600, &tc);   /* klid po startu */
+    CHECK_EQ(s.flags, 0);
+
+    /* otočení o celou otáčku po směru hodin = +24 kroků */
+    uint32_t t = 1000;
+    for (int step = 0; step <= 96; ++step) {       /* 96 vzorků po 3,75° */
+        int pos10 = (step * 75 / 2) % 3600;
+        int seg = pos10 / 450, frac = pos10 % 450;
+        uint16_t d[8] = { 0 };
+        d[seg] = (uint16_t)(300 - frac * 300 / 450 + 50);
+        d[(seg + 1) % 8] = (uint16_t)(frac * 300 / 450 + 50);
+        touch_update(&s, d, 0, 0, false, t, &tc);
+        t += 20;
+    }
+    CHECK(s.flags & TF_RING);
+    if (!(s.steps >= 23 && s.steps <= 25)) fprintf(stderr, "steps=%d angle=%d\n", s.steps, s.angle);
+    CHECK(s.steps >= 23 && s.steps <= 25);
+    touch_update(&s, z, 0, 0, false, t, &tc);
+    CHECK_EQ(s.angle, TOUCH_NO_ANGLE);
+
+    /* ťuknutí na střed */
+    uint8_t taps = s.taps;
+    touch_update(&s, z, 300, 0, false, t + 20, &tc);
+    CHECK(s.flags & TF_CENTER);
+    touch_update(&s, z, 0, 0, false, t + 200, &tc);
+    CHECK_EQ(s.taps, (uint8_t)(taps + 1));
+
+    /* voda na GUARD blokuje, po uvolnění 500 ms klid */
+    touch_update(&s, z, 300, 300, false, t + 300, &tc);
+    CHECK(s.flags & TF_WATER);
+    CHECK(!(s.flags & TF_CENTER));
+    touch_update(&s, z, 300, 0, false, t + 400, &tc);
+    CHECK(!(s.flags & TF_CENTER));                 /* stále blokováno */
+    touch_update(&s, z, 0, 0, false, t + 500, &tc);
+    touch_update(&s, z, 0, 0, false, t + 1100, &tc);
+    CHECK_EQ(s.flags, 0);
+    CHECK_EQ(s.taps, (uint8_t)(taps + 1));         /* blokovaný dotyk není ťuknutí */
+}
+
+static void test_cy8(void)
+{
+    CHECK_EQ(crc16_ccitt("123456789", 9, 0xFFFF), 0x29B1);
+    uint8_t c[128];
+    memset(c, 0, sizeof c);
+    c[0x02] = 0xFF;
+    c[0x4F] = 0x01;
+    cy8_patch_config(c);
+    CHECK_EQ(c[0x00] | c[0x01] << 8, 0x555F);
+    CHECK_EQ(c[0x02], 0);
+    CHECK_EQ(c[0x4F], 0x02);                       /* GUARD zap., SHIELD vyp. */
+    CHECK_EQ(c[0x7E] | c[0x7F] << 8, cy8_config_crc(c));
+}
+
+int main(void)
+{
+    test_lss_and_nmt();
+    test_sdo();
+    test_heartbeat_and_pdo();
+    test_led_engine();
+    test_ws_encode();
+    test_buttons();
+    test_touch();
+    test_cy8();
+    printf("%d kontrol, %d selhalo\n", test_checks, test_failures);
+    return test_failures ? 1 : 0;
+}
