@@ -1,0 +1,98 @@
+﻿// Vygenerováno z machine.yaml stroje JS-240 2026-001 – NEUPRAVOVAT RUČNĚ
+// IfVersion 1, LayoutHash 1148927152 (16#447B3CB0), velikost DB 270 B
+FUNCTION_BLOCK "NR_HmiInterface"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+// Rozhraní na HMI reTerminal (nrote-core). Volat v každém cyklu OB1 s DB NR_HMI.
+// HmiOk = FALSE -> program stroje má vyvolat řízený STOP (dojetí cyklu) a čekat na KVITACE.
+// Výstupy Cmd* jsou impulzy na jeden cyklus. Odmítnutí příkazu: po volání FB zapište
+// "NR_HMI".Plc.CmdResult := <záporný kód>.
+   VAR_INPUT
+      LifeTimeout : Time := T#1S;
+   END_VAR
+   VAR_OUTPUT
+      HmiOk : Bool;
+      CmdStart : Bool;
+      CmdStop : Bool;
+      CmdAck : Bool;
+      CmdTStop : Bool;
+      CmdHome : Bool;
+      CmdSingle : Bool;
+      CmdF : Array[1..4] of Bool;
+      CmdRecipe : Bool;
+      CmdSpeed : Bool;
+      CmdArg : DInt;
+      RecipeNew : Bool;
+   END_VAR
+   VAR_IN_OUT
+      Hmi : "NR_HmiIf";
+   END_VAR
+   VAR
+      LastLife : Int;
+      LastSeq : Int;
+      LastRecipeSeq : Int;
+      LifeTimer : TON_TIME;
+   END_VAR
+   VAR_TEMP
+      i : Int;
+   END_VAR
+
+BEGIN
+	// čítač života PLC
+	IF #Hmi.Header.PlcLife >= 30000 THEN
+	    #Hmi.Header.PlcLife := 0;
+	ELSE
+	    #Hmi.Header.PlcLife := #Hmi.Header.PlcLife + 1;
+	END_IF;
+
+	// hlídání čítače života HMI
+	#LifeTimer(IN := #Hmi.Hmi.HmiLife = #LastLife,
+	           PT := #LifeTimeout);
+	#LastLife := #Hmi.Hmi.HmiLife;
+	#HmiOk := NOT #LifeTimer.Q;
+
+	// impulzní výstupy
+	#CmdStart := FALSE;
+	#CmdStop := FALSE;
+	#CmdAck := FALSE;
+	#CmdTStop := FALSE;
+	#CmdHome := FALSE;
+	#CmdSingle := FALSE;
+	#CmdRecipe := FALSE;
+	#CmdSpeed := FALSE;
+	#RecipeNew := FALSE;
+	FOR #i := 1 TO 4 DO
+	    #CmdF[#i] := FALSE;
+	END_FOR;
+
+	IF #HmiOk AND #Hmi.Hmi.CmdSeq <> #LastSeq THEN
+	    #LastSeq := #Hmi.Hmi.CmdSeq;
+	    #CmdArg := #Hmi.Hmi.CmdArg;
+	    #Hmi.Plc.CmdResult := 0;
+	    CASE #Hmi.Hmi.CmdCode OF
+	        1: #CmdStart := TRUE;
+	        2: #CmdStop := TRUE;
+	        3: #CmdAck := TRUE;
+	        4: #CmdTStop := TRUE;
+	        5: #CmdHome := TRUE;
+	        6: #CmdSingle := TRUE;
+	        11..14: #CmdF[#Hmi.Hmi.CmdCode - 10] := TRUE;
+	        20: #CmdRecipe := TRUE;
+	        21: #CmdSpeed := TRUE;
+	    ELSE
+	        #Hmi.Plc.CmdResult := -1;
+	    END_CASE;
+	    #Hmi.Plc.CmdAckSeq := #LastSeq;
+	ELSIF NOT #HmiOk THEN
+	    // příkazy z doby výpadku se zahodí
+	    #LastSeq := #Hmi.Hmi.CmdSeq;
+	    #Hmi.Plc.CmdAckSeq := #LastSeq;
+	END_IF;
+
+	// převzetí parametrů receptury (program je zkopíruje z Hmi.Hmi.RecipeParam v cyklu s RecipeNew)
+	IF #HmiOk AND #Hmi.Hmi.RecipeSeq <> #LastRecipeSeq THEN
+	    #LastRecipeSeq := #Hmi.Hmi.RecipeSeq;
+	    #RecipeNew := TRUE;
+	    #Hmi.Plc.RecipeAckSeq := #LastRecipeSeq;
+	END_IF;
+END_FUNCTION_BLOCK

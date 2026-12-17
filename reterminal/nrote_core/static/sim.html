@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulátor stroje a CAN sběrnice – nrote-core</title>
+<style>
+  :root { --bg:#0e1318; --pn:#18202a; --pn2:#1f2935; --ln:#2a3542; --tx:#e6edf3; --mu:#8b98a5; --ok:#22c55e; --wa:#f0b429; --er:#ef4444; --ac:#3b82f6; }
+  * { box-sizing:border-box }
+  html, body { height:100% }
+  body { margin:0; background:var(--bg); color:var(--tx); font:14px/1.4 system-ui, sans-serif; user-select:none; display:grid;
+    grid-template-rows:auto auto 1fr; }
+  a { color:var(--ac) }
+  button { background:var(--pn2); color:var(--tx); border:1px solid var(--ln); border-radius:8px; padding:8px 12px; font:inherit; cursor:pointer; min-height:36px }
+  button:hover { border-color:var(--ac) } button:active { transform:translateY(1px) }
+  button.g { background:#14532d; border-color:#1f7a42 } button.r { background:#7f1d1d; border-color:#a12828 }
+  button.b { background:#1e3a8a; border-color:#2f55c0 } button.w { background:#3a3f46 }
+  button.on { box-shadow:0 0 0 2px var(--er) inset }
+  input, select { background:#0e1318; color:var(--tx); border:1px solid var(--ln); border-radius:8px; padding:8px; font:inherit; min-height:36px }
+  .muted { color:var(--mu) } .warn { color:var(--wa) }
+  /* hlavička */
+  header { display:flex; gap:14px; align-items:center; padding:10px 18px; border-bottom:1px solid var(--ln) }
+  header b { font-size:17px } header nav { margin-left:auto; display:flex; gap:16px }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--er); margin-right:6px } .dot.on { background:var(--ok) }
+  /* stroj */
+  .machine { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; padding:10px 18px; background:#121a22; border-bottom:1px solid var(--ln) }
+  .pill { padding:6px 14px; border-radius:999px; font-weight:700; letter-spacing:.03em; background:#333; min-width:150px; text-align:center }
+  .grp { display:flex; gap:6px; align-items:center; flex-wrap:wrap }
+  .grp > span { font-size:12px; color:var(--mu); text-transform:uppercase; letter-spacing:.05em; margin-right:2px }
+  .sep { width:1px; align-self:stretch; background:var(--ln) }
+  /* obsah */
+  .main { display:grid; grid-template-columns:270px 1fr; min-height:0 }
+  aside { border-right:1px solid var(--ln); padding:14px; overflow:auto; display:flex; flex-direction:column; gap:14px }
+  aside h3, section h2 { margin:0; font-size:12px; color:var(--mu); text-transform:uppercase; letter-spacing:.06em; font-weight:600 }
+  .tiles { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+  .tile { display:flex; flex-direction:column; align-items:center; gap:6px; padding:10px 6px; border-radius:10px; background:var(--pn); border:1px solid var(--ln); cursor:pointer; text-align:center; font-size:13px }
+  .tile.sel { border-color:var(--ac); box-shadow:0 0 0 1px var(--ac) inset; background:#1a2840 }
+  .tile svg { width:38px; height:38px }
+  .form { display:grid; grid-template-columns:auto 1fr; gap:8px 10px; align-items:center }
+  .form label { color:var(--mu); font-size:13px }
+  .form input { width:100% }
+  #log div { padding:4px 0; border-bottom:1px solid var(--ln); font-size:12.5px; color:var(--mu) }
+  .content { overflow:auto; padding:14px 18px 30px; display:flex; flex-direction:column; gap:18px }
+  .bus { height:6px; border-radius:3px; background:linear-gradient(#e0b84a 0 50%, #2a6fd6 50% 100%); position:relative; margin:4px 0 16px }
+  .bus > span { position:absolute; left:0; top:9px; white-space:nowrap; font-size:11.5px; color:var(--mu) }
+  section { display:flex; flex-direction:column; gap:10px; margin-top:10px }
+  .grid { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-start }
+  .empty { color:var(--mu); font-size:13px; padding:6px 0 }
+  /* karta modulu */
+  .mod { background:var(--pn); border:1px solid var(--ln); border-radius:12px; padding:10px 12px 12px; display:flex; flex-direction:column; gap:8px }
+  .mod.off { opacity:.5 } .mod.ident { box-shadow:0 0 0 3px #c07cff }
+  .mh { display:flex; align-items:center; gap:8px }
+  .mh b { font-size:14.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:220px }
+  .badge { font-size:11.5px; font-weight:600; padding:2px 8px; border-radius:999px; background:#16391f; color:#7ee2a0; white-space:nowrap }
+  .badge.wa { background:#3d3112; color:var(--wa) } .badge.off { background:#2b2f35; color:var(--mu) }
+  .mh .ic { margin-left:auto; display:flex; gap:4px }
+  .mh .ic button { min-height:28px; padding:2px 8px; font-size:12px }
+  .st { font-size:12px; color:var(--mu); min-height:16px }
+  /* maják */
+  .beacon { display:flex; flex-direction:column-reverse; align-items:center; gap:3px; padding:4px 22px 0 }
+  .beacon i { display:block; width:58px; height:18px; border-radius:6px; background:#222; box-shadow:inset 0 0 0 1px #0006 }
+  .beacon .cap { width:48px; height:9px; border-radius:8px 8px 2px 2px; background:#4b5056; order:-1 }
+  .beacon .base { width:70px; height:14px; border-radius:3px; background:#3a3f45 }
+  /* pásek */
+  .strip { display:grid; grid-template-columns:repeat(25, 13px); gap:2px; padding:8px; background:#0a0e12; border-radius:6px; width:max-content }
+  .strip i { display:block; height:16px; border-radius:2px; background:#222 }
+  /* tlačítka Eaton */
+  .eaton { display:flex; gap:12px; padding:14px 14px 10px; background:linear-gradient(#d7d9d6,#bfc2bf); border-radius:10px; box-shadow:inset 0 0 0 3px #a9ada9 }
+  .pb { display:flex; flex-direction:column; align-items:center; gap:6px; font:600 11px system-ui }
+  .pb button { width:52px; height:52px; border-radius:50%; border:5px solid #2b2e31; padding:0; min-height:0 }
+  .pb span { background:#1c1f22; color:#f2f2f2; padding:2px 6px; border-radius:3px; min-width:52px; text-align:center }
+  /* touch */
+  .touchw { display:flex; gap:12px; align-items:flex-start }
+  .touchw svg { width:190px; height:190px; touch-action:none; cursor:pointer; flex:none }
+  .gest { font-size:12.5px; display:grid; grid-template-columns:auto auto; gap:3px 10px; align-content:start; min-width:170px }
+  .gest div { padding:2px 6px; border-radius:5px } .gest .k { color:var(--mu) }
+  .gest .hit { background:#1e3a8a }
+  .tv { font-size:12px; color:var(--mu) }
+</style>
+</head>
+<body>
+<header><b>Simulátor stroje a CAN sběrnice</b><span id="mach" class="muted"></span><span id="conn" class="muted"><span class="dot"></span>připojuji…</span>
+  <nav><a href="/" target="_blank">HMI</a><a href="/?kiosk=1" target="_blank">Kiosk</a><a href="/service" target="_blank">Servis</a></nav></header>
+
+<div class="machine">
+  <div class="pill" id="state">–</div>
+  <div class="muted" id="minfo"></div>
+  <div class="sep"></div>
+  <div class="grp"><span>Obsluha</span><button id="login">Přihlásit</button>
+    <button data-cmd="home">Výchozí poloha</button><button class="g" data-cmd="start">START</button>
+    <button class="w" data-cmd="stop">STOP</button><button class="b" data-cmd="ack">KVITACE</button><button class="r" data-cmd="tstop">TSTOP</button></div>
+  <div class="sep"></div>
+  <div class="grp"><span>Události</span><button class="r" id="ts">TOTAL STOP</button>
+    <select id="fault"></select><button id="faultb">Vyvolat</button></div>
+</div>
+
+<div class="main">
+  <aside>
+    <h3>Vložit modul na sběrnici</h3>
+    <div class="tiles" id="tiles">
+      <div class="tile sel" data-k="beacon"><svg viewBox="0 0 40 40"><rect x="13" y="4" width="14" height="5" rx="2" fill="#ef4444"/><rect x="13" y="10" width="14" height="5" rx="2" fill="#f0b429"/><rect x="13" y="16" width="14" height="5" rx="2" fill="#22c55e"/><rect x="13" y="22" width="14" height="5" rx="2" fill="#3b82f6"/><rect x="11" y="29" width="18" height="6" rx="1" fill="#55606b"/></svg>Maják</div>
+      <div class="tile" data-k="strip"><svg viewBox="0 0 40 40"><rect x="3" y="16" width="4" height="8" rx="1" fill="#22c55e"/><rect x="8" y="16" width="4" height="8" rx="1" fill="#22c55e"/><rect x="13" y="16" width="4" height="8" rx="1" fill="#22c55e"/><rect x="18" y="16" width="4" height="8" rx="1" fill="#22c55e"/><rect x="23" y="16" width="4" height="8" rx="1" fill="#22c55e"/><rect x="28" y="16" width="4" height="8" rx="1" fill="#22c55e"/><rect x="33" y="16" width="4" height="8" rx="1" fill="#22c55e"/></svg>LED pásek</div>
+      <div class="tile" data-k="button"><svg viewBox="0 0 40 40"><rect x="3" y="10" width="34" height="20" rx="4" fill="#c9ccc8"/><circle cx="11" cy="20" r="5" fill="#22c55e"/><circle cx="20" cy="20" r="5" fill="#eee"/><circle cx="29" cy="20" r="5" fill="#3b82f6"/></svg>Tlačítka Eaton</div>
+      <div class="tile" data-k="touch"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#3f6b98"/><circle cx="20" cy="20" r="14" fill="#14181c"/><circle cx="20" cy="20" r="9" fill="#2b2f33"/><path d="M16 21a5 5 0 0 1 8 0" stroke="#f0b429" stroke-width="2" fill="none"/></svg>CAN-TOUCH</div>
+    </div>
+    <div class="form">
+      <label id="nl">Pater</label><input id="n" type="number" min="1" max="150" value="9" inputmode="numeric">
+      <label>Adresa</label><input id="node" type="number" min="1" max="127" placeholder="bez adresy (LSS)" inputmode="numeric">
+      <label>Název</label><input id="name" placeholder="nepovinné">
+    </div>
+    <button class="b" id="addb">Vložit na sběrnici</button>
+    <div class="muted" style="font-size:12.5px">Modul bez adresy čeká, až mu ji přidělí reTerminal:</div>
+    <div class="grp"><button id="lss">Přidělit adresy (LSS)</button><button id="cfgall">Nahrát scény</button></div>
+    <h3>Záznam</h3>
+    <div id="log"></div>
+  </aside>
+  <div class="content">
+    <div class="bus"><span>CAN sběrnice · 500 kbit/s · reTerminal = uzel 1 · <span id="hb"></span></span></div>
+    <section><h2>Signalizace – majáky a LED pásky (deska CAN-light)</h2><div class="grid" id="g-light"></div></section>
+    <section><h2>Ovládání – tlačítka a CAN-TOUCH</h2><div class="grid" id="g-ctrl"></div></section>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let ws, CFG = null, T = {}, MODS = [], els = {}, kind = 'beacon';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const send = o => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
+const sim = o => send({ t: 'sim', ...o });
+const TYPE_N = { beacon: 'Maják', strip: 'LED pásek', button: 'Tlačítka Eaton', touch: 'CAN-TOUCH' };
+const BTN_COLOR = { green: '#22c55e', red: '#ef4444', white: '#f4f4f4', blue: '#3b82f6', yellow: '#facc15', orange: '#fb923c' };
+const STATE = { init: ['INIT', '#555'], stopped: ['ZASTAVEN', '#3a3f46'], ready: ['PŘIPRAVEN', '#166534'], run: ['V CHODU', '#16a34a'],
+  stopping: ['ZASTAVUJE', '#15803d'], material: ['MATERIÁL', '#1d4ed8'], error: ['PORUCHA', '#b91c1c'], tstop: ['TSTOP', '#b91c1c'],
+  total_stop: ['TOTAL STOP', '#7f1d1d'], manual: ['RUČNÍ', '#6b7280'], homing: ['VÝCHOZÍ POLOHA', '#475569'] };
+const GEST = { tap: 'ťuknutí', hold: 'podržení', touch: 'dotyk prstence', rotate_cw: 'otočení ↻', rotate_ccw: 'otočení ↺' };
+const CMD_N = { start: 'START', stop: 'STOP', ack: 'KVITACE', tstop: 'TSTOP', home: 'výchozí poloha', single: 'jeden cyklus' };
+const actText = a => a.cmd ? (CMD_N[a.cmd] || a.cmd.toUpperCase()) + ' → PLC' : 'plc_input' in a ? `vstup PLC ${a.plc_input}` : a.hmi ? `HMI ${a.hmi}` : '–';
+
+/* ---------- vkládání ---------- */
+document.querySelectorAll('.tile').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tile').forEach(x => x.classList.toggle('sel', x === t));
+  kind = t.dataset.k;
+  const has = kind === 'beacon' || kind === 'strip';
+  $('#nl').style.visibility = $('#n').style.visibility = has ? '' : 'hidden';
+  $('#nl').textContent = kind === 'beacon' ? 'Pater' : 'Segmentů';
+  $('#n').value = kind === 'beacon' ? 9 : 30;
+});
+$('#addb').onclick = () => {
+  const n = Math.max(1, Math.min(150, +$('#n').value || 1)), node = $('#node').value;
+  const type = kind === 'beacon' || kind === 'strip' ? 'light' : kind;
+  const params = {};
+  if ($('#name').value) params.name = $('#name').value;
+  if (kind === 'beacon') Object.assign(params, { light_role: 'beacon', tiers: n });
+  if (kind === 'strip') Object.assign(params, { light_role: 'strip', segments: n });
+  if (kind === 'button') params.box = 'eaton';
+  sim({ action: 'can_add', type, node: node === '' ? null : +node, params });
+  $('#node').value = ''; $('#name').value = '';
+};
+$('#lss').onclick = () => { log('Přiděluji adresy…'); send({ t: 'can', action: 'commission' }); };
+$('#cfgall').onclick = () => { log('Nahrávám konfiguraci a scény…'); send({ t: 'can', action: 'configure' }); };
+document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => send({ t: 'cmd', cmd: b.dataset.cmd }));
+$('#login').onclick = () => send({ t: 'user', user: T['hmi.user'] ? null : { id: 'servis', id_num: 3, name: 'Servis', role: 'Údržba', level: 3 } });
+$('#ts').onclick = () => sim({ action: 'total_stop', on: !T['plc.TotalStop'] });
+$('#faultb').onclick = () => sim({ action: 'fault', code: $('#fault').value });
+
+/* ---------- vzhled scén (stejně jako engine ve FW modulu, přibližně) ---------- */
+function rgb(c, k) {
+  c = c >>> 0; const w = c & 255;
+  const ch = x => Math.min(255, Math.round((x + w) * k));
+  return [ch(c >>> 24 & 255), ch(c >>> 16 & 255), ch(c >>> 8 & 255)];
+}
+const css = a => `rgb(${a[0]},${a[1]},${a[2]})`;
+function look(m, scene) {
+  const od = m.looks && m.looks[scene];
+  if (od && od[3] !== undefined) return { color: od[1] || 0, color2: od[2] || 0, anim: od[3], period: od[4] || 1000, param: od[5] || 50 };
+  return (CFG && CFG.scenes && CFG.scenes[scene]) || { color: 0, color2: 0, anim: 0, period: 1000, param: 50 };
+}
+/* barvy n pixelů v čase t */
+function pixels(m, n, t) {
+  const off = Array(n).fill([18, 20, 22]);
+  if (m.node == null || !m.online) return off;
+  if (m.identify > 0) return Array(n).fill(Math.floor(t / 250) % 2 ? [192, 0, 255] : [30, 30, 30]);
+  let scene = m.scene;
+  if (!m.master) scene = m.lost ?? (CFG ? CFG.no_comm_scene : 11);
+  if (scene == null) return off;
+  const L = look(m, scene), k = (m.master ? m.bright : 255) / 255, ph = (t % L.period) / L.period;
+  const c1 = rgb(L.color, k), c2 = rgb(L.color2, k), dim = a => a.map(x => Math.max(18, x));
+  switch (L.anim) {
+    case 0: return off;
+    case 1: return Array(n).fill(dim(c1));
+    case 2: { const b = 0.08 + 0.92 * (0.5 - 0.5 * Math.cos(2 * Math.PI * ph)); return Array(n).fill(dim(rgb(L.color, k * b))); }
+    case 3: return Array(n).fill(dim(ph * 100 < L.param ? c1 : c2));
+    case 4: { const w = Math.max(1, L.param || 1), pos = Math.floor(ph * n);
+      return Array.from({ length: n }, (_, i) => dim(((i - pos + n) % n) < w ? c1 : c2)); }
+    case 5: { const a = ph < 0.5; return Array.from({ length: n }, (_, i) => dim((i < n / 2) === a ? c1 : c2)); }
+  }
+  return off;
+}
+
+
+/* ---------- karty modulů ---------- */
+const kindOf = m => m.type === 'light' ? ((m.params || {}).light_role === 'beacon' ? 'beacon' : 'strip') : m.type;
+function badge(m) {
+  if (!m.online) return '<span class="badge off">odpojeno</span>';
+  if (m.node == null) return '<span class="badge wa">bez adresy</span>';
+  return `<span class="badge${m.known ? '' : ' wa'}">uzel ${m.node}</span>`;
+}
+function status(m) {
+  if (!m.online) return 'Modul je odpojený od sběrnice.';
+  if (m.node == null) return `Čeká na přidělení adresy · SN ${m.serial}`;
+  const t = [`SN ${m.serial}`];
+  if (!m.known) t.push('<span class="warn">není v machine.yaml</span>');
+  if (m.type !== 'button') t.push(m.scene == null ? 'bez scény' : `scéna ${m.scene}`);
+  if (!m.master) t.push('<span class="warn">bez heartbeat reTerminalu</span>');
+  return t.join(' · ');
+}
+function card(m) {
+  const p = m.params || {}, k = kindOf(m);
+  const d = document.createElement('div');
+  d.className = 'mod';
+  let body = '';
+  if (k === 'beacon') body = `<div class="beacon"><div class="base"></div>${'<i></i>'.repeat(p.tiers || 9)}<div class="cap"></div></div>`;
+  if (k === 'strip') { const n = p.segments || 20; body = `<div class="strip" style="grid-template-columns:repeat(${Math.min(25, n)},13px)">${'<i></i>'.repeat(n)}</div>`; }
+  if (k === 'button') {
+    const ins = p.inputs || [];
+    body = `<div class="eaton">${[1, 2, 3, 4].map(i => { const x = ins.find(q => q.in === i) || {};
+      return `<div class="pb"><button data-in="${i}" data-col="${BTN_COLOR[x.color] || '#9aa3ab'}" aria-label="${esc(x.label || 'IN' + i)}"></button><span>${esc(x.label || 'IN' + i)}</span></div>`; }).join('')}</div>`;
+  }
+  if (k === 'touch') {
+    const leds = Array.from({ length: 20 }, (_, i) => { const a = i / 20 * 2 * Math.PI - Math.PI / 2;
+      return `<circle class="led" cx="${150 + 112 * Math.cos(a)}" cy="${150 + 112 * Math.sin(a)}" r="7.5" fill="#222"/>`; }).join('');
+    const g = p.gestures || {};
+    const rows = Object.keys(g).map(n => `<div class="k" data-g="${n}">${esc(GEST[n] || n.replace('sector_', 'výseč '))}</div><div data-g="${n}">${esc(actText(g[n]))}</div>`).join('');
+    body = `<div class="touchw"><svg viewBox="0 0 300 300">
+      <circle cx="150" cy="150" r="148" fill="#3f6b98"/><circle cx="150" cy="150" r="134" fill="#14181c"/>${leds}
+      <circle cx="150" cy="150" r="92" fill="#2b2f33"/>
+      <text x="150" y="102" text-anchor="middle" fill="#fff" font-weight="700" font-size="20" font-family="system-ui">N-ROTE</text>
+      <text x="150" y="122" text-anchor="middle" fill="#ddd" font-size="12" letter-spacing="3" font-family="system-ui">TOUCH</text>
+      <circle class="center" cx="150" cy="182" r="38" fill="#1b1f23" stroke="#444"/>
+      <path d="M138 176a14 14 0 0 1 24 0" stroke="#f0b429" stroke-width="4" fill="none" stroke-linecap="round" pointer-events="none"/>
+      <circle class="dot" cx="150" cy="40" r="10" fill="#fff" opacity="0" pointer-events="none"/></svg>
+      <div><div class="gest">${rows || '<div class="k" style="grid-column:1/3">Gesta nejsou v machine.yaml nastavená.</div>'}</div>
+      <div class="tv" style="margin-top:8px">Táhněte po prstenci, ťukněte nebo podržte střed.</div></div></div>`;
+  }
+  d.innerHTML = `<div class="mh"><b title="${esc(p.name || TYPE_N[k])}">${esc(p.name || TYPE_N[k])}</b><span class="bd"></span>
+      <span class="ic"><button data-act="online" title="Odpojit / připojit ke sběrnici"></button><button data-act="remove" title="Odebrat ze sběrnice">✕</button></span></div>
+    <div class="st"></div>${body}
+    <div class="muted" style="font-size:12px">${TYPE_N[k]}${k === 'beacon' ? ` · ${p.tiers} pater` : k === 'strip' ? ` · ${p.segments} segmentů` : ''}</div>`;
+  d.querySelectorAll('[data-in]').forEach(b => {
+    const i = +b.dataset.in;
+    b.onpointerdown = e => { b.setPointerCapture(e.pointerId); sim({ action: 'press', uid: m.uid, input: i, down: true }); };
+    b.onpointerup = b.onpointercancel = () => sim({ action: 'press', uid: m.uid, input: i, down: false });
+  });
+  if (k === 'touch') {
+    const svg = d.querySelector('svg');
+    const pos = e => { const r = svg.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
+      return { a: (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360, dist: Math.hypot(x, y) / (r.width / 2) }; };
+    let mode = null;
+    svg.onpointerdown = e => { const q = pos(e); svg.setPointerCapture(e.pointerId);
+      if (q.dist < 0.4) { mode = 'center'; sim({ action: 'touch', uid: m.uid, angle: null, center: true }); }
+      else if (q.dist > 0.55) { mode = 'ring'; sim({ action: 'touch', uid: m.uid, angle: q.a }); } };
+    svg.onpointermove = e => { if (mode === 'ring') sim({ action: 'touch', uid: m.uid, angle: pos(e).a }); };
+    svg.onpointerup = svg.onpointercancel = () => { if (mode) sim({ action: 'touch', uid: m.uid, angle: null, center: false }); mode = null; };
+  }
+  d.querySelector('[data-act=remove]').onclick = () => sim({ action: 'can_remove', uid: m.uid });
+  d.querySelector('[data-act=online]').onclick = () => sim({ action: 'can_online', uid: m.uid, on: !MODS.find(x => x.uid === m.uid).online });
+  return d;
+}
+function sync(list) {
+  MODS = list;
+  const seen = new Set();
+  list.forEach(m => {
+    seen.add(m.uid);
+    const key = JSON.stringify([m.type, m.params]);
+    const grid = m.type === 'light' ? $('#g-light') : $('#g-ctrl');
+    if (!els[m.uid] || els[m.uid].key !== key) {
+      const d = card(m);
+      if (els[m.uid]) els[m.uid].el.replaceWith(d); else grid.appendChild(d);
+      els[m.uid] = { el: d, key };
+    }
+    const el = els[m.uid].el;
+    el.querySelector('.bd').innerHTML = badge(m);
+    el.querySelector('.st').innerHTML = status(m);
+    el.classList.toggle('off', !m.online);
+    el.classList.toggle('ident', m.identify > 0);
+    el.querySelector('[data-act=online]').textContent = m.online ? '⏻ Odpojit' : '⏻ Připojit';
+  });
+  Object.keys(els).forEach(u => { if (!seen.has(+u)) { els[u].el.remove(); delete els[u]; } });
+  ['#g-light', '#g-ctrl'].forEach(g => { const e = $(g); if (!e.children.length) e.innerHTML = '<div class="empty">Žádný modul. Vložte ho vlevo.</div>';
+    else e.querySelectorAll('.empty').forEach(x => x.remove()); });
+}
+function machine() {
+  const s = T['plc.alive'] ? (T['plc.StopRequested'] && T['plc.StateName'] === 'run' ? 'stopping' : T['plc.StateName']) : null;
+  const [txt, col] = s ? (STATE[s] || [s, '#444']) : ['PLC NEKOMUNIKUJE', '#7f1d1d'];
+  $('#state').textContent = txt; $('#state').style.background = col;
+  const al = [...(T['plc.alarms'] || []), ...(T['plc.warnings'] || [])];
+  $('#minfo').innerHTML = `krok ${(T['plc.Step'] ?? 0) + 1} · kusy ${T['plc.GoodParts'] ?? 0}` + (al.length ? ` · <span class="warn">${al.join(', ')}</span>` : '')
+    + ` · ${T['hmi.user'] ? esc(T['hmi.user'].name) : 'nikdo nepřihlášen'}`;
+  $('#login').textContent = T['hmi.user'] ? 'Odhlásit' : 'Přihlásit';
+  $('#ts').classList.toggle('on', !!T['plc.TotalStop']);
+  $('#ts').textContent = T['plc.TotalStop'] ? 'TOTAL STOP – uvolnit' : 'TOTAL STOP';
+  $('#hb').textContent = MODS.some(m => m.master) ? 'heartbeat reTerminalu OK' : 'bez heartbeat reTerminalu';
+  // poslední gesto na kartách touch
+  MODS.filter(m => m.type === 'touch').forEach(m => {
+    const e = els[m.uid]; if (!e) return;
+    const g = T[`can.${(m.params || {}).role}.gesture`];
+    e.el.querySelectorAll('[data-g]').forEach(x => x.classList.toggle('hit', !!g && x.dataset.g === g.name && Date.now() / 1000 - g.t < 0.8));
+    const tv = e.el.querySelector('.tv');
+    if (m.touch.angle != null || m.touch.center) tv.textContent = `úhel ${m.touch.angle ?? '–'}° · kroky ${m.touch.steps} · ťuknutí ${m.touch.taps}`;
+  });
+}
+function frame(t) {
+  MODS.forEach(m => {
+    const e = els[m.uid]; if (!e) return;
+    const p = m.params || {};
+    if (m.type === 'light') {
+      const cells = e.el.querySelectorAll(p.light_role === 'beacon' ? '.beacon i' : '.strip i');
+      const px = pixels(m, cells.length, t);
+      cells.forEach((c, i) => { c.style.background = css(px[i]); c.style.boxShadow = px[i].some(x => x > 60) ? `0 0 9px ${css(px[i])}` : ''; });
+    } else if (m.type === 'touch') {
+      const leds = e.el.querySelectorAll('.led'), px = pixels(m, leds.length, t);
+      leds.forEach((c, i) => c.setAttribute('fill', css(px[i])));
+      const dot = e.el.querySelector('.dot');
+      if (m.touch.angle != null) { const a = m.touch.angle * Math.PI / 180; dot.setAttribute('cx', 150 + 126 * Math.sin(a)); dot.setAttribute('cy', 150 - 126 * Math.cos(a)); dot.setAttribute('opacity', .9); }
+      else dot.setAttribute('opacity', 0);
+      e.el.querySelector('.center').setAttribute('fill', m.touch.center ? '#3a4652' : '#1b1f23');
+    } else if (m.type === 'button') {
+      e.el.querySelectorAll('[data-in]').forEach((b, i) => {
+        const mode = m.lamps ? m.lamps[i] : 0, col = b.dataset.col;
+        const on = m.online && m.node != null && m.master && (mode === 1 || (mode === 2 && t % 1000 < 500) || (mode === 3 && t % 300 < 150) || mode === 4);
+        const k = mode === 4 ? 0.25 + 0.75 * (0.5 - 0.5 * Math.cos(t / 2000 * 2 * Math.PI)) : 1;
+        b.style.background = on ? col : '#3a3d40';
+        b.style.opacity = on ? k : 1;
+        b.style.boxShadow = on ? `0 0 16px ${col}` : 'inset 0 -4px 0 #0004';
+        b.style.outline = (m.inputs >> i & 1) ? '3px solid #fff' : '';
+      });
+    }
+  });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+function log(text) {
+  const d = document.createElement('div'); d.textContent = `${new Date().toLocaleTimeString()} · ${text}`;
+  $('#log').prepend(d); while ($('#log').children.length > 14) $('#log').lastChild.remove();
+}
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => { $('#conn').innerHTML = '<span class="dot on"></span>připojeno'; };
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.t === 'hello') {
+      CFG = m.config; T = m.tags;
+      $('#mach').textContent = `${CFG.machine.type || ''} ${CFG.machine.serial || ''}`;
+      if (!m.sim) { $('#conn').innerHTML = '<span class="dot"></span>nrote-core neběží v simulaci (spusťte s --sim)'; return; }
+      $('#fault').innerHTML = [...CFG.alarms, ...CFG.warnings].map(a => `<option value="${esc(a.code)}">${esc(a.code)} – ${esc(a.text)}</option>`).join('');
+      sync(T['sim.can'] || []); machine();
+    } else if (m.t === 'tags') {
+      Object.assign(T, m.tags);
+      if (m.tags['sim.can']) sync(m.tags['sim.can']);
+      machine();
+    } else if (m.t === 'event' && m.event.source !== 'hmi') log(m.event.text);
+    else if (m.t === 'can') log(m.error ? 'Chyba: ' + m.error : m.done ? `Hotovo: ${m.done} ${JSON.stringify(m.result).slice(0, 120)}` : `Modul ${m.progress.type} → uzel ${m.progress.node}`);
+  };
+  ws.onclose = () => { $('#conn').innerHTML = '<span class="dot"></span>odpojeno'; setTimeout(connect, 2000); };
+}
+connect();
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+﻿// Vygenerováno z machine.yaml stroje JS-240 2026-001 – NEUPRAVOVAT RUČNĚ
+// IfVersion 1, LayoutHash 1148927152 (16#447B3CB0), velikost DB 270 B
+
+TYPE "NR_Actuator"
+VERSION : 0.1
+   STRUCT
+      Status : Int;   // 0 klid, 1 pohyb, 2 výchozí poloha, 3 pracovní poloha, 4 porucha, 5 nereferováno
+      Pos : Real;   // poloha (mm, °) nebo frekvence (Hz)
+      Speed : Real;   // aktuální rychlost
+      Ready : Bool;   // pohon připraven
+      Error : Bool;   // porucha pohonu
+      Manual : Bool;   // pohon je v ručním ovládání
+      Sensor : Array[0..7] of Bool;   // čidla pohonu podle machine.yaml
+   END_STRUCT;
+END_TYPE
+
+TYPE "NR_HmiIf"
+VERSION : 0.1
+   STRUCT
+      Header : Struct
+         IfVersion : Int := 1;   // verze rozhraní NR_HMI (nepřepisovat)
+         LayoutHash : DInt := 1148927152;   // kontrolní součet rozložení (nepřepisovat)
+         PlcLife : Int;   // čítač života PLC, zvyšuje NR_HmiInterface
+      END_STRUCT;
+      Plc : Struct
+         State : Int;   // stav stroje: 0 init, 1 stojí, 2 připraven, 3 chod, 4 dojíždí cyklus, 5 čeká na materiál, 6 porucha, 7 TSTOP, 8 TOTAL STOP, 9 ruční, 10 najíždění do výchozí polohy
+         Mode : Int;   // 0 automat, 1 ruční, 2 seřízení
+         Step : Int;   // aktuální krok cyklu (index do steps v machine.yaml)
+         CmdAckSeq : Int;   // poslední zpracované HMI.CmdSeq
+         CmdResult : Int;   // 0 přijato, <0 odmítnuto (kód důvodu)
+         RecipeAckSeq : Int;   // poslední převzaté HMI.RecipeSeq
+         ActiveRecipe : Int;   // číslo aktivní receptury
+         GoodParts : DInt;   // dobré kusy
+         BadParts : DInt;   // zmetky
+         CycleTime : Real;   // doba posledního cyklu [s]
+         StopRequested : Bool;   // STOP přijat, stroj dokončuje cyklus
+         TotalStop : Bool;   // bezpečnostní TOTAL STOP aktivní (jen pro zobrazení)
+         Homed : Bool;   // stroj je ve výchozí poloze
+         Alarm : Array[0..63] of Bool;   // poruchy podle alarms[].index v machine.yaml
+         Warning : Array[0..31] of Bool;   // varování podle warnings[].index
+         Lamp : Array[0..7] of USInt;   // požadavek PLC na kontrolku: 0 rozhodne HMI, 1 vyp, 2 svítí, 3 bliká, 4 bliká rychle, 5 dýchá
+         Actuator : Array[0..7] of "NR_Actuator";   // pohony v pořadí actuators v machine.yaml
+      END_STRUCT;
+      Hmi : Struct
+         HmiLife : Int;   // čítač života HMI, hlídá NR_HmiInterface
+         CmdCode : Int;   // příkaz: 1 START, 2 STOP, 3 KVITACE, 4 TSTOP, 5 výchozí poloha, 6 jeden cyklus, 11–14 F1–F4, 20 receptura, 21 rychlost
+         CmdArg : DInt;   // argument příkazu
+         CmdSeq : Int;   // pořadové číslo příkazu – změna = nový příkaz
+         UserId : DInt;   // ID přihlášeného uživatele (0 = nikdo)
+         UserLevel : Int;   // 0 nikdo, 1 obsluha, 2 seřizovač, 3 údržba
+         SpeedOverride : Int;   // rychlost stroje v %
+         ManualIndex : Int;   // index pohonu pro ruční ovládání
+         ManualCmd : Int;   // 0 nic, 1 jog +, 2 jog −, 3 do pracovní polohy, 4 do výchozí polohy / reference, 5 najet na ManualTarget (HMI drží příkaz, dokud pohyb trvá; bez obnovy do 0,4 s = 0)
+         ManualSpeed : Real;   // rychlost ručního pohybu (Hz, mm/s, °/s)
+         ManualTarget : Real;   // cílová poloha pro ManualCmd 5
+         RecipeNumber : Int;   // číslo receptury k převzetí
+         RecipeSeq : Int;   // změna = PLC má převzít RecipeParam
+         RecipeParam : Array[0..15] of Real;   // parametry receptury podle recipes.params
+         Input : Array[0..31] of Bool;   // vstupy z CAN modulů a panelu (plc_input v machine.yaml)
+      END_STRUCT;
+   END_STRUCT;
+END_TYPE

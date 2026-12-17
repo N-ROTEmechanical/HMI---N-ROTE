@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nrote-core – servis</title>
+<style>
+  :root { --bg:#0f1419; --pn:#1a222c; --ln:#2a3542; --tx:#e6edf3; --mu:#8b98a5; --ok:#22c55e; --er:#ef4444; --wa:#eab308; --ac:#3b82f6; }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--tx); font:15px/1.4 system-ui, sans-serif }
+  header { display:flex; gap:16px; align-items:center; padding:12px 20px; border-bottom:1px solid var(--ln) }
+  header b { font-size:18px } header a { color:var(--ac); margin-left:auto }
+  main { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:16px; padding:16px 20px }
+  section { background:var(--pn); border:1px solid var(--ln); border-radius:10px; padding:14px 16px }
+  h2 { margin:0 0 10px; font-size:15px; color:var(--mu); font-weight:600; text-transform:uppercase; letter-spacing:.04em }
+  table { width:100%; border-collapse:collapse } td { padding:3px 6px; border-bottom:1px solid var(--ln); vertical-align:top }
+  td:first-child { color:var(--mu); white-space:nowrap }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--er); margin-right:6px }
+  .dot.on { background:var(--ok) }
+  button { background:#243142; color:var(--tx); border:1px solid var(--ln); border-radius:8px; padding:8px 12px; margin:3px; font:inherit; cursor:pointer }
+  button:hover { border-color:var(--ac) }
+  .row { display:flex; flex-wrap:wrap; align-items:center }
+  #ev div { padding:3px 0; border-bottom:1px solid var(--ln); font-size:14px }
+  .hide { display:none }
+  input { background:#0f1419; color:var(--tx); border:1px solid var(--ln); border-radius:6px; padding:6px; font:inherit; margin:0 4px }
+  code { color:var(--mu) }
+</style>
+</head>
+<body>
+<header><b>nrote-core</b><span id="mach"></span><span id="conn"><span class="dot"></span>odpojeno</span><a href="/">← HMI</a></header>
+<main>
+  <section><h2>PLC</h2><table id="plc"></table></section>
+  <section><h2>Příkazy do PLC</h2>
+    <div class="row">
+      <button data-cmd="start">START</button><button data-cmd="stop">STOP</button><button data-cmd="ack">KVITACE</button>
+      <button data-cmd="tstop">TSTOP</button><button data-cmd="home">Výchozí poloha</button><button data-cmd="single">Jeden cyklus</button>
+    </div>
+    <p style="color:var(--mu);font-size:13px">START vyžaduje přihlášeného uživatele (hmi.require_login). Servisní přihlášení:</p>
+    <div class="row"><button id="login">Přihlásit servis (úroveň 3)</button><button id="logout">Odhlásit</button></div>
+  </section>
+  <section><h2>CAN moduly</h2><table id="can"></table></section>
+  <section><h2>Uvedení CAN modulů do provozu</h2>
+    <div class="row"><button data-can='{"action":"commission"}'>Přidělit adresy novým modulům (LSS)</button>
+      <button data-can='{"action":"configure"}'>Nahrát konfiguraci a scény všem</button></div>
+    <div class="row" id="canmods"></div>
+    <div class="row">Změnit adresu: uzel <input id="rold" size="3" inputmode="numeric"> → <input id="rnew" size="3" inputmode="numeric">
+      <button id="readdr">Přeadresovat</button></div>
+    <div id="canres" style="font-size:13px;color:var(--mu);white-space:pre-wrap"></div>
+  </section>
+  <section><h2>Panel (ESP přes USB)</h2><table id="panel"></table></section>
+  <section><h2>RFID čtečka a uživatelé</h2><table id="rfid"></table>
+    <div class="row simonly hide">Simulace karty: <input id="card" size="14" value="04:9C:11:E8"><button id="cardgo">Přiložit</button></div>
+  </section>
+  <section id="simbox" class="hide"><h2>Simulace</h2>
+    <div class="row">
+      <button data-sim='{"action":"total_stop","on":true}'>TOTAL STOP stisknout</button>
+      <button data-sim='{"action":"total_stop","on":false}'>TOTAL STOP uvolnit</button>
+    </div>
+    <div class="row" id="faults"></div>
+    <div class="row">
+      <button data-sim='{"action":"random_faults","on":true}'>Náhodné poruchy zap.</button>
+      <button data-sim='{"action":"random_faults","on":false}'>vyp.</button>
+    </div>
+    <div class="row" id="btns"></div>
+  </section>
+  <section><h2>Události</h2><div id="ev"></div></section>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+let ws, T = {}, CFG = null;
+const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+const fmt = v => v === true ? '<span class="dot on"></span>ano' : v === false ? '<span class="dot"></span>ne'
+  : typeof v === 'object' && v !== null ? '<code>' + esc(JSON.stringify(v)) + '</code>' : esc(v);
+const rows = (el, list) => { el.innerHTML = list.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${fmt(v)}</td></tr>`).join(''); };
+function draw() {
+  $('#conn').innerHTML = `<span class="dot ${ws && ws.readyState === 1 ? 'on' : ''}"></span>${ws && ws.readyState === 1 ? 'připojeno' : 'odpojeno'}`;
+  rows($('#plc'), [['cíl', T['plc.target']], ['spojení', T['plc.connected']], ['komunikuje', T['plc.alive']], ['chyba', T['plc.error']],
+    ['stav', T['plc.StateName']], ['krok', T['plc.Step']], ['dojíždí cyklus', T['plc.StopRequested']], ['TOTAL STOP', T['plc.TotalStop']],
+    ['výchozí poloha', T['plc.Homed']], ['kusy OK / NOK', `${T['plc.GoodParts'] ?? '–'} / ${T['plc.BadParts'] ?? '–'}`],
+    ['doba cyklu', T['plc.CycleTime']], ['poruchy', (T['plc.alarms'] || []).join(', ')], ['varování', (T['plc.warnings'] || []).join(', ')],
+    ['poslední příkaz', T['plc.lastCmd']], ['uživatel', T['hmi.user'] && T['hmi.user'].name], ['světelná scéna', T['hmi.scene']]]);
+  const can = [['sběrnice', T['can.connected']], ['chyba', T['can.error']]];
+  (CFG ? CFG.can : []).forEach(m => {
+    const p = `can.${m.role}.`;
+    let extra = T[p + 'nmt'] || '';
+    if (m.type === 'button') extra += ' · vstupy ' + JSON.stringify(T[p + 'in'] || []);
+    if (m.type === 'touch') extra += ' · úhel ' + (T[p + 'angle'] ?? '–');
+    if (T[p + 'emcy']) extra += ' · EMCY ' + T[p + 'emcy'].code + ' ' + T[p + 'emcy'].text;
+    can.push([`${m.name || m.role} (uzel ${m.node})`, (T[p + 'online'] ? '🟢 ' : '🔴 ') + extra]);
+  });
+  Object.keys(T).filter(k => k.startsWith('can.unknown.')).forEach(k => can.push([`neznámý uzel ${k.split('.')[2]}`, 'heartbeat']));
+  rows($('#can'), can);
+  rows($('#rfid'), [['čtečka', T['rfid.connected']], ['zařízení', T['rfid.device']],
+    ['poslední karta', T['rfid.last'] && T['rfid.last'].card], ['přihlášen', T['hmi.user'] && T['hmi.user'].name]]);
+  $('#canmods').innerHTML = (CFG ? CFG.can : []).map(m => `<span style="margin-right:10px">${esc(m.name || m.role)} (${m.node})
+    <button data-can='${JSON.stringify({ action: 'identify', node: m.node })}'>Blikat</button>
+    <button data-can='${JSON.stringify({ action: 'configure', node: m.node })}'>Nahrát</button>
+    <button data-can='${JSON.stringify({ action: 'identity', node: m.node })}'>Identita</button></span>`).join('');
+  rows($('#panel'), [['připojen', T['panel.connected']], ['port', T['panel.port']], ['deska', T['panel.info']],
+    ['TOTAL STOP na panelu', T['panel.totalStop']], ['kolečko režim / hodnota', `${T['panel.wheel.mode'] ?? '–'} / ${T['panel.wheel.value'] ?? '–'}`]]);
+}
+function ev(e) {
+  const d = document.createElement('div');
+  d.textContent = `${new Date(e.t * 1000).toLocaleTimeString()} · ${e.source} · ${e.text}`;
+  $('#ev').prepend(d);
+  while ($('#ev').children.length > 40) $('#ev').lastChild.remove();
+}
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.t === 'hello') {
+      T = m.tags; CFG = m.config; $('#mach').textContent = `${CFG.machine.type || ''} ${CFG.machine.serial || ''}`;
+      $('#simbox').classList.toggle('hide', !m.sim);
+      document.querySelectorAll('.simonly').forEach(e => e.classList.toggle('hide', !m.sim));
+      $('#faults').innerHTML = [...CFG.alarms, ...CFG.warnings].map(a => `<button data-sim='${JSON.stringify({ action: 'fault', code: a.code })}'>${esc(a.code)}</button>`).join('');
+      $('#btns').innerHTML = CFG.can.filter(m => m.type === 'button').flatMap(m => [1, 2, 3, 4].map(i =>
+        `<button data-sim='${JSON.stringify({ action: 'press', node: m.node, input: i })}'>${esc(m.name || m.role)} IN${i}</button>`)).join('')
+        + ['start', 'stop', 'ack', 'tstop'].map(n => `<button data-sim='${JSON.stringify({ action: 'panel_button', name: n })}'>panel ${n}</button>`).join('');
+    } else if (m.t === 'tags') Object.assign(T, m.tags);
+    else if (m.t === 'event') ev(m.event);
+    else if (m.t === 'can') { $('#canres').textContent = (m.error ? 'Chyba: ' + m.error : JSON.stringify(m.result || m.progress, null, 1)) + '\n' + $('#canres').textContent.slice(0, 2000); return; }
+    draw();
+  };
+  ws.onclose = () => { draw(); setTimeout(connect, 2000); };
+  ws.onopen = draw;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !ws) return;
+  if (b.dataset.cmd) ws.send(JSON.stringify({ t: 'cmd', cmd: b.dataset.cmd }));
+  if (b.dataset.sim) {
+    const m = JSON.parse(b.dataset.sim);
+    ws.send(JSON.stringify({ t: 'sim', ...m }));
+    if (m.action === 'press') setTimeout(() => ws.send(JSON.stringify({ t: 'sim', ...m, down: false })), 150);
+  }
+  if (b.dataset.can) { $('#canres').textContent = 'Pracuji…\n' + $('#canres').textContent; ws.send(JSON.stringify({ t: 'can', ...JSON.parse(b.dataset.can) })); }
+  if (b.id === 'readdr') ws.send(JSON.stringify({ t: 'can', action: 'readdress', old: +$('#rold').value, new: +$('#rnew').value }));
+  if (b.id === 'cardgo') ws.send(JSON.stringify({ t: 'sim', action: 'rfid', card: $('#card').value }));
+  if (b.id === 'login') ws.send(JSON.stringify({ t: 'user', user: { id: 'servis', id_num: 3, name: 'Servis', role: 'Údržba', level: 3 } }));
+  if (b.id === 'logout') ws.send(JSON.stringify({ t: 'user', user: null }));
+});
+connect();
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+[Unit]
+Description=N-ROTE nrote-core (HMI, PLC S7, CAN moduly, panel ESP)
+After=network-online.target nrote-can.service
+Wants=network-online.target nrote-can.service
+
+[Service]
+Type=simple
+User=nrote
+Group=nrote
+SupplementaryGroups=dialout input
+StateDirectory=nrote
+WorkingDirectory=/opt/nrote/reterminal
+ExecStart=/opt/nrote/venv/bin/python -m nrote_core run /etc/nrote/machine.yaml
+Restart=always
+RestartSec=2
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

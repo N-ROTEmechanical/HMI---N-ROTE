@@ -1,0 +1,5 @@
+aiohttp>=3.9
+pyyaml>=6
+python-can>=4.3
+python-snap7>=3.0
+pyserial>=3.5

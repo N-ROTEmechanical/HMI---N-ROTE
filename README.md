@@ -14,3 +14,12 @@ Celý náhled je jeden soubor `index.html` (HTML + CSS + JS bez závislostí). O
 - Žlutá – neblokační chyba
 - Červená – blokační chyba
 - Zelená – připraven / v chodu
+
+## Software reTerminalu a PLC
+
+- `reterminal/` – služba **nrote-core** (PLC S7, CAN moduly, ESP panel, kiosk), viz [reterminal/README.md](reterminal/README.md)
+- `machines/<typ>/machine.yaml` – konfigurace stroje, jediný zdroj pravdy
+- `plc/generated/<typ>/` – SCL pro TIA Portal (UDT, DB NR_HMI, FB NR_HmiInterface) vygenerované z machine.yaml
+- `docs/can-protocol.md` – CAN protokol modulů
+
+Spuštění bez hardwaru: `cd reterminal && pip install -r requirements.txt && python -m nrote_core run ../machines/JS-240/machine.yaml --sim --no-panel`, pak http://localhost:8766/

@@ -1,0 +1,10 @@
+﻿// Vygenerováno z machine.yaml stroje JS-240 2026-001 – NEUPRAVOVAT RUČNĚ
+// IfVersion 1, LayoutHash 1148927152 (16#447B3CB0), velikost DB 270 B
+DATA_BLOCK "NR_HMI"
+{ S7_Optimized_Access := 'FALSE' }
+VERSION : 0.1
+NON_RETAIN
+"NR_HmiIf"
+
+BEGIN
+END_DATA_BLOCK

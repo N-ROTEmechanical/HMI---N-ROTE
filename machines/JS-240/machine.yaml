@@ -1,0 +1,174 @@
+# Konfigurace stroje – jediný zdroj pravdy.
+# Z tohoto souboru čte nrote-core na reTerminalu a generuje se z něj SCL pro TIA Portal
+#   python -m nrote_core gen-plc machines/JS-240/machine.yaml
+# Indexy alarmů, pohonů a kroků MUSÍ sedět s programem PLC – proto se SCL generuje odsud.
+
+machine:
+  type: JS-240
+  serial: "2026-001"
+  name: Lisovací automat JS-240
+  customer: ""
+  languages: [cs]
+
+plc:
+  driver: s7            # s7 = skutečné PLC (PUT/GET), sim = simulované PLC na reTerminalu
+  ip: 192.168.0.1
+  rack: 0
+  slot: 1               # S7-1200: rack 0, slot 1
+  db: 100               # číslo DB NR_HMI v TIA
+  poll_ms: 100
+  life_timeout_ms: 1000 # PLC, které tak dlouho nezmění PlcLife, je „bez komunikace“
+
+# Velikosti polí v DB – při změně se změní LayoutHash a je nutné znovu importovat SCL do TIA.
+interface:
+  alarms: 64
+  warnings: 32
+  inputs: 32
+  lamps: 8
+  recipe_params: 16
+  actuator_sensors: 8
+
+steps:
+  - Podání kusu
+  - Přenos na lis
+  - Upnutí kusu
+  - Lisování
+  - Uvolnění
+  - Přenos na stůl
+  - Otočení stolu
+  - Kontrola
+  - Vyhození
+
+# Pořadí = index v poli Actuators[] v DB.
+actuators:
+  - {id: Y1, type: cylinder, name: Upínací válec, location: "St. 2 · Lis", sensors: [B11 Zasunuto, B12 Vysunuto]}
+  - {id: Y2, type: cylinder, name: Přidržovač kusu, location: "St. 2 · Lis", sensors: [B21 Nahoře, B22 Dole]}
+  - {id: Y3, type: cylinder, name: Zarážka dopravníku, location: "St. 1 · Podavač", sensors: [B31 Dole, B32 Nahoře]}
+  - {id: Y4, type: cylinder, name: Vyhazovač, location: "St. 3 · Otočný stůl", sensors: [B41 Zasunuto, B42 Vysunuto]}
+  - {id: Y5, type: cylinder, name: Chapadlo přenašeče, location: "Portál · X1", sensors: [B55 Otevřeno, B56 Zavřeno]}
+  - {id: M1, type: motor, name: Vstupní dopravník, location: "Stanice 1 – Podavač", unit: Hz}
+  - {id: X1, type: axis, name: Pojezd přenašeče, location: "Portál nad stanicemi 1–3", unit: mm, sensors: [B60 Home]}
+  - {id: R1, type: rotary, name: Otočný stůl, location: "Stanice 3", unit: "°", sensors: [B70 Reference]}
+
+# kind: error = blokační (červená), material = došel materiál (modrá), info = informace
+# index = bit v poli Alarm[] v DB
+alarms:
+  - {index: 0, code: E001, kind: error, text: TOTAL STOP aktivován, help: [Odstraňte nebezpečí z pracovního prostoru., Odjistěte TOTAL STOP otočením., Stiskněte KVITACE.]}
+  - {index: 1, code: E002, kind: error, text: TSTOP – okamžité zastavení, help: [Stiskněte KVITACE.]}
+  - {index: 2, code: E003, kind: error, text: Ztráta komunikace s HMI, help: [Zkontrolujte síťový kabel mezi PLC a reTerminalem., Stiskněte KVITACE.]}
+  - {index: 10, code: E201, kind: error, text: "Tlak vzduchu pod 5,0 bar", help: [Zkontrolujte přívod vzduchu a hlavní ventil., Nastavte regulátor na 6 bar., Stiskněte KVITACE.]}
+  - {index: 11, code: E305, kind: error, text: "Válec Y2 nedosáhl polohy B22 (2,0 s)", help: [Zkontrolujte čidlo B22 a jeho kabel., Stiskněte KVITACE.]}
+  - {index: 20, code: M110, kind: material, text: Došel materiál v zásobníku, help: [Doplňte zásobník polotovarů., Stiskněte KVITACE – stroj pokračuje.]}
+  - {index: 30, code: I010, kind: info, text: Dávka dokončena, help: [Odeberte přepravku.]}
+
+# Neblokační chyby (žlutá) – bit v poli Warning[] v DB
+warnings:
+  - {index: 0, code: W115, text: Zásobník kusů téměř prázdný, help: [Připravte polotovary k doplnění.]}
+  - {index: 1, code: W402, text: "Teplota motoru M1 nad 70 °C", help: [Zkontrolujte ventilátor rozvaděče.]}
+
+recipes:
+  params: [Síla lisu kN, Doba lisování s, Rychlost X1 mm/s, Počet kusů]
+
+can:
+  interface: can0
+  bitrate: 500000
+  heartbeat_ms: 250
+  sync_ms: 100
+  node_timeout_ms: 750
+  modules:
+    # Maják a LED pásek mají stejnou desku CAN-light. Maják: 9 barevných pater (pixels_per_tier LED na patro),
+    # pásek: libovolný počet segmentů. LED McLED ML-129-007-90 (WS2814F RGBW, 24 V): 1 pixel = 10cm segment = 1 patro majáku.
+    - {role: majak, type: light, node: 10, name: Maják, light_role: beacon, tiers: 9, pixels_per_tier: 1, chip: WS2814F}
+    - {role: pasek, type: light, node: 20, name: LED pásek, light_role: strip, segments: 50, chip: WS2814F}
+    - role: tlacitka
+      type: button
+      node: 40
+      name: Tlačítka u dveří
+      box: eaton              # tlačítka v krabičce Eaton (jen pro simulátor a štítky)
+      inputs:                 # vstup 1–4 → příkaz pro PLC (start, stop, ack, tstop, home, f1–f4) nebo jen bit Inputs[n] v DB
+        - {in: 1, cmd: start, label: START, color: green}
+        - {in: 2, cmd: stop, label: STOP, color: white}
+        - {in: 3, cmd: ack, label: KVITACE, color: blue}
+        - {in: 4, plc_input: 0, label: Dveře, color: yellow}
+      object: {debounce_ms: 20, hold_ms: 800}   # parametry modulu (SDO 0x2200), nepovinné
+      lamps:                  # zdroj: start, stop, ack, breathe, plc:<index>, on, off
+        - {out: 1, source: start}
+        - {out: 2, source: stop}
+        - {out: 3, source: ack}
+        - {out: 4, source: "plc:0"}
+    # CAN-TOUCH: kapacitní tlačítko s gesty a barevným prstencem. Na stroji jich může být víc, každý s jinou funkcí.
+    # Gesta: tap (ťuknutí na střed), hold (střed podržený hold_ms), touch (prstenec držený – úroveň),
+    #        rotate_cw / rotate_ccw (krok otočení po / proti směru hodin), sector_1..N (dotyk výseče prstence,
+    #        výseč 1 nahoře, po směru hodin, počet `sectors`).
+    # Akce:  cmd: start|stop|ack|tstop|home|single|f1..f4   příkaz do PLC
+    #        plc_input: n                                     bit Hmi.Input[n] (u gesta touch po dobu dotyku, jinak impulz 300 ms)
+    #        hmi: f1..f4 | nav:<obrazovka>                   akce v grafice (F-tlačítko, přepnutí obrazovky)
+    # led:   state (barva podle stavu stroje), plc:<i> (PLC vybírá scénu v Plc.Lamp[i], 0 = podle stavu), nebo číslo scény
+    - role: touch
+      type: touch
+      node: 60
+      name: Touch u obsluhy
+      hold_ms: 800
+      gestures:
+        tap: {cmd: ack}
+        hold: {cmd: stop}
+        rotate_cw: {hmi: f3}
+        rotate_ccw: {hmi: f4}
+      led: state
+    - role: touch_vstup
+      type: touch
+      node: 61
+      name: Touch u vkládání dílu
+      sectors: 4
+      gestures:
+        tap: {plc_input: 4}       # potvrzení vložení dílu
+        sector_1: {plc_input: 5}
+        sector_3: {plc_input: 6}
+        touch: {plc_input: 7}
+      led: "plc:1"
+
+# Stav PLC → číslo světelné scény (definice scén nahrává servis přes SDO, viz docs/can-protocol.md)
+lights:
+  state_scene:
+    init: 11
+    stopped: 10        # bílá = stroj stojí (konvence N-ROTE)
+    ready: 1
+    run: 2
+    stopping: 3
+    material: 4
+    error: 6
+    tstop: 7
+    total_stop: 8
+    manual: 10
+    homing: 9
+  warning_scene: 5        # při aktivním varování a stavu run/ready
+  no_comm_scene: 11       # PLC neodpovídá
+  brightness: 255
+  # Vzhled scén (nahrává se do modulů tlačítkem „Nahrát konfiguraci“ na servisní stránce).
+  # Výchozí barvy jsou v nrote_core/config.py (DEFAULT_LOOK); tady jen změny. Barva #RRGGBBWW,
+  # anim: off, on, breathe, blink, chase, alternate; period ms; param = střída % / šířka px.
+  scenes:
+    2: {color: "#00FF0000", anim: breathe, period: 5000}   # chod: zelená, velmi pomalu dýchá
+
+# USB RFID čtečka (HID klávesnice). auto = první USB klávesnice v /dev/input/by-id,
+# match = regulární výraz na název zařízení, pokud je připojeno víc klávesnic.
+rfid:
+  device: auto
+  match: ""
+
+# Uživatelé se spravují na obrazovce Uživatelé a práva a ukládají do /var/lib/nrote/users.json.
+# Tady lze zadat počáteční seznam pro nový stroj (použije se, jen když users.json ještě neexistuje).
+users: []
+
+panel:
+  driver: esp             # esp = Waveshare ESP32-S3 přes USB, none = bez panelu
+  port: auto              # auto = první deska Espressif (USB VID 0x303A)
+  baud: 115200
+  # pořadí vstupů DI1–8 desky
+  buttons: [start, stop, ack, f1, f2, f3, f4, tstop]
+
+hmi:
+  require_login: true     # START jen s přihlášeným uživatelem
+  http_port: 8766
+  bind: 127.0.0.1         # 0.0.0.0 = servisní přístup ze sítě
+  data_dir: /var/lib/nrote
