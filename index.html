@@ -1335,15 +1335,22 @@ const CICO={beacon:'<path d="M9 3h6v3H9zM8 6h8v13H8zM6 19h12v2H6z"/>',strip:'<re
 const cico=(k,z=18)=>`<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">${CICO[k]}</svg>`;
 const kindOf=m=>m.type==='light'?m.light_role:m.type;
 const CMDS=[['none','nic'],['start','START'],['stop','STOP'],['ack','KVITACE'],['tstop','TSTOP'],['home','Výchozí poloha'],['f1','F1'],['f2','F2'],['f3','F3'],['f4','F4'],['plc','jen bit do PLC']];
-const RING=[['wheel','jako kolečko panelu'],['none','nic'],['plc','jen úhel do PLC']];
-const TLIGHT=[['state','stav stroje (jako LED pásek)'],['fn','kontrolka funkce ťuknutí']];
+/* CAN-TOUCH podle machine.yaml: gestures = gesto → akce {cmd} | {plc_input:N} | {hmi:f1..f4|wheel|obrazovka}; led = state | plc:N | číslo scény */
+const TACT=[['','nic'],...['start','stop','ack','tstop','home','single'].map(c=>['cmd:'+c,'příkaz '+({start:'START',stop:'STOP',ack:'KVITACE',tstop:'TSTOP',home:'Výchozí poloha',single:'Jeden cyklus'})[c]]),
+ ...[0,1,2,3,4,5,6,7].map(n=>['plc:'+n,'bit do PLC Input['+n+']']),['hmi:wheel','HMI: krok kolečka'],...['f1','f2','f3','f4'].map(x=>['hmi:'+x,'HMI: '+x.toUpperCase()]),['hmi:main','HMI: obrazovka Hlavní'],['hmi:alarm','HMI: obrazovka Hlášení']];
+const actKey=a=>!a?'':a.cmd?'cmd:'+a.cmd:a.plc_input!=null?'plc:'+a.plc_input:a.hmi?'hmi:'+a.hmi:'';
+const actObj=k=>{if(!k)return null;const[t,v]=k.split(':');return t==='cmd'?{cmd:v}:t==='plc'?{plc_input:+v}:{hmi:v}};
+const actN=a=>(TACT.find(x=>x[0]===actKey(a))||['','nic'])[1].replace(/^příkaz |^HMI: /,'');
+const SCN=[[0,'zastaven','stop'],[1,'připraven','ready'],[2,'chod','run'],[3,'zastavuje','stop'],[4,'materiál','material'],[5,'varování','warn'],[6,'chyba','error'],[7,'TSTOP','estopr'],[8,'TOTAL STOP','estop'],[9,'výchozí poloha','homing'],[10,'ruční','stop'],[11,'bez komunikace','off']];
+const TLED=[['state','podle stavu stroje'],...[0,1,2,3].map(n=>['plc:'+n,'scénu vybírá PLC (Plc.Lamp['+n+'])']),...SCN.map(x=>[String(x[0]),'pevná scéna '+x[0]+' – '+x[1]])];
+const gname=g=>({tap:'Ťuknutí na střed',hold:'Podržení středu',rotate_cw:'Otočení doprava',rotate_ccw:'Otočení doleva'})[g]||('Výseč '+g.split('_')[1]);
 const BCOL=[['green','zelená'],['white','bílá'],['blue','modrá'],['yellow','žlutá'],['red','červená']];
 const BCLS={green:'g',white:'w',blue:'b',yellow:'y',red:'r'};
 const CNEW={beacon:()=>({role:'majak',type:'light',name:'Maják',light_role:'beacon',tiers:9,chip:'WS2814F'}),
  strip:()=>({role:'pasek',type:'light',name:'LED pásek',light_role:'strip',segments:50,chip:'WS2814F'}),
  button:()=>({role:'tlacitka',type:'button',name:'Tlačítka',box:'eaton',inputs:[{in:1,cmd:'start',label:'START',color:'green'},{in:2,cmd:'stop',label:'STOP',color:'white'},{in:3,cmd:'ack',label:'KVITACE',color:'blue'},{in:4,plc_input:0,label:'Dveře',color:'yellow'}]}),
- touch:()=>({role:'touch',type:'touch',name:'Touch',gestures:{tap:'ack',hold:'none',ring:'wheel'},light:'state'})};
-const CAN={cfg:-1,m:[Object.assign(CNEW.beacon(),{node:10}),Object.assign(CNEW.strip(),{node:20}),Object.assign(CNEW.button(),{node:40,name:'Tlačítka u dveří'}),Object.assign(CNEW.touch(),{node:60,name:'Touch obsluha'}),Object.assign(CNEW.touch(),{node:61,name:'Touch vstup materiálu',gestures:{tap:'f3',hold:'none',ring:'none'},light:'fn'})].map(m=>Object.assign(m,{on:true})),touch:{},gest:{}};
+ touch:()=>({role:'touch',type:'touch',name:'Touch',hold_ms:800,sectors:4,led:'state',gestures:{tap:{cmd:'ack'},rotate_cw:{hmi:'wheel'},rotate_ccw:{hmi:'wheel'}}})};
+const CAN={cfg:-1,m:[Object.assign(CNEW.beacon(),{node:10}),Object.assign(CNEW.strip(),{node:20}),Object.assign(CNEW.button(),{node:40,name:'Tlačítka u dveří'}),Object.assign(CNEW.touch(),{node:60,name:'Touch obsluha'}),Object.assign(CNEW.touch(),{role:'touch_vstup',node:61,name:'Touch vstup materiálu',led:'plc:0',gestures:{tap:{hmi:'f3'},hold:{plc_input:1}}})].map(m=>Object.assign(m,{on:true})),touch:{},gest:{}};
 const inCmd=x=>x.cmd||'plc';
 const cmdN=c=>(CMDS.find(x=>x[0]===c)||['',''])[1];
 const cLive=m=>m.on&&m.node!=null;
@@ -1364,13 +1371,15 @@ function canSum(m){const k=kindOf(m),sp=(l,v)=>`<span>${l} <b>${esc(String(v))}<
  if(k==='beacon')return sp('Pater',m.tiers)+sp('výška',fmt(m.tiers/10,.1)+' m')+'<span>1 patro = 1 segment</span>';
  if(k==='strip')return sp('Segmentů',m.segments)+sp('délka',fmt(m.segments/10,.1)+' m');
  if(k==='button')return m.inputs.map(x=>sp('I'+x.in,x.label+' → '+cmdN(inCmd(x)))).join('');
- return sp('Ťuknutí',cmdN(m.gestures.tap))+sp('Podržení',cmdN(m.gestures.hold))+sp('Kruh',m.gestures.ring==='wheel'?'kolečko':m.gestures.ring==='plc'?'úhel do PLC':'nic')}
+ const G=m.gestures,ks=Object.keys(G).filter(g=>actKey(G[g]));return (ks.length?ks.map(g=>sp(gname(g).replace(' na střed','').replace(' středu',''),actN(G[g]))).join(''):'<span>žádná gesta</span>')+sp('LED',m.led==='state'?'stav stroje':String(m.led).startsWith('plc:')?'z PLC':'scéna '+m.led)}
 function canCfg(m,i){const k=kindOf(m),row=(l,h)=>`<label class="crow"><span>${l}</span>${h}</label>`;let h=row('Název',`<input value="${esc(m.name)}" data-cname="${i}">`)+row('Uzel CAN',`<input type="number" min="2" max="127" value="${m.node??''}" placeholder="bez adresy (LSS)" data-cnode="${i}">`);
  if(k==='beacon')h+=row('Počet pater',`<input type="number" min="1" max="15" value="${m.tiers}" data-ctier="${i}">`);
  if(k==='strip')h+=row('Segmentů po 10 cm',`<input type="number" min="1" max="150" value="${m.segments}" data-cseg="${i}">`);
  if(k==='button'){h+=row('Počet tlačítek',`<select data-cn="${i}">${[1,2,3,4].map(n=>`<option ${n===m.inputs.length?'selected':''}>${n}</option>`).join('')}</select>`);
   h+=m.inputs.map((x,j)=>`<div class="bi"><b>I${x.in}</b><input value="${esc(x.label)}" data-blab="${i}:${j}" aria-label="Štítek I${x.in}"><select data-bcmd="${i}:${j}" aria-label="Funkce I${x.in}">${opts(CMDS.filter(c=>c[0]!=='none'),inCmd(x))}</select><select data-bcol="${i}:${j}" aria-label="Barva I${x.in}">${opts(BCOL,x.color)}</select></div>`).join('')}
- if(k==='touch')h+=row('Ťuknutí',`<select data-tg="${i}:tap">${opts(CMDS,m.gestures.tap)}</select>`)+row('Podržení',`<select data-tg="${i}:hold">${opts(CMDS,m.gestures.hold)}</select>`)+row('Tažení po kruhu',`<select data-tg="${i}:ring">${opts(RING,m.gestures.ring)}</select>`)+row('Signalizace',`<select data-tl2="${i}">${opts(TLIGHT,m.light)}</select>`);
+ if(k==='touch'){const gs=['tap','hold','rotate_cw','rotate_ccw',...Array.from({length:m.sectors},(_,n)=>'sector_'+(n+1))];
+  h+=row('Signalizace LED',`<select data-tl2="${i}">${opts(TLED,String(m.led))}</select>`)+row('Podržení (ms)',`<input type="number" min="300" max="3000" step="100" value="${m.hold_ms}" data-thold="${i}">`)+row('Výsečí prstence',`<select data-tsec="${i}">${[2,3,4,6,8].map(n=>`<option ${n===m.sectors?'selected':''}>${n}</option>`).join('')}</select>`)+
+  '<div class="crow" style="color:#c9ced3;font-weight:600"><span>Gesto</span><span>Akce</span></div>'+gs.map(g=>row(gname(g),`<select data-tg="${i}:${g}">${opts(TACT,actKey(m.gestures[g]))}</select>`)).join('')}
  return `<div class="ccfg">${h}<div style="display:flex;gap:8px;margin-top:auto"><button class="del" data-can="del" data-i="${i}" style="flex:1">Odebrat ze sběrnice</button><button class="del" data-can="cfg" data-i="${i}" style="flex:1;background:#1f5f86;color:#fff">Hotovo</button></div></div>`}
 function canCard(m,i){const k=kindOf(m),dup=m.node!=null&&CAN.m.filter(x=>x.node===m.node).length>1;
  return `<div class="cm ${cLive(m)?'':'off'}" data-mi="${i}" id="cm${i}">
@@ -1388,6 +1397,12 @@ function canRender(){const el=$('#canbus');if(!el)return;
  <div class="cbgrid">${CAN.m.map(canCard).join('')}</div>`}
 function canComm(){const bad=CAN.m.some(m=>!m.on);if(bad)raise('W130');else if(S.alarms.some(a=>a.c==='W130')){S.alarms=S.alarms.filter(a=>a.c!=='W130');S.hist.unshift({c:'W130',t:now(),st:'Odešlo'})}render()}
 function canCmd(c,src){if(c==='none')return;if(c==='plc')return toast(`${src}: bit poslán do PLC`,'i');if(c==='home')return homeStart();espBtn(c)}
+function doAct(m,i,g,dir){const a=m.gestures[g];gestShow(i,gname(g)+(a?' → '+actN(a):''));if(!a)return;
+ if(a.cmd)return a.cmd==='single'?toast(`${m.name}: jeden cyklus`,'i'):canCmd(a.cmd,m.name);
+ if(a.plc_input!=null)return toast(`${m.name}: Hmi.Input[${a.plc_input}] = 1 (300 ms)`,'i');
+ if(a.hmi==='wheel')return $('#knob').dispatchEvent(new KeyboardEvent('keydown',{key:dir<0?'ArrowLeft':'ArrowRight',bubbles:true}));
+ if(/^f[1-4]$/.test(a.hmi))return espBtn(a.hmi);
+ S.screen=a.hmi;render()}
 function gestShow(i,t){CAN.gest[i]={t,until:performance.now()+1300};const e=document.querySelector(`[data-gl="${i}"]`);if(e){e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),1300)}}
 $('#canbus').addEventListener('click',e=>{const t=e.target.closest('[data-can]');if(!t)return;const a=t.dataset.can,i=+t.dataset.i,m=CAN.m[i];
  if(a==='new'){const ty=t.dataset.t,used=CAN.m.map(x=>x.node);let n={beacon:10,strip:20,button:40,touch:60}[ty];while(used.includes(n))n++;
@@ -1404,34 +1419,36 @@ $('#canbus').addEventListener('change',e=>{const t=e.target,d=t.dataset,I=v=>CAN
  else if(d.cseg!==undefined)I(d.cseg).segments=cl(t.value,1,150);
  else if(d.ctier!==undefined)I(d.ctier).tiers=cl(t.value,1,15);
  else if(d.cn!==undefined){const m=I(d.cn),n=+t.value,D=CNEW.button().inputs;while(m.inputs.length<n)m.inputs.push(Object.assign({},D[m.inputs.length]));m.inputs.length=n}
- else if(d.tg){const[i,g]=d.tg.split(':');CAN.m[+i].gestures[g]=t.value}
- else if(d.tl2!==undefined)I(d.tl2).light=t.value;
+ else if(d.tg){const[i,g]=d.tg.split(':'),G=CAN.m[+i].gestures,o=actObj(t.value);if(o)G[g]=o;else delete G[g]}
+ else if(d.tl2!==undefined)I(d.tl2).led=/^\d+$/.test(t.value)?+t.value:t.value;
+ else if(d.thold!==undefined)I(d.thold).hold_ms=cl(t.value,300,3000);
+ else if(d.tsec!==undefined){const m=I(d.tsec);m.sectors=+t.value;Object.keys(m.gestures).forEach(g=>{if(/^sector_/.test(g)&&+g.split('_')[1]>m.sectors)delete m.gestures[g]})}
  else if(d.blab||d.bcmd||d.bcol){const[i,j]=(d.blab||d.bcmd||d.bcol).split(':').map(Number),x=CAN.m[i].inputs[j];
   if(d.blab)x.label=t.value.trim()||'IN'+x.in;
   else if(d.bcol)x.color=t.value;
   else if(t.value==='plc'){delete x.cmd;x.plc_input=x.in-1}else{x.cmd=t.value;delete x.plc_input;x.label=cmdN(t.value)}}
  else return;
  const f=document.activeElement&&document.activeElement.dataset?Object.entries(document.activeElement.dataset)[0]:null;canRender();if(f){const n=document.querySelector(`[data-${f[0].replace(/[A-Z]/g,c=>'-'+c.toLowerCase())}="${f[1]}"]`);if(n)n.focus()}});
-/* CAN-TOUCH gesta: ťuknutí (<450 ms), podržení (≥700 ms), tažení po kruhu po 45° (8 segmentů) */
+/* CAN-TOUCH gesta: střed → tap (krátce) / hold (≥ hold_ms); prstenec → rotate_cw/ccw (každých 45°) nebo sector_N (1 = nahoře, po směru hodin) */
 let TD=null;const tPos=(sv,e)=>{const r=sv.getBoundingClientRect(),x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2);return{a:Math.atan2(y,x)*180/Math.PI,d:Math.hypot(x,y)/(r.width/2)}};
 $('#canbus').addEventListener('pointerdown',e=>{const sv=e.target.closest('.tch');if(!sv)return;const i=+sv.dataset.tch,m=CAN.m[i];if(!cLive(m))return toast(`${m.name} nekomunikuje`,'wa');
- const p=tPos(sv,e);TD={sv,i,last:p.a,acc:0,rot:0,t0:performance.now(),held:false};sv.setPointerCapture(e.pointerId);CAN.touch[i]={seg:-1,t:performance.now()};
- TD.hold=setTimeout(()=>{if(TD&&!TD.rot){TD.held=true;CAN.touch[i]={seg:-1,t:performance.now()+300};gestShow(i,'Podržení → '+cmdN(m.gestures.hold));canCmd(m.gestures.hold,m.name)}},700)});
+ const p=tPos(sv,e),ctr=p.d<.42;TD={sv,i,ctr,a0:p.a,last:p.a,acc:0,rot:0,t0:performance.now(),held:false};sv.setPointerCapture(e.pointerId);CAN.touch[i]={seg:ctr?-1:p.a,t:performance.now()};
+ if(ctr)TD.hold=setTimeout(()=>{if(TD&&!TD.rot){TD.held=true;CAN.touch[i]={seg:-1,t:performance.now()+300};doAct(m,i,'hold')}},m.hold_ms)});
 $('#canbus').addEventListener('pointermove',e=>{if(!TD)return;const m=CAN.m[TD.i],p=tPos(TD.sv,e);let d=p.a-TD.last;if(d>180)d-=360;if(d<-180)d+=360;TD.last=p.a;TD.acc+=d;
  if(Math.abs(TD.acc)>12||TD.rot){if(!TD.rot)clearTimeout(TD.hold);CAN.touch[TD.i]={seg:p.a,t:performance.now()}}
- while(Math.abs(TD.acc)>=45){const s=Math.sign(TD.acc);TD.acc-=45*s;TD.rot+=s;gestShow(TD.i,(s>0?'Kruh doprava':'Kruh doleva')+(m.gestures.ring==='wheel'?' → kolečko':m.gestures.ring==='plc'?' → PLC':''));
-  if(m.gestures.ring==='wheel')$('#knob').dispatchEvent(new KeyboardEvent('keydown',{key:s>0?'ArrowRight':'ArrowLeft',bubbles:true}))}});
-const tUp=()=>{if(!TD)return;clearTimeout(TD.hold);const m=CAN.m[TD.i];if(!TD.rot&&!TD.held&&Math.abs(TD.acc)<12&&performance.now()-TD.t0<450){gestShow(TD.i,'Ťuknutí → '+cmdN(m.gestures.tap));canCmd(m.gestures.tap,m.name)}TD=null};
+ while(Math.abs(TD.acc)>=45){const s=Math.sign(TD.acc);TD.acc-=45*s;TD.rot+=s;doAct(m,TD.i,s>0?'rotate_cw':'rotate_ccw',s)}});
+const tUp=()=>{if(!TD)return;clearTimeout(TD.hold);const m=CAN.m[TD.i];
+ if(!TD.rot&&!TD.held&&Math.abs(TD.acc)<12){if(TD.ctr){if(performance.now()-TD.t0<m.hold_ms)doAct(m,TD.i,'tap')}else{const n=Math.floor((((TD.a0+90)%360+360)%360+180/m.sectors)%360/(360/m.sectors))+1;doAct(m,TD.i,'sector_'+n)}}
+ TD=null};
 $('#canbus').addEventListener('pointerup',tUp);$('#canbus').addEventListener('pointercancel',tUp);
 const lampOf=c=>c==='start'?$('#bStart'):c==='stop'?$('#bStop'):c==='ack'?$('#bAck'):c==='tstop'?$('#bTs'):/^f[1-4]$/.test(c)?$(`#fkeys .fk:nth-child(${c[1]})`):null;
-const lampRGB=c=>({start:[46,224,106],tstop:[255,59,46],ack:[58,155,255]})[c]||[255,255,255];
 function canTick(t,r,g,b,a,k){const el=$('#canbus');if(!el)return;const ts=t/1000;
  const col=(i,n,R=r,G=g,B=b,A=a)=>{const v=ledI(A,i*LEDN/n,ts)*k;return[v,`rgb(${Math.min(255,R*v+40)|0},${Math.min(255,G*v+44)|0},${Math.min(255,B*v+48)|0})`]};
  CAN.m.forEach((m,i)=>{const box=el.querySelector(`[data-mi="${i}"]`);if(!box)return;const k2=kindOf(m),on=cLive(m);
   if(m.type==='light'){const L=box.querySelectorAll(k2==='beacon'?'.bcn i':'.cstrip i'),n=L.length;
    for(let j=0;j<n;j++){const q=k2==='beacon'?n-1-j:j;if(!on){L[j].style.background='';L[j].style.boxShadow='';continue}const[v,c]=col(q,n);L[j].style.background=c;L[j].style.boxShadow=v>.45?`0 0 ${k2==='beacon'?14:6}px rgba(${r},${g},${b},${(v*.8).toFixed(2)})`:''}}
   else if(m.type==='touch'){const tc=CAN.touch[i],hot=tc&&performance.now()-tc.t<450?tc.seg:null;
-   let R=r,G=g,B=b,A=a,dim=false;if(m.light==='fn'){const p=lampOf(m.gestures.tap),lit=!!p&&(p.classList.contains('lit')||p.classList.contains('on'));[R,G,B]=lampRGB(m.gestures.tap);A=p&&p.classList.contains('blink')?'blikání':'stálá';dim=!lit}
+   let R=r,G=g,B=b,A=a,dim=false;if(typeof m.led==='number'){const st=(SCN.find(x=>x[0]===m.led)||SCN[0])[2],[c,an]=S.led[st];[R,G,B]=hex2(c);A=an}
    box.querySelectorAll('[data-tl]').forEach(e=>{const j=+e.dataset.tl;if(!on){e.setAttribute('fill','#3a4046');return}
     if(hot!==null){const la=j*18-90;let d=Math.abs(((la-hot)%360+540)%360-180);if(hot===-1||d<30){e.setAttribute('fill','#ffffff');return}}
     e.setAttribute('fill',dim?'#4a535a':col(j,20,R,G,B,A)[1])})}
