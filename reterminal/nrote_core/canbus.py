@@ -31,6 +31,7 @@ class CanMaster:
         self.cc = cfg["can"]
         self.tags = tags
         self.on_input = on_input   # fn(module, input_no 1..4, pressed: bool | None, edge: bool, held: bool)
+        self.on_touch = None       # fn(module, stav dotyku) – gesta vyhodnocuje Logic
         self.interface = interface
         self.channel = channel or self.cc["interface"]
         self.mods = {m["node"]: dict(m) for m in self.cc["modules"]}
@@ -363,12 +364,12 @@ class CanMaster:
                 self._button(m, st, d)
             elif m["type"] == "touch" and len(d) >= 4:
                 ang = d[0] | d[1] << 8
-                if len(d) >= 5:
-                    self.tags.update({f"can.{role}.taps": d[4]})
-                self.tags.update({f"can.{role}.angle": None if ang == 0xFFFF else ang,
-                                  f"can.{role}.ring": bool(d[2] & 1), f"can.{role}.center": bool(d[2] & 2),
-                                  f"can.{role}.blocked": bool(d[2] & 4), f"can.{role}.fault": bool(d[2] & 8),
-                                  f"can.{role}.steps": struct.unpack("b", d[3:4])[0]})
+                t = {"angle": None if ang == 0xFFFF else ang, "ring": bool(d[2] & 1), "center": bool(d[2] & 2),
+                     "blocked": bool(d[2] & 4), "fault": bool(d[2] & 8),
+                     "steps": struct.unpack("b", d[3:4])[0], "taps": d[4] if len(d) >= 5 else 0}
+                self.tags.update({f"can.{role}.{k}": v for k, v in t.items()})
+                if self.on_touch:
+                    self.on_touch(m, t)
 
     def _button(self, m, st, d):
         role = m["role"]
@@ -407,8 +408,9 @@ class SimModules:
         self._uid = 0
         self._serial = 0x1000
         for m in cfg["can"]["modules"]:
-            self.add(m["type"], m["node"], {k: m.get(k) for k in ("name", "light_role", "tiers", "segments",
-                                                                 "pixels", "inputs", "lamps", "box") if m.get(k) is not None})
+            self.add(m["type"], m["node"], {k: m.get(k) for k in ("role", "name", "light_role", "tiers", "segments",
+                                                                 "pixels", "inputs", "lamps", "box", "gestures", "led")
+                                             if m.get(k) is not None})
         for t in spare:
             self.add(t, None, {"name": "náhradní modul"})
         self.master_seen = 0.0

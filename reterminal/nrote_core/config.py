@@ -53,7 +53,7 @@ DEFAULT_LOOK = {
     11: {"color": "#000000FF", "anim": "blink", "period": 2000, "param": 20},
     12: {"color": "#C000FF00", "color2": "#000000FF", "anim": "alternate", "period": 400},
 }
-DEFAULT_SCENES = {"init": 11, "stopped": 0, "ready": 1, "run": 2, "stopping": 3, "material": 4,
+DEFAULT_SCENES = {"init": 11, "stopped": 10, "ready": 1, "run": 2, "stopping": 3, "material": 4,
                   "error": 6, "tstop": 7, "total_stop": 8, "manual": 10, "homing": 9}
 
 
@@ -201,6 +201,25 @@ def validate(cfg: dict) -> None:
                 m["pixels"] = int(m.get("segments", 1)) * int(m.get("pixels_per_segment", 1))
             if m.get("pixels") and not 1 <= int(m["pixels"]) <= 150:
                 err.append(f"can modul {m.get('role')}: počet pixelů {m['pixels']} mimo 1–150")
+        if m.get("type") == "touch":
+            ok = {"tap", "hold", "touch", "rotate_cw", "rotate_ccw"}
+            n = int(m.get("sectors", 4))
+            ok |= {f"sector_{i}" for i in range(1, n + 1)}
+            for gname, act in (m.get("gestures") or {}).items():
+                if gname not in ok:
+                    err.append(f"can modul {m.get('role')}: neznámé gesto {gname} (povolená: {', '.join(sorted(ok))})")
+                    continue
+                if not isinstance(act, dict):
+                    err.append(f"can modul {m.get('role')}: gesto {gname} musí mít cmd, plc_input nebo hmi")
+                    continue
+                if act.get("cmd") and act["cmd"] not in COMMANDS:
+                    err.append(f"can modul {m.get('role')}: gesto {gname}: neznámý příkaz {act['cmd']}")
+                if "plc_input" in act and not 0 <= int(act["plc_input"]) < cfg["interface"]["inputs"]:
+                    err.append(f"can modul {m.get('role')}: gesto {gname}: plc_input mimo rozsah")
+        if m.get("type") in ("light", "touch"):
+            led = str(m.get("led", "state"))
+            if not (led == "state" or led.isdigit() or re.fullmatch(r"plc:\d+", led)):
+                err.append(f"can modul {m.get('role')}: led musí být state, plc:<index> nebo číslo scény")
         for lp in m.get("lamps", []) or []:
             src = str(lp.get("source", "off"))
             if src not in ("start", "stop", "ack", "on", "off", "breathe") and not re.fullmatch(r"plc:\d+", src):
@@ -223,7 +242,8 @@ def hmi_view(cfg: dict) -> dict:
         "states": STATES,
         "panel": {"buttons": cfg["panel"]["buttons"]},
         "hmi": {"require_login": cfg["hmi"]["require_login"]},
-        "can": [{k: m.get(k) for k in ("role", "type", "node", "name")} for m in cfg["can"]["modules"]],
+        "can": [{k: m.get(k) for k in ("role", "type", "node", "name", "gestures", "led", "sectors")}
+                for m in cfg["can"]["modules"]],
         "scenes": cfg["lights"]["scenes"],
         "no_comm_scene": cfg["lights"]["no_comm_scene"],
     }

@@ -33,6 +33,7 @@ class Logic:
         self.listeners: list = []          # fn(event dict) – web posílá grafice
         self.users = None                  # rfid.Users
         self.assign_mode = False           # další karta se přiřadí uživateli (obrazovka Uživatelé)
+        self.touch_state: dict = {}
         tags.update({"hmi.user": None, "core.version": "0.1.0", "core.started": time.time()})
 
     # ------------------------------------------------------------------ příkazy
@@ -108,6 +109,57 @@ class Logic:
             if not edge and "plc_input" in m:
                 self.plc.set_input(m["plc_input"], bool(state))
 
+    # ------------------------------------------------------------------ CAN-TOUCH: gesta
+    def can_touch(self, mod, t):
+        """Vyhodnotí gesta jednoho touch modulu podle mod['gestures'] z machine.yaml.
+
+        Gesta: tap (ťuknutí na střed), hold (střed držený ≥ hold_ms), touch (prstenec drží – úroveň),
+        rotate_cw / rotate_ccw (každý krok otočení), sector_<n> (dotyk prstence ve výseči n z `sectors`)."""
+        role = mod["role"]
+        st = self.touch_state.setdefault(role, {"taps": None, "steps": None, "center_t": None, "held": False,
+                                                 "ring": False})
+        g = mod.get("gestures") or {}
+        now = time.monotonic()
+        if st["taps"] is not None and t["taps"] != st["taps"]:
+            self._gesture(mod, "tap", g)
+        st["taps"] = t["taps"]
+        if st["steps"] is not None:
+            k = ((t["steps"] - st["steps"] + 128) % 256) - 128
+            for _ in range(min(abs(k), 20)):
+                self._gesture(mod, "rotate_cw" if k > 0 else "rotate_ccw", g)
+        st["steps"] = t["steps"]
+        if t["center"]:
+            if st["center_t"] is None:
+                st["center_t"], st["held"] = now, False
+            elif not st["held"] and now - st["center_t"] >= int(mod.get("hold_ms", 800)) / 1000:
+                st["held"] = True
+                self._gesture(mod, "hold", g)
+        else:
+            st["center_t"] = None
+        if t["ring"] and not st["ring"] and t["angle"] is not None:
+            n = int(mod.get("sectors", 4))
+            sec = int(((t["angle"] + 180 / n) % 360) // (360 / n)) + 1     # výseč 1 = nahoře (12 h), po směru hodin
+            self._gesture(mod, f"sector_{sec}", g)
+        if t["ring"] != st["ring"] and "touch" in g:
+            a = g["touch"]
+            if "plc_input" in a:
+                self.plc.set_input(int(a["plc_input"]), t["ring"])
+        st["ring"] = t["ring"]
+
+    def _gesture(self, mod, name, g):
+        self.tags.update({f"can.{mod['role']}.gesture": {"name": name, "t": time.time()}})
+        a = g.get(name)
+        if not a:
+            return
+        if a.get("cmd"):
+            self.command(a["cmd"], f"touch.{mod['role']}")
+        if "plc_input" in a:
+            idx = int(a["plc_input"])
+            self.plc.set_input(idx, True)
+            asyncio.get_event_loop().call_later(0.3, self.plc.set_input, idx, False)   # impulz 300 ms
+        if a.get("hmi"):
+            self._event("gesture", a["hmi"], f"touch.{mod['role']}", action=a["hmi"], gesture=name)
+
     # ------------------------------------------------------------------ výstupy
     def scene(self) -> int:
         ls = self.cfg["lights"]
@@ -120,6 +172,19 @@ class Logic:
         if self.tags.get("plc.warnings") and name in ("run", "ready"):
             sc = ls["warning_scene"]
         return sc
+
+    def module_scene(self, m, state_scene):
+        """Scéna modulu: led: state (podle stavu stroje), plc:<i> (PLC vybírá scénu v Plc.Lamp[i], 0 = podle stavu)
+        nebo číslo scény (pevně)."""
+        src = str(m.get("led", "state"))
+        if src.startswith("plc:") and self.tags.get("plc.alive"):
+            lamps = self.tags.get("plc.Lamp") or []
+            i = int(src[4:])
+            if i < len(lamps) and lamps[i]:
+                return int(lamps[i])
+        elif src.isdigit():
+            return int(src) if self.tags.get("plc.alive") else state_scene
+        return state_scene
 
     def lamp(self, source: str) -> int:
         alive = self.tags.get("plc.alive")
@@ -150,7 +215,7 @@ class Logic:
                 br = self.cfg["lights"]["brightness"]
                 for m in self.cfg["can"]["modules"]:
                     if m["type"] in ("light", "touch"):
-                        self.can.set_scene(m["node"], sc, br)
+                        self.can.set_scene(m["node"], self.module_scene(m, sc), br)
                     elif m["type"] == "button":
                         modes = [0, 0, 0, 0]
                         for lp in m.get("lamps", []) or []:

@@ -383,6 +383,13 @@ def test_sim_modules_hotplug(cfg):
         await _wait(lambda: T.get("can.touch.angle") == 90 and T.get("can.touch.ring"))
         core.sim_can.touch(uid, None, center=True)
         await _wait(lambda: T.get("can.touch.center") and T.get("can.touch.taps") == 1)
+        await _wait(lambda: (T.get("can.touch.gesture") or {}).get("name") == "tap")
+        # druhý touch modul s jinou funkcí: výseč prstence → vlastní gesto
+        uid2 = next(d["uid"] for d in core.sim_can.devs if d["node"] == 61)
+        await _wait(lambda: T.get("can.touch_vstup.online"))
+        core.sim_can.touch(uid2, 0)
+        await _wait(lambda: (T.get("can.touch_vstup.gesture") or {}).get("name") == "sector_1")
+        core.sim_can.touch(uid2, None)
         # odpojený modul přestane posílat heartbeat
         core.sim_can.set_online(uid, False)
         await _wait(lambda: not T.get("can.touch.online"))

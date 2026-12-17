@@ -57,6 +57,7 @@ class Core:
         self.esp.on_button = self.logic.panel_button
         if self.can:
             self.can.on_input = self.logic.can_input
+            self.can.on_touch = self.logic.can_touch
         self.tags.update({"core.sim": bool(sim), "machine": cfg.get("machine", {})})
 
     def _sim_dirty(self):

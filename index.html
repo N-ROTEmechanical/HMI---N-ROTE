@@ -1279,7 +1279,7 @@ $('#ledstrip').innerHTML='<i></i>'.repeat(LEDN);render();fit();requestAnimationF
 /* ---------- napojení na službu nrote-core (reterminal/nrote_core/static/nrote-live.js) ----------
    Stránka běží dál jako samostatný náhled. Na reTerminalu nrote-live.js přes HMI.hook() přesměruje
    ovládání do PLC a stav stroje přebírá z PLC. */
-window.HMI={S,STEPS,AL,USERS,CY,CYS,render,toast,now,can,canMan,get hold(){return hold},
+window.HMI={S,STEPS,AL,USERS,CY,CYS,render,toast,now,can,canMan,fkey,act,get hold(){return hold},
  hook(name,wrap){const o={start,stop,ack,homeStart,homeTick,espBtn,drvOp}[name],f=wrap(o);
   if(name==='start')start=f;else if(name==='stop')stop=f;else if(name==='ack')ack=f;
   else if(name==='homeStart')homeStart=f;else if(name==='homeTick')homeTick=f;else if(name==='espBtn')espBtn=f;else if(name==='drvOp')drvOp=f}};

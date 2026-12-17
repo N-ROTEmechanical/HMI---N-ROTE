@@ -37,7 +37,30 @@ python -m nrote_core run ../machines/JS-240/machine.yaml --sim --no-panel
 - HMI: http://localhost:8766/ (celý náhled panelu) nebo http://localhost:8766/?kiosk=1 (jen displej jako na reTerminalu)
 - Servis: http://localhost:8766/service – stav PLC, CAN modulů, panelu a RFID, příkazy, uvádění CAN modulů do provozu; v simulaci i TOTAL STOP, poruchy, stisky tlačítek CAN modulů a přiložení karty. Simulace má navíc jeden světelný modul bez adresy, na kterém jde vyzkoušet přidělení adresy.
 
-- Simulátor CAN sběrnice: http://localhost:8766/sim – moduly z `machine.yaml` a vkládání dalších za běhu: maják (počet pater), LED pásek (počet segmentů), tlačítka v krabičce Eaton, dotykové kolečko CAN-TOUCH; s adresou nebo bez ní (pak je najde LSS na servisní stránce). Ukazuje, co moduly svítí (scény včetně nahraných přes SDO), kontrolky tlačítek; tlačítka jdou mačkat, po prstenci touch jde táhnout a na střed ťuknout. Modul jde odpojit a znovu připojit (výpadek, boot-up).
+- Simulátor stroje a CAN sběrnice: http://localhost:8766/sim – nahoře stav stroje a jeho ovládání (přihlášení, výchozí poloha, START/STOP/KVITACE/TSTOP, TOTAL STOP, vyvolání poruchy). Vlevo vkládání modulů za běhu: maják (počet pater), LED pásek (počet segmentů), tlačítka v krabičce Eaton, CAN-TOUCH; s adresou nebo bez ní (pak ji přidělí LSS). Vpravo moduly ve dvou skupinách, Signalizace (majáky, pásky) a Ovládání (tlačítka, touch). Každý modul jde odpojit a znovu připojit (výpadek, boot-up) nebo odebrat. U touch modulu je tabulka jeho gest z `machine.yaml` a právě rozpoznané gesto se zvýrazní.
+
+### CAN-TOUCH – gesta
+
+Touch modulů může být na stroji víc a každý má vlastní funkci v `machine.yaml` (`can.modules`, `type: touch`):
+
+```yaml
+- role: touch_vstup
+  type: touch
+  node: 61
+  sectors: 4          # dělení prstence pro gesta sector_N (1 = nahoře, po směru hodin)
+  hold_ms: 800        # doba podržení středu pro gesto hold
+  gestures:
+    tap: {plc_input: 4}        # ťuknutí na střed → impulz 300 ms do Hmi.Input[4]
+    hold: {cmd: stop}          # podržení středu → příkaz STOP
+    rotate_cw: {hmi: f3}       # každý krok otočení → F3 v HMI
+    sector_1: {plc_input: 5}
+    touch: {plc_input: 7}      # prstenec drží → úroveň v Hmi.Input[7]
+  led: "plc:1"        # state = podle stavu stroje, plc:N = scénu vybírá PLC v Plc.Lamp[N], číslo = pevná scéna
+```
+
+Gesta: `tap`, `hold`, `touch`, `rotate_cw`, `rotate_ccw`, `sector_1`…`sector_N`. Akce: `cmd` (start, stop, ack, tstop, home, single, f1–f4), `plc_input` (bit Hmi.Input), `hmi` (f1–f4 nebo název obrazovky, jen v grafice). Poslední gesto je v tagu `can.<role>.gesture`.
+
+LED: maják a pásek používají pásek McLED ML-129-007-90 (WS2814F RGBW, 24 V). Jeden segment 10 cm = jeden pixel = jedno patro majáku.
 
 `--sim` spustí simulované PLC (skutečný S7 server s DB NR_HMI na portu 10102, takže se prověří i rozložení DB) a simulované CAN moduly na virtuální sběrnici. Bez `--no-panel` se zkusí připojit skutečný ESP panel přes USB (na Macu funguje stejně jako dřív most).
 
