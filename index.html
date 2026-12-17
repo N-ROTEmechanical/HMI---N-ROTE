@@ -1338,9 +1338,9 @@ const kindOf=m=>m.type==='light'?m.light_role:m.type;
 const CMDS=[['none','nic'],['start','START'],['stop','STOP'],['ack','KVITACE'],['tstop','TSTOP'],['home','Výchozí poloha'],['f1','F1'],['f2','F2'],['f3','F3'],['f4','F4'],['plc','jen bit do PLC']];
 /* CAN-TOUCH podle machine.yaml: gestures = gesto → akce {cmd} | {plc_input:N} | {hmi:f1..f4|wheel|obrazovka}; led = state | plc:N | číslo scény */
 const TACT=[['','nic'],...['start','stop','ack','tstop','home','single'].map(c=>['cmd:'+c,'příkaz '+({start:'START',stop:'STOP',ack:'KVITACE',tstop:'TSTOP',home:'Výchozí poloha',single:'Jeden cyklus'})[c]]),
- ...[0,1,2,3,4,5,6,7].map(n=>['plc:'+n,'bit do PLC Input['+n+']']),['hmi:wheel','HMI: krok kolečka'],...['f1','f2','f3','f4'].map(x=>['hmi:'+x,'HMI: '+x.toUpperCase()]),['hmi:main','HMI: obrazovka Hlavní'],['hmi:alarm','HMI: obrazovka Hlášení']];
+ ...[0,1,2,3,4,5,6,7].map(n=>['plc:'+n,'bit do PLC Input['+n+']']),['hmi:wheel','HMI: krok kolečka'],...['f1','f2','f3','f4'].map(x=>['hmi:'+x,'HMI: '+x.toUpperCase()]),['hmi:nav:main','HMI: obrazovka Hlavní'],['hmi:nav:alarm','HMI: obrazovka Hlášení'],['hmi:nav:servis','HMI: obrazovka Servis']];
 const actKey=a=>!a?'':a.cmd?'cmd:'+a.cmd:a.plc_input!=null?'plc:'+a.plc_input:a.hmi?'hmi:'+a.hmi:'';
-const actObj=k=>{if(!k)return null;const[t,v]=k.split(':');return t==='cmd'?{cmd:v}:t==='plc'?{plc_input:+v}:{hmi:v}};
+const actObj=k=>{if(!k)return null;const i=k.indexOf(':'),t=k.slice(0,i),v=k.slice(i+1);return t==='cmd'?{cmd:v}:t==='plc'?{plc_input:+v}:{hmi:v}};
 const actN=a=>(TACT.find(x=>x[0]===actKey(a))||['','nic'])[1].replace(/^příkaz |^HMI: /,'');
 const SCN=[[0,'zastaven','stop'],[1,'připraven','ready'],[2,'chod','run'],[3,'zastavuje','stop'],[4,'materiál','material'],[5,'varování','warn'],[6,'chyba','error'],[7,'TSTOP','estopr'],[8,'TOTAL STOP','estop'],[9,'výchozí poloha','homing'],[10,'ruční','stop'],[11,'bez komunikace','off']];
 const TLED=[['state','podle stavu stroje'],...[0,1,2,3].map(n=>['plc:'+n,'scénu vybírá PLC (Plc.Lamp['+n+'])']),...SCN.map(x=>[String(x[0]),'pevná scéna '+x[0]+' – '+x[1]])];
@@ -1401,9 +1401,9 @@ function canCmd(c,src){if(c==='none')return;if(c==='plc')return toast(`${src}: b
 function doAct(m,i,g,dir){const a=m.gestures[g];gestShow(i,gname(g)+(a?' → '+actN(a):''));if(!a)return;
  if(a.cmd)return a.cmd==='single'?toast(`${m.name}: jeden cyklus`,'i'):canCmd(a.cmd,m.name);
  if(a.plc_input!=null)return toast(`${m.name}: Hmi.Input[${a.plc_input}] = 1 (300 ms)`,'i');
- if(a.hmi==='wheel')return $('#knob').dispatchEvent(new KeyboardEvent('keydown',{key:dir<0?'ArrowLeft':'ArrowRight',bubbles:true}));
+ if(a.hmi==='wheel')return wstep(dir<0?-1:1);
  if(/^f[1-4]$/.test(a.hmi))return espBtn(a.hmi);
- S.screen=a.hmi;render()}
+ S.screen=a.hmi.replace(/^nav:/,'');render()}
 function gestShow(i,t){CAN.gest[i]={t,until:performance.now()+1300};const e=document.querySelector(`[data-gl="${i}"]`);if(e){e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),1300)}}
 $('#canbus').addEventListener('click',e=>{const t=e.target.closest('[data-can]');if(!t)return;const a=t.dataset.can,i=+t.dataset.i,m=CAN.m[i];
  if(a==='new'){const ty=t.dataset.t,used=CAN.m.map(x=>x.node);let n={beacon:10,strip:20,button:40,touch:60}[ty];while(used.includes(n))n++;
