@@ -107,6 +107,108 @@
     if (NR.live && ['start', 'stop', 'ack', 'tstop'].includes(id)) return; // vyhodnotí nrote-core
     return o(id);
   });
+  /* ---------- servis: ruční pohyby do PLC (Hmi.ManualIndex/Cmd/Speed/Target) ----------
+     Příkaz platí v PLC jen 0,4 s, proto se posílá každých 150 ms, dokud je tlačítko držené
+     nebo dokud pohon nedojede (mrtvý muž). */
+  const M = { goal: null, queue: [] };
+  const actIdx = id => { const a = (NR.cfg && NR.cfg.actuators || []).find(x => x.id === id); return a ? a.index : -1; };
+  const act = id => NR.tags['plc.act.' + id] || null;
+  function goal(id, cmd, opts) {
+    const index = actIdx(id);
+    if (index < 0) return toast(`Pohon ${id} není v konfiguraci stroje`);
+    M.goal = Object.assign({ id, index, cmd, speed: 0, target: 0, until: performance.now() + 20000 }, opts || {});
+  }
+  H.hook('drvOp', o => function (f) {
+    if (!NR.live) return o(f);
+    const [c, v] = String(f).split(':');
+    if (['dprev', 'dnext', 'xon'].includes(c)) return o(f);       // jen výběr a stav obrazovky
+    if (!H.canMan()) return;
+    if (c === 'cy' || c === 'cyt') {
+      const k = c === 'cy' ? +v : S.selCy; S.selCy = k;
+      const a = act(H.CY[k].id), work = !(a && a.status === 3);
+      goal(H.CY[k].id, work ? 3 : 4, { done: x => x.status === (work ? 3 : 2), until: performance.now() + 5000 });
+    } else if (c === 'cyhome') {
+      M.queue = H.CY.map(cy => cy.id).filter(id => (act(id) || {}).status === 3);
+      M.goal = null;
+    } else if (c === 'm1') {
+      S.m1 = +v;
+      if (+v) goal('M1', +v > 0 ? 1 : 2, { speed: () => S.hz, until: Infinity, keep: () => S.m1 === +v && S.screen === 'servis' });
+      else if (M.goal && M.goal.id === 'M1') M.goal = null;
+    } else if (c === 'xref') goal('X1', 4, { done: x => x.status === 2 });
+    else if (c === 'xgo') goal('X1', 5, { target: +v, done: x => Math.abs(x.pos - +v) < 0.5 && !x.speed });
+    else if (c === 'r') {
+      const a = act('R1'), p = a ? a.pos : 0, t = Math.round(p / 90) * 90 + 90 * (+v);
+      goal('R1', 5, { target: t, done: x => Math.abs(((x.pos - t) % 360 + 360) % 360) < 0.5 && !x.speed });
+    } else if (c === 'rref') goal('R1', 4, { done: x => x.status === 2 });
+    render();
+  });
+  const HOLD = { jp: ['X1', 1], jm: ['X1', 2], rjp: ['R1', 1], rjm: ['R1', 2], mjf: ['M1', 1], mjr: ['M1', 2] };
+  setInterval(() => {
+    if (!NR.live) return;
+    let m = null;
+    const h = HOLD[H.hold];
+    if (h) m = { index: actIdx(h[0]), cmd: h[1], speed: h[0] === 'M1' ? S.jogHz : 0 };
+    else if (S.screen === 'servis' && S.drv === 'X1' && S.jog) m = { index: actIdx('X1'), cmd: S.jog > 0 ? 1 : 2, speed: Math.abs(S.jog) * 60 };
+    else {
+      if (!M.goal && M.queue.length) { const id = M.queue.shift(); goal(id, 4, { done: x => x.status === 2, until: performance.now() + 5000 }); }
+      const g = M.goal;
+      if (g) {
+        const a = act(g.id);
+        const over = performance.now() > g.until || (g.keep && !g.keep()) || (g.done && a && g.done(a));
+        if (over) M.goal = null;
+        else m = { index: g.index, cmd: g.cmd, speed: typeof g.speed === 'function' ? g.speed() : g.speed, target: g.target };
+      }
+    }
+    if (m && m.index >= 0) send(Object.assign({ t: 'manual' }, m));
+  }, 150);
+  /* stav pohonů z PLC přepíše simulaci obrazovky Servis (volá se z tick() v index.html) */
+  NR.onTick = function () {
+    H.CY.forEach((cy, k) => {
+      const a = act(cy.id); if (!a) return;
+      if (a.status === 3 || a.status === 2) { const t = a.status === 3 ? 1 : 0; if (H.CYS[k].t !== t) { H.CYS[k].t = t; H.CYS[k].el = 0; } }
+    });
+    const x = act('X1');
+    if (x) { S.ax = x.pos; S.xtgt = null; S.refRun = false; S.axRef = x.status !== 5; }
+    const r = act('R1');
+    if (r) { S.rang = S.rtgt = r.pos; S.rhome = false; S.rref = r.status !== 5; }
+    const m1 = act('M1');
+    if (m1 && !(M.goal && M.goal.id === 'M1') && !HOLD[H.hold]) S.m1 = Math.sign(m1.speed || 0);
+  };
+
+  /* ---------- uživatelé a RFID čtečka ---------- */
+  function usersJson() { return JSON.stringify(H.USERS.map(u => ({ id: u.id, name: u.name, role: u.role, lvl: u.lvl, card: u.card, off: !!u.off }))); }
+  function applyUsers(list) {
+    if (!Array.isArray(list) || !list.length) { NR.sent.users = ''; return; }   // prázdné úložiště: pošle se seznam z grafiky
+    H.USERS.length = 0;
+    list.forEach(u => H.USERS.push(Object.assign({ last: '' }, u)));
+    NR.sent.users = usersJson();
+  }
+  setInterval(() => {
+    if (!NR.live) return;
+    const j = usersJson();
+    if (j !== NR.sent.users) { NR.sent.users = j; send({ t: 'users', users: JSON.parse(j) }); }
+    if (!!S.cardWait !== NR.sent.cardWait) { NR.sent.cardWait = !!S.cardWait; send({ t: 'rfid_assign', on: !!S.cardWait }); }
+  }, 1000);
+  function rfid(ev) {
+    const pad = document.querySelector('#rpad');
+    if (pad) { pad.classList.remove('read'); void pad.offsetWidth; pad.classList.add('read'); }
+    if (ev.action === 'login') {
+      const u = H.USERS.find(x => x.id === ev.user_id);
+      if (u) { S.user = u; S.loginAsk = false; toast(`Přihlášen: ${u.name} (${u.role})`, 'ok'); }
+    } else if (ev.action === 'logout') {
+      S.user = null; if (S.screen === 'servis' || S.screen === 'users') S.screen = 'main'; toast('Odhlášeno');
+    } else if (ev.action === 'assign') {
+      const u = H.USERS[S.selU];
+      if (u) {
+        const other = H.USERS.find(x => x !== u && x.card && x.card.replace(/\W/g, '') === ev.card.replace(/\W/g, ''));
+        if (other) toast(`Karta už patří uživateli ${other.name}`, 'wa');
+        else { u.card = ev.card; toast(`Karta přiřazena: ${u.name}`, 'ok'); }
+      }
+      S.cardWait = false;
+    } else toast(ev.text, 'wa');
+    render();
+  }
+
   function capture(sel, fn) {
     const el = document.querySelector(sel);
     if (el) el.addEventListener('click', e => { if (NR.live) { e.stopImmediatePropagation(); e.preventDefault(); fn(); } }, true);
@@ -133,13 +235,14 @@
       const m = JSON.parse(e.data);
       if (m.t === 'hello') {
         retry = 0; NR.live = true; NR.sim = !!m.sim; NR.tags = m.tags || {}; NR.sent = {};
-        applyConfig(m.config || {}); apply();
+        applyConfig(m.config || {}); applyUsers(m.users); apply();
         toast(NR.sim ? 'Připojeno k nrote-core (simulace PLC)' : 'Připojeno k nrote-core', 'ok');
       } else if (m.t === 'tags') {
         Object.assign(NR.tags, m.tags); apply();
       } else if (m.t === 'event') {
         const ev = m.event;
         if (ev.kind === 'warn') toast(ev.text, 'wa');
+        else if (ev.kind === 'rfid') rfid(ev);
         else if (ev.kind === 'login' && !S.user) { S.loginAsk = true; clearTimeout(S.laT); S.laT = setTimeout(() => { S.loginAsk = false; render(); }, 5000); render(); }
       }
     };

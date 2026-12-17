@@ -20,6 +20,7 @@ from .dblayout import IF_VERSION, build, gen_scl, offsets_table
 from .esp import EspAdapter, NoPanel
 from .logic import Logic
 from .plc import PlcAdapter, SimPlc
+from .rfid import RfidReader, Users
 from .tags import TagDB
 from .web import Web
 
@@ -28,7 +29,7 @@ REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 
 
 class Core:
-    def __init__(self, cfg, sim=False, panel=True, hmi_path=None, sim_port=10102):
+    def __init__(self, cfg, sim=False, panel=True, hmi_path=None, sim_port=10102, rfid=True):
         self.cfg = cfg
         self.tags = TagDB()
         self.hmi_path = hmi_path or cfg["hmi"].get("index") or os.path.join(REPO, "index.html")
@@ -49,10 +50,52 @@ class Core:
             else:
                 self.can = CanMaster(cfg, self.tags)
         self.logic = Logic(cfg, self.tags, self.plc, self.can, self.esp)
+        self.data_dir = self._data_dir(cfg["hmi"]["data_dir"])
+        self.users = Users(self.data_dir, cfg.get("users"))
+        self.logic.users = self.users
+        self.rfid = RfidReader(cfg, self.logic.rfid_card) if rfid else None
         self.esp.on_button = self.logic.panel_button
         if self.can:
             self.can.on_input = self.logic.can_input
         self.tags.update({"core.sim": bool(sim), "machine": cfg.get("machine", {})})
+
+    @staticmethod
+    def _data_dir(d):
+        try:
+            os.makedirs(d, exist_ok=True)
+            if os.access(d, os.W_OK):
+                return d
+        except OSError:
+            pass
+        alt = os.path.join(REPO, "reterminal", ".data")
+        os.makedirs(alt, exist_ok=True)
+        log.info("data_dir %s není zapisovatelný, používám %s", d, alt)
+        return alt
+
+    async def can_action(self, m, reply):
+        """Uvádění CAN modulů do provozu ze servisní stránky."""
+        if not self.can:
+            raise RuntimeError("stroj nemá CAN moduly")
+        a = m.get("action")
+        if a == "commission":
+            res = await self.can.commission_new(progress=lambda it: reply({"t": "can", "progress": it}))
+            reply({"t": "can", "done": "commission", "result": res})
+        elif a == "identify":
+            await self.can.identify(int(m["node"]), int(m.get("seconds", 10)))
+        elif a == "configure":
+            nodes = [int(m["node"])] if m.get("node") else [n for n in self.can.mods if self.can.state[n]["online"]]
+            res = [await self.can.configure(n, self.cfg) for n in nodes]
+            reply({"t": "can", "done": "configure", "result": res})
+        elif a == "readdress":
+            res = await self.can.readdress(int(m["old"]), int(m["new"]))
+            reply({"t": "can", "done": "readdress", "result": res})
+        elif a == "identity":
+            ident = await self.can.read_identity(int(m["node"]))
+            reply({"t": "can", "done": "identity", "node": int(m["node"]),
+                   "result": {"vendor": f"0x{ident[0]:08X}", "product": ident[1],
+                              "revision": f"{ident[2] >> 16}.{ident[2] & 0xFFFF}", "serial": f"{ident[3]:08X}"}})
+        else:
+            raise ValueError(f"neznámá akce {a}")
 
     async def sim_action(self, m):
         a = m.get("action")
@@ -64,6 +107,8 @@ class Core:
             self.sim.random_faults = bool(m.get("on"))
         elif a == "press" and self.sim_can:
             self.sim_can.press(int(m["node"]), int(m["input"]), bool(m.get("down", True)))
+        elif a == "rfid":
+            self.logic.rfid_card(str(m["card"]))
         elif a == "panel_button":
             self.logic.panel_button(m["name"], bool(m.get("down", True)))
 
@@ -79,6 +124,8 @@ class Core:
                   asyncio.create_task(self.logic.run())]
         if self.can:
             tasks.append(asyncio.create_task(self.can.run()))
+        if self.rfid:
+            tasks.append(asyncio.create_task(self.rfid.run(self.tags)))
         h = self.cfg["hmi"]
         runner = await Web(self).start(h["bind"], h["http_port"])
         stop = asyncio.Event()
@@ -165,6 +212,7 @@ def main(argv=None):
     r.add_argument("config")
     r.add_argument("--sim", action="store_true", help="simulované PLC a CAN moduly (bez HW)")
     r.add_argument("--no-panel", action="store_true", help="nepřipojovat ESP panel")
+    r.add_argument("--no-rfid", action="store_true", help="nečíst USB RFID čtečku")
     r.add_argument("--hmi", help="cesta k index.html (výchozí: kořen repozitáře)")
     r.add_argument("--port", type=int, help="HTTP port (přepíše hmi.http_port)")
     r.add_argument("--bind", help="adresa HTTP serveru (přepíše hmi.bind)")
@@ -198,7 +246,7 @@ def main(argv=None):
         cfg["hmi"]["http_port"] = a.port
     if a.bind:
         cfg["hmi"]["bind"] = a.bind
-    core = Core(cfg, sim=a.sim, panel=not a.no_panel, hmi_path=a.hmi)
+    core = Core(cfg, sim=a.sim, panel=not a.no_panel, hmi_path=a.hmi, rfid=not a.no_rfid)
     asyncio.run(core.run())
     return 0
 

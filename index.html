@@ -721,7 +721,7 @@ function uAct(a,g){if(!can('users'))return toast('Správu uživatelů nemáte po
  if(a==='urole'){u.role=g;u.lvl=ROLES.indexOf(g)+1;toast(`${u.name}: role ${g}`)}
  else if(a==='uperm'){const [r,k]=g.split('|');if(r==='Údržba'&&k==='users')return toast('Údržba musí mít správu uživatelů');PERM[r][k]=PERM[r][k]?0:1}
  else if(a==='uoff'){if(S.user&&S.user.id===u.id)return toast('Nelze deaktivovat přihlášeného uživatele');u.off=!u.off}
- else if(a==='ucard'){S.cardWait=true;render();setTimeout(()=>{u.card='04:'+Math.random().toString(16).slice(2,8).toUpperCase().replace(/(..)(?=.)/g,'$1:');S.cardWait=false;toast(`Karta přiřazena: ${u.name}`);render()},1500);return}
+ else if(a==='ucard'){S.cardWait=true;render();if(window.NR&&NR.live)return; /* čeká na skutečnou kartu ze čtečky */setTimeout(()=>{u.card='04:'+Math.random().toString(16).slice(2,8).toUpperCase().replace(/(..)(?=.)/g,'$1:');S.cardWait=false;toast(`Karta přiřazena: ${u.name}`);render()},1500);return}
  else if(a==='uadd'){USERS.push({id:'n'+USERS.length,name:'Nový uživatel '+(USERS.length-2),role:'Obsluha',lvl:1,card:'',last:'—'});S.selU=USERS.length-1;toast('Přidán uživatel – přiřaďte kartu')}
  render()}
 function umenu(){if(!S.user)return `<div class="umenu"><b>Nikdo není přihlášen</b><span>Přiložte kartu ke čtečce RFID vpravo od displeje.</span></div>`;
@@ -1268,6 +1268,7 @@ function tick(t){const dt=Math.min(.1,(t-lastT)/1000);lastT=t;
  let j=S.jog;if(hold==='jp')j=.6;if(hold==='jm')j=-.6;
  if(S.refRun&&S.xon){S.ax=Math.max(0,S.ax-dt*80);if(S.ax===0){S.refRun=false;S.axRef=true;toast('X1 referováno');render()}}
  else if(j&&S.xon&&S.state!=='run'&&S.state!=='homing'&&can('manual')&&!S.estop){unHome();S.ax=Math.max(0,Math.min(400,S.ax+j*60*dt));if(Math.abs(j)>0)hudLive()}
+ if(window.NR&&NR.live&&NR.onTick)NR.onTick(dt); /* živá data pohonů z PLC přepíší simulaci */
  ioTick(dt);secT+=dt;if(secT>.05){secT=0;live()}
  requestAnimationFrame(tick)}
 let hl=0;function hudLive(){const n=performance.now();if(n-hl>120){hl=n;hud()}}
@@ -1278,10 +1279,10 @@ $('#ledstrip').innerHTML='<i></i>'.repeat(LEDN);render();fit();requestAnimationF
 /* ---------- napojení na službu nrote-core (reterminal/nrote_core/static/nrote-live.js) ----------
    Stránka běží dál jako samostatný náhled. Na reTerminalu nrote-live.js přes HMI.hook() přesměruje
    ovládání do PLC a stav stroje přebírá z PLC. */
-window.HMI={S,STEPS,AL,USERS,render,toast,now,can,
- hook(name,wrap){const o={start,stop,ack,homeStart,homeTick,espBtn}[name],f=wrap(o);
+window.HMI={S,STEPS,AL,USERS,CY,CYS,render,toast,now,can,canMan,get hold(){return hold},
+ hook(name,wrap){const o={start,stop,ack,homeStart,homeTick,espBtn,drvOp}[name],f=wrap(o);
   if(name==='start')start=f;else if(name==='stop')stop=f;else if(name==='ack')ack=f;
-  else if(name==='homeStart')homeStart=f;else if(name==='homeTick')homeTick=f;else if(name==='espBtn')espBtn=f}};
+  else if(name==='homeStart')homeStart=f;else if(name==='homeTick')homeTick=f;else if(name==='espBtn')espBtn=f;else if(name==='drvOp')drvOp=f}};
 }
 </script>
 </body>

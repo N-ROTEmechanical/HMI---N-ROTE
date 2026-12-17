@@ -24,10 +24,10 @@ Podrobný slovník objektů modulů je ve firmwaru (`fw/docs/object-dictionary.m
 
 | Zpráva | COB-ID | Data | Kdo, kdy |
 |---|---|---|---|
-| NMT Start all | 0x000 | `01 00` | reTerminal po startu; `01 <id>` modulu, který hlásí pre-operational |
+| NMT Start all | 0x000 | `01 00` | reTerminal po startu; `01 <id>` modulu, který hlásí pre-operational (moduly po boot-upu přejdou do Operational samy) |
 | SYNC | 0x080 | – | reTerminal každých 100 ms (fáze animací) |
 | Heartbeat reTerminalu | 0x701 | `05` | každých 250 ms |
-| Heartbeat modulu | 0x700+id | stav NMT | každých 250 ms; timeout 750 ms |
+| Heartbeat modulu | 0x700+id | stav NMT | každých 250 ms; timeout 750 ms. Boot-up (`00`) = modul se restartoval, reTerminal mu hned znovu pošle scénu / kontrolky |
 | EMCY | 0x080+id | errcode u16 LE, errreg u8, 5 B výrobce | modul při chybě |
 | SDO | 0x600+id / 0x580+id | expedited (≤ 4 B) | konfigurace |
 | LSS | 0x7E5 / 0x7E4 | CiA 305 | přidělení node-ID novým modulům |
@@ -53,18 +53,41 @@ se do modulu nahrává přes SDO 0x2100+n a ukládá do flash.
 
 ## Tlačítka – CAN-button
 
-- **TPDO1 0x180+id**, při změně a každých 100 ms, 6 B:
+- **TPDO1 0x180+id**, při změně a každých 100 ms (perioda v 0x2200:04), 6 B:
   `[stav vstupů bit0–3, čítač náběžných hran IN1, IN2, IN3, IN4 (u8, rolující), drženo déle než práh bit0–3]`
   Čítače hran zajistí, že se ztracená zpráva neztratí stisk.
-- **RPDO1 0x200+id**, 4 B: režim kontrolky L1..L4 — 0 vyp, 1 svítí, 2 bliká pomalu, 3 bliká rychle, 4 podle scény.
+- **RPDO1 0x200+id**, 4 B: režim kontrolky L1..L4 — 0 vyp, 1 svítí, 2 bliká pomalu, 3 bliká rychle, 4 dýchá.
   Kontrolky svítí jen při OUTPUT_ARM (Operational + platný heartbeat uzlu 1 + přijaté RPDO).
 
 ## Dotyk – CAN-TOUCH
 
-- **TPDO1 0x180+id**, při změně a každých 100 ms, 4 B:
-  `[úhel u16 LE 0–359 (0xFFFF = bez dotyku), příznaky u8 (bit0 prstenec, bit1 střed, bit2 blokace vodou, bit3 chyba snímače), čítač kroků i8 rolující]`
+- **TPDO1 0x180+id**, při změně a každých 100 ms, 5 B:
+  `[úhel u16 LE 0–359 (0xFFFF = bez dotyku), příznaky u8 (bit0 prstenec, bit1 střed, bit2 blokace vodou, bit3 chyba snímače), čítač kroků i8 rolující, čítač ťuknutí na střed u8]`
 - **RPDO1 0x200+id**: scéna prstence, stejně jako světlo.
 - Dotyk nikdy nespouští pohyb sám – jen požadavek, který vyhodnotí PLC. Není bezpečnostní funkcí.
+
+## Konfigurace přes SDO (expedited, ≤ 4 B)
+
+Úplná tabulka je ve firmwaru (`fw/docs/object-dictionary.md`). nrote-core zapisuje z `machine.yaml`:
+
+| Objekt | Obsah |
+|---|---|
+| 0x2000:01–06 | role světla u8 (0 maják, 1 pásek, 2 prstenec), počet pixelů u16, typ u8 (0 RGB, 1 RGBW), pořadí barev u16 (nibbly, 0x0123 = RGBW, 0x1023 = GRB), strop jasu u8, scéna při ztrátě komunikace u8 |
+| 0x2100+n:01–05 | scéna n (0–15): barva1 u32 0xRRGGBBWW, barva2 u32, animace u8 (0 vyp, 1 svítí, 2 dýchá, 3 bliká, 4 běžící světlo, 5 střídání polovin), perioda ms u16, parametr u8 (střída % / šířka px) |
+| 0x2200:01–04 | tlačítka: odrušení ms u8, práh držení ms u16, strop lamp % u8, perioda TPDO ms u16 |
+| 0x2300:01–08 | touch: práh u16, kroků/otáčku u8, zvýraznění LED u8, LED proti směru u8, LED na 12 h u8, perioda TPDO u16, min. rozestup TPDO u16, max. ťuknutí ms u16 |
+| 0x2F00:00 | identifikace: u16 počet sekund blikání (0 = zrušit) |
+| 0x1010:01 | uložit do flash: 0x65766173 („save“); 0x1011:01 = 0x64616F6C („load“, obnoví výchozí) |
+
+Jas se ve scéně neposílá – jde v RPDO1 (bajt 1), strop jasu je v 0x2000:05.
+
+## Uvádění do provozu (servisní stránka `/service`)
+
+1. **Přidělit adresy novým modulům** – LSS fastscan najde moduly bez adresy, podle typu (product v 0x1018) jim přidělí node-ID role z `machine.yaml`, která není online, jinak první volné ID v rozsahu typu, a uloží ho (LSS store, switch global waiting).
+2. **Blikat** – modul bliká 10 s (0x2F00), technik ho najde ve stroji.
+3. **Přeadresovat** – vyměněný modul do jiné role: přečte se jeho identita (0x1018 přes SDO), LSS switch selective, nové node-ID, store.
+4. **Nahrát konfiguraci a scény** – zápis 0x2000, 0x2100+n, 0x2200/0x2300 a uložení 0x1010.
+5. Sériová čísla (tlačítko Identita) se zapíší zpět do `machine.yaml` v gitu.
 
 ## Identita a adresace
 

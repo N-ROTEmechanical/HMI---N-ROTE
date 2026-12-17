@@ -7,8 +7,18 @@ import time
 
 log = logging.getLogger("nrote.logic")
 
-# režimy kontrolek CAN-button: 0 vyp, 1 svítí, 2 bliká pomalu, 3 bliká rychle, 4 podle scény
-PLC_LAMP = {0: 0, 1: 0, 2: 1, 3: 2, 4: 3}
+# režimy kontrolek CAN-button: 0 vyp, 1 svítí, 2 bliká pomalu, 3 bliká rychle, 4 dýchá
+PLC_LAMP = {0: 0, 1: 0, 2: 1, 3: 2, 4: 3, 5: 4}
+
+
+def user_num(s: str) -> int:
+    """Číselné ID uživatele pro PLC (stejný výpočet jako v nrote-live.js)."""
+    h = 0
+    for ch in str(s):
+        h = (h * 31 + ord(ch)) & 0xFFFFFFFF
+    if h >= 0x80000000:
+        h -= 0x100000000
+    return abs(h) % 2000000000
 
 
 class Logic:
@@ -21,6 +31,8 @@ class Logic:
         self.user = None
         self.events: list[dict] = []
         self.listeners: list = []          # fn(event dict) – web posílá grafice
+        self.users = None                  # rfid.Users
+        self.assign_mode = False           # další karta se přiřadí uživateli (obrazovka Uživatelé)
         tags.update({"hmi.user": None, "core.version": "0.1.0", "core.started": time.time()})
 
     # ------------------------------------------------------------------ příkazy
@@ -51,6 +63,26 @@ class Logic:
         if kind == "warn":
             log.info("%s (%s)", text, source)
         return ev
+
+    # ------------------------------------------------------------------ RFID
+    def rfid_card(self, card: str):
+        """Přiložená karta: přihlásí, odhlásí (stejná karta) nebo ohlásí neznámou kartu."""
+        card = card.strip()
+        self.tags.update({"rfid.last": {"card": card, "t": time.time()}})
+        if self.assign_mode:
+            self.assign_mode = False
+            return self._event("rfid", f"Karta {card} načtena k přiřazení", "rfid", action="assign", card=card)
+        u = self.users.by_card(card) if self.users else None
+        if not u:
+            return self._event("rfid", f"Neznámá karta {card}", "rfid", action="unknown", card=card)
+        if u.get("off"):
+            return self._event("rfid", f"Uživatel {u['name']} je deaktivován", "rfid", action="denied", card=card)
+        if self.user and self.user.get("id") == u.get("id"):
+            self.set_user(None)
+            return self._event("rfid", f"Odhlášen: {u['name']}", "rfid", action="logout", user_id=u["id"])
+        self.set_user({"id": u["id"], "id_num": user_num(u.get("card") or u["id"]), "name": u["name"],
+                       "role": u.get("role"), "level": int(u.get("lvl") or 0)})
+        return self._event("rfid", f"Přihlášen: {u['name']} ({u.get('role', '')})", "rfid", action="login", user_id=u["id"])
 
     def set_user(self, user: dict | None):
         self.user = user or None
@@ -96,7 +128,7 @@ class Logic:
             return 1
         if source == "off" or not alive:
             return 0
-        if source == "scene":
+        if source == "breathe":
             return 4
         if source == "start":
             return 1 if st == "run" and not self.tags.get("plc.StopRequested") else 2 if st == "ready" else 0

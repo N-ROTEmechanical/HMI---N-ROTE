@@ -22,6 +22,7 @@
   .row { display:flex; flex-wrap:wrap; align-items:center }
   #ev div { padding:3px 0; border-bottom:1px solid var(--ln); font-size:14px }
   .hide { display:none }
+  input { background:#0f1419; color:var(--tx); border:1px solid var(--ln); border-radius:6px; padding:6px; font:inherit; margin:0 4px }
   code { color:var(--mu) }
 </style>
 </head>
@@ -38,7 +39,18 @@
     <div class="row"><button id="login">Přihlásit servis (úroveň 3)</button><button id="logout">Odhlásit</button></div>
   </section>
   <section><h2>CAN moduly</h2><table id="can"></table></section>
+  <section><h2>Uvedení CAN modulů do provozu</h2>
+    <div class="row"><button data-can='{"action":"commission"}'>Přidělit adresy novým modulům (LSS)</button>
+      <button data-can='{"action":"configure"}'>Nahrát konfiguraci a scény všem</button></div>
+    <div class="row" id="canmods"></div>
+    <div class="row">Změnit adresu: uzel <input id="rold" size="3" inputmode="numeric"> → <input id="rnew" size="3" inputmode="numeric">
+      <button id="readdr">Přeadresovat</button></div>
+    <div id="canres" style="font-size:13px;color:var(--mu);white-space:pre-wrap"></div>
+  </section>
   <section><h2>Panel (ESP přes USB)</h2><table id="panel"></table></section>
+  <section><h2>RFID čtečka a uživatelé</h2><table id="rfid"></table>
+    <div class="row simonly hide">Simulace karty: <input id="card" size="14" value="04:9C:11:E8"><button id="cardgo">Přiložit</button></div>
+  </section>
   <section id="simbox" class="hide"><h2>Simulace</h2>
     <div class="row">
       <button data-sim='{"action":"total_stop","on":true}'>TOTAL STOP stisknout</button>
@@ -78,6 +90,12 @@ function draw() {
   });
   Object.keys(T).filter(k => k.startsWith('can.unknown.')).forEach(k => can.push([`neznámý uzel ${k.split('.')[2]}`, 'heartbeat']));
   rows($('#can'), can);
+  rows($('#rfid'), [['čtečka', T['rfid.connected']], ['zařízení', T['rfid.device']],
+    ['poslední karta', T['rfid.last'] && T['rfid.last'].card], ['přihlášen', T['hmi.user'] && T['hmi.user'].name]]);
+  $('#canmods').innerHTML = (CFG ? CFG.can : []).map(m => `<span style="margin-right:10px">${esc(m.name || m.role)} (${m.node})
+    <button data-can='${JSON.stringify({ action: 'identify', node: m.node })}'>Blikat</button>
+    <button data-can='${JSON.stringify({ action: 'configure', node: m.node })}'>Nahrát</button>
+    <button data-can='${JSON.stringify({ action: 'identity', node: m.node })}'>Identita</button></span>`).join('');
   rows($('#panel'), [['připojen', T['panel.connected']], ['port', T['panel.port']], ['deska', T['panel.info']],
     ['TOTAL STOP na panelu', T['panel.totalStop']], ['kolečko režim / hodnota', `${T['panel.wheel.mode'] ?? '–'} / ${T['panel.wheel.value'] ?? '–'}`]]);
 }
@@ -94,12 +112,14 @@ function connect() {
     if (m.t === 'hello') {
       T = m.tags; CFG = m.config; $('#mach').textContent = `${CFG.machine.type || ''} ${CFG.machine.serial || ''}`;
       $('#simbox').classList.toggle('hide', !m.sim);
+      document.querySelectorAll('.simonly').forEach(e => e.classList.toggle('hide', !m.sim));
       $('#faults').innerHTML = [...CFG.alarms, ...CFG.warnings].map(a => `<button data-sim='${JSON.stringify({ action: 'fault', code: a.code })}'>${esc(a.code)}</button>`).join('');
       $('#btns').innerHTML = CFG.can.filter(m => m.type === 'button').flatMap(m => [1, 2, 3, 4].map(i =>
         `<button data-sim='${JSON.stringify({ action: 'press', node: m.node, input: i })}'>${esc(m.name || m.role)} IN${i}</button>`)).join('')
         + ['start', 'stop', 'ack', 'tstop'].map(n => `<button data-sim='${JSON.stringify({ action: 'panel_button', name: n })}'>panel ${n}</button>`).join('');
     } else if (m.t === 'tags') Object.assign(T, m.tags);
     else if (m.t === 'event') ev(m.event);
+    else if (m.t === 'can') { $('#canres').textContent = (m.error ? 'Chyba: ' + m.error : JSON.stringify(m.result || m.progress, null, 1)) + '\n' + $('#canres').textContent.slice(0, 2000); return; }
     draw();
   };
   ws.onclose = () => { draw(); setTimeout(connect, 2000); };
@@ -113,6 +133,9 @@ document.addEventListener('click', e => {
     ws.send(JSON.stringify({ t: 'sim', ...m }));
     if (m.action === 'press') setTimeout(() => ws.send(JSON.stringify({ t: 'sim', ...m, down: false })), 150);
   }
+  if (b.dataset.can) { $('#canres').textContent = 'Pracuji…\n' + $('#canres').textContent; ws.send(JSON.stringify({ t: 'can', ...JSON.parse(b.dataset.can) })); }
+  if (b.id === 'readdr') ws.send(JSON.stringify({ t: 'can', action: 'readdress', old: +$('#rold').value, new: +$('#rnew').value }));
+  if (b.id === 'cardgo') ws.send(JSON.stringify({ t: 'sim', action: 'rfid', card: $('#card').value }));
   if (b.id === 'login') ws.send(JSON.stringify({ t: 'user', user: { id: 'servis', id_num: 3, name: 'Servis', role: 'Údržba', level: 3 } }));
   if (b.id === 'logout') ws.send(JSON.stringify({ t: 'user', user: null }));
 });

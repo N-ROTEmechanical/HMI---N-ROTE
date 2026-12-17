@@ -36,7 +36,7 @@ class PlcAdapter:
         self.rseq = 0
         self.cmdq: deque = deque()
         self.pending = None          # (code, arg, seq, t0, future)
-        self.manual = (0, 0, 0.0, 0.0)  # index, cmd, speed, platnost do
+        self.manual = (0, 0, 0.0, 0.0, 0.0)  # index, cmd, speed, cíl, platnost do
         self.last_plc_life = None
         self.last_life_change = 0.0
         self.alarm_by_idx = {a["index"]: a["code"] for a in cfg["alarms"]}
@@ -70,9 +70,9 @@ class PlcAdapter:
         if 0 <= idx < self.cfg["interface"]["inputs"]:
             self._hset(f"Hmi.Input[{idx}]", bool(val))
 
-    def manual_cmd(self, index: int, cmd: int, speed: float = 0.0, hold_ms: int = 400):
+    def manual_cmd(self, index: int, cmd: int, speed: float = 0.0, target: float = 0.0, hold_ms: int = 400):
         """Ruční pohyb – platí jen hold_ms, grafika ho musí obnovovat (mrtvý muž)."""
-        self.manual = (int(index), int(cmd), float(speed), time.monotonic() + hold_ms / 1000)
+        self.manual = (int(index), int(cmd), float(speed), float(target), time.monotonic() + hold_ms / 1000)
 
     def recipe(self, number: int, params: list) -> None:
         self._hset("Hmi.RecipeNumber", number)
@@ -158,12 +158,13 @@ class PlcAdapter:
             self._commands(buf)
             self.life = (self.life + 1) % 30000
             self._hset("Hmi.HmiLife", self.life)
-            idx, cmd, spd, until = self.manual
+            idx, cmd, spd, tgt, until = self.manual
             if time.monotonic() > until:
                 cmd = 0
             self._hset("Hmi.ManualIndex", idx)
             self._hset("Hmi.ManualCmd", cmd)
             self._hset("Hmi.ManualSpeed", spd)
+            self._hset("Hmi.ManualTarget", tgt)
             await self._write(self.wa[0], self.hmi)
             await asyncio.sleep(max(0.0, period - (time.monotonic() - t0)))
 
@@ -276,7 +277,7 @@ class SimPlc:
         self.life_t = time.monotonic()
         self.hmi_ok = False
         self.speed = 100
-        self.manual = {}
+        self.act = {}
 
     def g(self, p):
         return self.lay.get(self.db, p)
@@ -448,33 +449,67 @@ class SimPlc:
     def _actuators(self, dt):
         n = max(1, len(self.cfg["steps"]))
         prog = (self.step + self.phase) / n
+        running = self.state in ("run", "stopping", "homing", "material")
+        midx, mcmd = self.g("Hmi.ManualIndex"), self.g("Hmi.ManualCmd")
+        mspd, mtgt = self.g("Hmi.ManualSpeed"), self.g("Hmi.ManualTarget")
+        manual_ok = self.hmi_ok and self.state in ("stopped", "ready", "manual") and not self.total_stop
+        if manual_ok and mcmd and self.state == "ready":
+            self.state, self.homed = "stopped", False      # ruční pohyb ruší výchozí polohu
         for a in self.cfg["actuators"]:
-            p = f"Plc.Actuator[{a['index']}]."
             k = a["index"]
-            if self.state == "homing" or not self.homed:
-                work = False
-            else:
-                work = (self.step + k) % 3 == 0
+            p = f"Plc.Actuator[{k}]."
+            st = self.act.setdefault(k, {"work": False, "pos": 0.0, "move": 0.0, "hz": 0.0})
+            cmd = mcmd if (manual_ok and midx == k) else 0
+            self.s(p + "Manual", bool(cmd))
             if a["type"] == "cylinder":
-                self.s(p + "Status", 3 if work else 2)
-                self.s(p + "Sensor[0]", not work)
+                if running:
+                    want = False if self.state == "homing" else (self.step + k) % 3 == 0
+                elif cmd in (3, 4):
+                    want = cmd == 3
+                else:
+                    want = st["work"]
+                if want != st["work"]:
+                    st["work"], st["move"] = want, 0.4
+                st["move"] = max(0.0, st["move"] - dt)
+                moving = st["move"] > 0
+                self.s(p + "Status", 1 if moving else (3 if st["work"] else 2))
+                self.s(p + "Sensor[0]", not moving and not st["work"])
                 if len(a["sensors"]) > 1:
-                    self.s(p + "Sensor[1]", work)
+                    self.s(p + "Sensor[1]", not moving and st["work"])
             elif a["type"] == "motor":
-                hz = 35.0 if self.state in ("run", "stopping") else 0.0
-                self.s(p + "Pos", hz)
-                self.s(p + "Status", 1 if hz else 0)
-            elif a["type"] == "axis":
-                pos = 0.0 if not self.homed else 200 - 180 * math.cos(prog * 2 * math.pi)
-                self.s(p + "Pos", pos)
-                self.s(p + "Status", 1 if self.state == "run" else (2 if pos < 1 else 0))
+                if running:
+                    st["hz"] = 35.0 if self.state in ("run", "stopping") else 0.0
+                else:
+                    st["hz"] = (mspd or 20.0) * (1 if cmd == 1 else -1 if cmd == 2 else 0)
+                self.s(p + "Pos", st["hz"])
+                self.s(p + "Speed", st["hz"])
+                self.s(p + "Status", 1 if st["hz"] else 0)
+            elif a["type"] in ("axis", "rotary"):
+                rot = a["type"] == "rotary"
+                if running:
+                    st["pos"] = (prog * 360.0) % 360 if rot else (200 - 180 * math.cos(prog * 2 * math.pi))
+                    if self.state == "homing":
+                        st["pos"] = 0.0
+                    v = 1.0
+                else:
+                    sp = mspd or (30.0 if rot else 50.0)
+                    v = 0.0
+                    if cmd in (1, 2):
+                        v = sp * (1 if cmd == 1 else -1)
+                        st["pos"] += v * dt
+                    elif cmd in (4, 5):
+                        tgt = 0.0 if cmd == 4 else mtgt
+                        d = tgt - st["pos"]
+                        step = sp * 2 * dt
+                        st["pos"] = tgt if abs(d) <= step else st["pos"] + math.copysign(step, d)
+                        v = 0.0 if st["pos"] == tgt else sp
+                    if not rot:
+                        st["pos"] = max(0.0, min(400.0, st["pos"]))
+                self.s(p + "Pos", st["pos"] % 360 if rot else st["pos"])
+                self.s(p + "Speed", v)
+                at0 = abs(st["pos"] % 360 if rot else st["pos"]) < (5 if rot else 1)
+                self.s(p + "Status", 1 if v else (2 if at0 else 0))
                 if a["sensors"]:
-                    self.s(p + "Sensor[0]", pos < 1)
-            elif a["type"] == "rotary":
-                ang = (prog * 360.0) % 360 if self.homed else 0.0
-                self.s(p + "Pos", ang)
-                self.s(p + "Status", 1 if self.state == "run" else 0)
-                if a["sensors"]:
-                    self.s(p + "Sensor[0]", ang < 5)
-            self.s(p + "Ready", self.homed)
+                    self.s(p + "Sensor[0]", at0)
+            self.s(p + "Ready", True)
             self.s(p + "Error", False)

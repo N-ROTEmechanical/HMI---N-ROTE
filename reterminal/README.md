@@ -13,6 +13,7 @@ Software pro reTerminal DM (Raspberry Pi CM4) u strojů N-ROTE. Jedna služba `n
 - **PLC** – jediný mozek stroje. nrote-core čte stav (oblast `Plc`) a zapisuje příkazy, uživatele, recepturu a vstupy (oblast `Hmi`) v DB `NR_HMI`. Příkazy jdou s potvrzením (CmdSeq → CmdAckSeq). Bezpečnost řeší bezpečnostní karta PLC; TOTAL STOP grafika jen zobrazuje.
 - **CAN moduly** – nrote-core posílá heartbeat a SYNC, podle stavu PLC vybírá světelnou scénu pro majáky, pásky a prstenec touch a režimy kontrolek tlačítkových modulů. Stisky tlačítek převádí na příkazy do PLC nebo na bity `Hmi.Input[]`. Kontrakt: [docs/can-protocol.md](../docs/can-protocol.md).
 - **Panel ESP** – START/STOP/KVITACE/TSTOP z panelu jdou rovnou do PLC (fungují i když grafika neběží). F1–F4 a kolečko obsluhuje grafika podle obrazovky. Protokol NRP v1 (`nrote_core/nrote_panel.py`, kopie z FW panelu). Pro grafiku zůstává i rozhraní dřívějšího mostu `panel_bridge.py` (`/api/events`, `/api/cmd`), který tím nahrazuje.
+- **RFID čtečka** – USB čtečka se hlásí jako klávesnice. nrote-core ji čte přímo z `/dev/input` a zabere exkluzivně, takže číslo karty nikdy nenapíše do prohlížeče. Přiložení karty přihlásí uživatele (zapíše `Hmi.UserId/UserLevel` do PLC), stejná karta odhlásí. Číslo karty se porovná ve všech běžných tvarech (hex, desítkově, opačné pořadí bajtů, spodní 3 bajty u 125kHz čteček). Uživatele a karty spravuje obrazovka Uživatelé a práva (Přiřadit kartu čeká na skutečnou kartu); ukládají se do `/var/lib/nrote/users.json`.
 - **Grafika** – `index.html` z kořene repozitáře. Bez nrote-core dál funguje jako samostatný náhled se simulací. Když ji servíruje nrote-core, připojí se `nrote-live.js`: stav, krok, kusy a hlášení bere z PLC a ovládání posílá do PLC.
 
 ## Konfigurace stroje
@@ -34,7 +35,7 @@ python -m nrote_core run ../machines/JS-240/machine.yaml --sim --no-panel
 ```
 
 - HMI: http://localhost:8766/ (celý náhled panelu) nebo http://localhost:8766/?kiosk=1 (jen displej jako na reTerminalu)
-- Servis: http://localhost:8766/service – stav PLC, CAN modulů a panelu, příkazy, v simulaci i TOTAL STOP, poruchy a stisky tlačítek CAN modulů.
+- Servis: http://localhost:8766/service – stav PLC, CAN modulů, panelu a RFID, příkazy, uvádění CAN modulů do provozu; v simulaci i TOTAL STOP, poruchy, stisky tlačítek CAN modulů a přiložení karty. Simulace má navíc jeden světelný modul bez adresy, na kterém jde vyzkoušet přidělení adresy.
 
 `--sim` spustí simulované PLC (skutečný S7 server s DB NR_HMI na portu 10102, takže se prověří i rozložení DB) a simulované CAN moduly na virtuální sběrnici. Bez `--no-panel` se zkusí připojit skutečný ESP panel přes USB (na Macu funguje stejně jako dřív most).
 
@@ -65,14 +66,21 @@ Grafika → server:
 | `{"t":"cmd","cmd":"start"}` | start, stop, ack, tstop, home, single, f1–f4 (`arg` volitelně) |
 | `{"t":"user","user":{"id_num":…,"level":…,"name":…}}` / `null` | přihlášený uživatel → `Hmi.UserId`, `Hmi.UserLevel` |
 | `{"t":"speed","value":80}` | `Hmi.SpeedOverride` |
-| `{"t":"manual","index":6,"cmd":1,"speed":20}` | ruční pohyb; platí 400 ms, grafika ho musí obnovovat (mrtvý muž) |
+| `{"t":"manual","index":6,"cmd":5,"speed":20,"target":150}` | ruční pohyb (1 jog +, 2 jog −, 3 pracovní, 4 výchozí/reference, 5 na cíl); platí 400 ms, grafika ho obnovuje každých 150 ms (mrtvý muž) |
+| `{"t":"users","users":[…]}` | uložit uživatele a karty |
+| `{"t":"rfid_assign","on":true}` | další přiložená karta se nepřihlásí, ale pošle se k přiřazení |
+| `{"t":"can","action":"commission"\|"configure"\|"identify"\|"identity"\|"readdress",…}` | uvádění CAN modulů do provozu |
 | `{"t":"recipe","number":3,"params":[…]}` | receptura do `Hmi.RecipeParam[]` s potvrzením |
 | `{"t":"panel_hr","reg":44,"value":2}` | zápis registru ESP panelu |
 
 Tagy: `plc.*` (StateName, Step, GoodParts, alarms, warnings, act.<ID> …), `can.<role>.*` (online, nmt, in, angle, emcy …), `panel.*`, `hmi.*`.
 
+## Servisní obrazovka
+
+Obrazovka Servis v grafice ukazuje polohy válců, osy X1, stolu R1 a motoru M1 z PLC (`Plc.Actuator[]`) a ruční pohyby posílá do PLC (`Hmi.Manual*`): přepnutí válce, jog (jen dokud je tlačítko držené), reference, najetí na polohu, otočení o 90°, chod motoru. Pohony se párují podle ID (`Y1`…, `M1`, `X1`, `R1`) z `machine.yaml`. Rozvržení obrazovky je zatím nakreslené pro JS-240; u jiného stroje se dnes upraví v `index.html`.
+
 ## Co zatím chybí
 
-- Servisní obrazovka grafiky (ruční pohyby, čidla pohonů) zatím běží na simulaci v `index.html`; data z PLC (`plc.act.*`) a příkaz `manual` jsou připravené, napojení obrazovky je další krok.
-- LSS přidělování adres a nahrávání definic scén/FW modulů přes SDO – čeká na tabulku objektů z FW modulů.
-- Čtečka RFID – přihlášení zatím dělá grafika (simulace karet); adaptér čtečky přibude, až bude jasný typ čtečky.
+- Obrazovka Servis generovaná z `machine.yaml` pro libovolný stroj (dnes rozvržení JS-240).
+- Nahrávání nového FW do modulů přes CAN (bootloader N-ROTE zatím není).
+- Statistiky a historie alarmů v databázi na reTerminalu (grafika je zatím simuluje).

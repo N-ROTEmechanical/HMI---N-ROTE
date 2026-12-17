@@ -1,5 +1,5 @@
 ﻿// Vygenerováno z machine.yaml stroje JS-240 2026-001 – NEUPRAVOVAT RUČNĚ
-// IfVersion 1, LayoutHash 1635483707 (16#617B803B), velikost DB 266 B
+// IfVersion 1, LayoutHash 1148927152 (16#447B3CB0), velikost DB 270 B
 
 TYPE "NR_Actuator"
 VERSION : 0.1
@@ -19,7 +19,7 @@ VERSION : 0.1
    STRUCT
       Header : Struct
          IfVersion : Int := 1;   // verze rozhraní NR_HMI (nepřepisovat)
-         LayoutHash : DInt := 1635483707;   // kontrolní součet rozložení (nepřepisovat)
+         LayoutHash : DInt := 1148927152;   // kontrolní součet rozložení (nepřepisovat)
          PlcLife : Int;   // čítač života PLC, zvyšuje NR_HmiInterface
       END_STRUCT;
       Plc : Struct
@@ -38,7 +38,7 @@ VERSION : 0.1
          Homed : Bool;   // stroj je ve výchozí poloze
          Alarm : Array[0..63] of Bool;   // poruchy podle alarms[].index v machine.yaml
          Warning : Array[0..31] of Bool;   // varování podle warnings[].index
-         Lamp : Array[0..7] of USInt;   // požadavek PLC na kontrolku: 0 rozhodne HMI, 1 vyp, 2 svítí, 3 bliká, 4 bliká rychle
+         Lamp : Array[0..7] of USInt;   // požadavek PLC na kontrolku: 0 rozhodne HMI, 1 vyp, 2 svítí, 3 bliká, 4 bliká rychle, 5 dýchá
          Actuator : Array[0..7] of "NR_Actuator";   // pohony v pořadí actuators v machine.yaml
       END_STRUCT;
       Hmi : Struct
@@ -50,8 +50,9 @@ VERSION : 0.1
          UserLevel : Int;   // 0 nikdo, 1 obsluha, 2 seřizovač, 3 údržba
          SpeedOverride : Int;   // rychlost stroje v %
          ManualIndex : Int;   // index pohonu pro ruční ovládání
-         ManualCmd : Int;   // 0 nic, 1 jog +, 2 jog −, 3 do pracovní polohy, 4 do výchozí polohy (drží se, dokud je tlačítko stisknuté)
-         ManualSpeed : Real;   // rychlost ručního pohybu
+         ManualCmd : Int;   // 0 nic, 1 jog +, 2 jog −, 3 do pracovní polohy, 4 do výchozí polohy / reference, 5 najet na ManualTarget (HMI drží příkaz, dokud pohyb trvá; bez obnovy do 0,4 s = 0)
+         ManualSpeed : Real;   // rychlost ručního pohybu (Hz, mm/s, °/s)
+         ManualTarget : Real;   // cílová poloha pro ManualCmd 5
          RecipeNumber : Int;   // číslo receptury k převzetí
          RecipeSeq : Int;   // změna = PLC má převzít RecipeParam
          RecipeParam : Array[0..15] of Real;   // parametry receptury podle recipes.params

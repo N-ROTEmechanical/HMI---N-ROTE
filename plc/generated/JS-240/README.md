@@ -2,7 +2,7 @@
 
 Vygenerováno z `machine.yaml` příkazem `python -m nrote_core gen-plc`. Neupravovat ručně.
 
-- IfVersion **1**, LayoutHash **1635483707** (16#617B803B), velikost DB **266 B**, číslo DB v HMI **100**
+- IfVersion **1**, LayoutHash **1148927152** (16#447B3CB0), velikost DB **270 B**, číslo DB v HMI **100**
 
 ## Import do TIA Portal
 
@@ -105,7 +105,8 @@ Vygenerováno z `machine.yaml` příkazem `python -m nrote_core gen-plc`. Neupra
 | 186.0 | Hmi.ManualIndex | Int |
 | 188.0 | Hmi.ManualCmd | Int |
 | 190.0 | Hmi.ManualSpeed | Real |
-| 194.0 | Hmi.RecipeNumber | Int |
-| 196.0 | Hmi.RecipeSeq | Int |
-| 198.0 | Hmi.RecipeParam[0] | Real |
-| 262.0 | Hmi.Input[0] | Bool |
+| 194.0 | Hmi.ManualTarget | Real |
+| 198.0 | Hmi.RecipeNumber | Int |
+| 200.0 | Hmi.RecipeSeq | Int |
+| 202.0 | Hmi.RecipeParam[0] | Real |
+| 266.0 | Hmi.Input[0] | Bool |

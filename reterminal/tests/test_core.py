@@ -251,3 +251,119 @@ def test_esp_adapter(cfg):
         esp.stop()
         t.cancel()
     asyncio.run(scenario())
+
+
+# ------------------------------------------------------------------ RFID a uživatelé
+from nrote_core.rfid import EVENT, RfidReader, Users, same_card  # noqa: E402
+
+
+def test_card_forms():
+    assert same_card("04:A3:7F:21", "04a37f21")
+    assert same_card("04:A3:7F:21", str(0x04A37F21))           # desítkově
+    assert same_card("04:A3:7F:21", str(0x217FA304).zfill(10))  # opačné pořadí bajtů
+    assert same_card("04:A3:7F:21", str(0xA37F21).zfill(8))     # spodní 3 bajty (125 kHz)
+    assert not same_card("04:A3:7F:21", "04:A3:7F:22")
+
+
+def test_rfid_reader_and_login(cfg, tmp_path):
+    """Čtečka jako HID klávesnice: kódy kláves z FIFO → karta → přihlášení / odhlášení stejnou kartou."""
+    from nrote_core.logic import Logic
+
+    fifo = str(tmp_path / "event-kbd")
+    os.mkfifo(fifo)
+    cfg["rfid"] = {"device": fifo}
+
+    async def scenario():
+        T = TagDB()
+
+        class P:
+            def set_user(self, *a):
+                self.user = a
+        plc = P()
+        lg = Logic(cfg, T, plc)
+        lg.users = Users(str(tmp_path), [{"id": "se", "name": "Tomáš", "role": "Seřizovač", "lvl": 2, "card": "04:9C:11:E8"}])
+        events = []
+        lg.listeners.append(events.append)
+        rd = RfidReader(cfg, lg.rfid_card)
+        t = asyncio.create_task(rd.run(T))
+        await asyncio.sleep(0.2)
+        w = os.open(fifo, os.O_WRONLY)
+
+        def typ(text):
+            codes = {"0": 11, **{str(i): i + 1 for i in range(1, 10)}}
+            data = b""
+            for ch in text:
+                data += EVENT.pack(0, 0, 1, codes[ch], 1) + EVENT.pack(0, 0, 1, codes[ch], 0)
+            data += EVENT.pack(0, 0, 1, 28, 1)
+            os.write(w, data)
+
+        typ(str(0x049C11E8).zfill(10))       # čtečka píše desítkově
+        await _wait(lambda: T.get("hmi.user"))
+        assert T.get("hmi.user")["name"] == "Tomáš" and plc.user[1] == 2
+        typ(str(0x049C11E8).zfill(10))
+        await _wait(lambda: T.get("hmi.user") is None)
+        typ("1234567890")
+        await _wait(lambda: events and events[-1].get("action") == "unknown")
+        lg.assign_mode = True
+        typ("1234567890")
+        await _wait(lambda: events[-1].get("action") == "assign")
+        os.close(w)
+        rd._stop = True
+        t.cancel()
+    asyncio.run(scenario())
+
+
+# ------------------------------------------------------------------ uvádění do provozu a ruční pohyby
+def test_commissioning_and_manual(cfg):
+    cfg["hmi"]["http_port"] = 18767
+
+    async def scenario():
+        core = Core(cfg, sim=True, panel=False, sim_port=11104, rfid=False)
+        core.sim.random_faults = False
+        task = asyncio.create_task(core.run())
+        T = core.tags
+        await _wait(lambda: T.get("plc.alive") and T.get("can.pasek.online"))
+
+        # nový modul bez adresy (simulace má jeden náhradní světelný modul)
+        res = await core.can.commission_new()
+        assert len(res) == 1 and res[0]["type"] == "light" and res[0]["node"] == 21
+        await _wait(lambda: 21 in core.sim_can.mods and "can.unknown.21" in T.values)
+        assert await core.can.commission_new() == []
+        # přeadresování 21 → 22
+        r = await core.can.readdress(21, 22)
+        assert r["node"] == 22
+        await _wait(lambda: 22 in core.sim_can.mods)
+        # konfigurace a scény do pásku + uložení
+        r = await core.can.configure(20, cfg)
+        assert not r["errors"] and r["writes"] > 60
+        od = core.sim_can.mods[20]["od"]
+        assert od[(0x2000, 2)] == 50 and od[(0x2000, 3)] == 1          # 50 pixelů, RGBW
+        assert od[(0x2102, 1)] == 0x00FF0000 and od[(0x2102, 3)] == 2  # chod: zelená, dýchá
+        assert od[(0x1010, 1)] == 0x65766173
+        assert await core.can.identify(40, 5) is None
+        assert core.sim_can.mods[40]["identify"] == 5
+        ident = await core.can.read_identity(10)
+        assert ident[0] == 0x4E524F54 and ident[1] == 1
+
+        # ruční pohyb X1 na 150 mm (příkaz obnovovaný jako mrtvý muž)
+        core.logic.set_user({"id_num": 1, "level": 3, "name": "S"})
+        ix = next(a["index"] for a in cfg["actuators"] if a["id"] == "X1")
+        for _ in range(60):
+            core.plc.manual_cmd(ix, 5, 100.0, 150.0)
+            await asyncio.sleep(0.1)
+            if abs(T.get("plc.act.X1")["pos"] - 150) < 0.5:
+                break
+        assert abs(T.get("plc.act.X1")["pos"] - 150) < 0.5
+        # bez obnovy příkazu se pohyb zastaví
+        core.plc.manual_cmd(ix, 1, 50.0)
+        await asyncio.sleep(1.0)
+        p1 = T.get("plc.act.X1")["pos"]
+        await asyncio.sleep(0.6)
+        assert T.get("plc.act.X1")["pos"] == p1
+        # válec Y1 do pracovní polohy
+        for _ in range(20):
+            core.plc.manual_cmd(0, 3)
+            await asyncio.sleep(0.1)
+        assert T.get("plc.act.Y1")["status"] == 3 and T.get("plc.act.Y1")["sensors"] == [False, True]
+        task.cancel()
+    asyncio.run(scenario())

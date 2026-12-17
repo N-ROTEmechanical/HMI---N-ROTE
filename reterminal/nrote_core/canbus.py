@@ -19,6 +19,11 @@ EMCY_TEXT = {0x8120: "CAN pasivní", 0x8140: "návrat z bus-off", 0x8130: "ztrá
              0x3100: "podpětí", 0x2300: "přetížení výstupu lampy", 0x5000: "chyba dotykového čipu",
              0x6100: "chyba konfigurace", 0x0000: "bez chyby"}
 MASTER_ID = 1
+LSS_TX, LSS_RX = 0x7E5, 0x7E4
+VENDOR = 0x4E524F54                     # „NROT“
+PRODUCTS = {1: "light", 2: "button", 3: "touch"}
+TYPE_RANGE = {"light": [(20, 39), (10, 19)], "button": [(40, 59)], "touch": [(60, 79)]}
+ANIM = {"off": 0, "on": 1, "breathe": 2, "blink": 3, "chase": 4, "alternate": 5}
 
 
 class CanMaster:
@@ -34,6 +39,9 @@ class CanMaster:
         self.lamps = {}        # node -> [m1..m4]
         self.sent_at = {}
         self.sdo_wait: dict[int, asyncio.Future] = {}
+        self.lss_wait: asyncio.Future | None = None
+        self.lss_lock = asyncio.Lock()
+        self.sdo_lock = asyncio.Lock()
         self.bus = None
         self._stop = False
         self.tags.update({"can.connected": False, "can.error": ""})
@@ -58,17 +66,169 @@ class CanMaster:
     async def sdo_write(self, node, index, sub, value, size=4, timeout=0.5):
         """SDO expedited download. Vrací None (OK) nebo kód přerušení."""
         cs = {1: 0x2F, 2: 0x2B, 3: 0x27, 4: 0x23}[size]
-        data = struct.pack("<BHB", cs, index, sub) + int(value).to_bytes(4, "little", signed=value < 0)
-        fut = asyncio.get_running_loop().create_future()
-        self.sdo_wait[node] = fut
-        self._send(0x600 + node, data)
-        try:
-            resp = await asyncio.wait_for(fut, timeout)
-        finally:
-            self.sdo_wait.pop(node, None)
+        value = int(value) & ((1 << (8 * size)) - 1)
+        data = struct.pack("<BHB", cs, index, sub) + value.to_bytes(4, "little")
+        resp = await self._sdo(node, data, timeout)
         if resp[0] == 0x80:
             return struct.unpack_from("<I", resp, 4)[0]
         return None
+
+    async def sdo_read(self, node, index, sub, timeout=0.5):
+        """SDO expedited upload. Vrací číslo (bez znaménka)."""
+        resp = await self._sdo(node, struct.pack("<BHB", 0x40, index, sub) + bytes(4), timeout)
+        if resp[0] == 0x80:
+            raise RuntimeError(f"SDO 0x{index:04X}:{sub} uzel {node}: přerušeno 0x{struct.unpack_from('<I', resp, 4)[0]:08X}")
+        n = 4 - ((resp[0] >> 2) & 3) if resp[0] & 0x01 else 4
+        return int.from_bytes(resp[4:4 + n], "little")
+
+    async def _sdo(self, node, data, timeout):
+        async with self.sdo_lock:
+            fut = asyncio.get_running_loop().create_future()
+            self.sdo_wait[node] = fut
+            self._send(0x600 + node, data)
+            try:
+                return await asyncio.wait_for(fut, timeout)
+            finally:
+                self.sdo_wait.pop(node, None)
+
+    # ------------------------------------------------------------------ uvádění do provozu (LSS, CiA 305)
+    async def _lss(self, data, timeout=0.05):
+        """Pošle LSS požadavek; vrací odpověď nebo None (u fastscanu = „nikdo“)."""
+        self.lss_wait = asyncio.get_running_loop().create_future()
+        self._send(LSS_TX, bytes(data).ljust(8, b"\0"))
+        try:
+            return await asyncio.wait_for(self.lss_wait, timeout)
+        except asyncio.TimeoutError:
+            return None
+        finally:
+            self.lss_wait = None
+
+    async def lss_fastscan(self):
+        """Najde jeden modul bez adresy. Vrací identitu [vendor, product, revision, serial] nebo None.
+        Nalezený modul zůstane v konfiguračním stavu LSS."""
+        if await self._lss(struct.pack("<BIBBB", 0x51, 0, 0x80, 0, 0)) is None:
+            return None
+        ident = [0, 0, 0, 0]
+        for sub in range(4):
+            for bit in range(31, -1, -1):
+                if await self._lss(struct.pack("<BIBBB", 0x51, ident[sub], bit, sub, sub)) is None:
+                    ident[sub] |= 1 << bit
+            if await self._lss(struct.pack("<BIBBB", 0x51, ident[sub], 0, sub, (sub + 1) % 4)) is None:
+                raise RuntimeError("fastscan: modul přestal odpovídat")
+        return ident
+
+    async def lss_select(self, ident):
+        """Switch state selective podle identity (vendor, product, revision, serial)."""
+        for cs, v in zip((0x40, 0x41, 0x42), ident[:3]):
+            self._send(LSS_TX, struct.pack("<BI", cs, v).ljust(8, b"\0"))
+            await asyncio.sleep(0.005)
+        r = await self._lss(struct.pack("<BI", 0x43, ident[3]), 0.3)
+        if not r or r[0] != 0x44:
+            raise RuntimeError("LSS: modul s touto identitou neodpověděl")
+
+    async def lss_set_node(self, node):
+        r = await self._lss(bytes([0x11, node]), 0.3)
+        if not r or r[0] != 0x11 or r[1] != 0:
+            raise RuntimeError(f"LSS: node-ID {node} nepřijato ({r and r[1]})")
+        r = await self._lss(bytes([0x17]), 1.0)
+        if not r or r[0] != 0x17 or r[1] != 0:
+            raise RuntimeError("LSS: uložení node-ID selhalo")
+        self._send(LSS_TX, bytes([0x04, 0x00]).ljust(8, b"\0"))     # switch global → waiting, nové ID platí
+
+    async def read_identity(self, node):
+        return [await self.sdo_read(node, 0x1018, i) for i in range(1, 5)]
+
+    def free_node(self, typ, taken):
+        """Node-ID pro nový modul daného typu: role z machine.yaml, která není online, jinak volné ID v rozsahu."""
+        for n, m in self.mods.items():
+            if m["type"] == typ and not self.state[n]["online"] and n not in taken:
+                return n
+        for lo, hi in TYPE_RANGE[typ]:
+            for n in range(lo, hi + 1):
+                if n not in self.mods and n not in taken:
+                    return n
+        raise RuntimeError(f"pro typ {typ} není volné node-ID")
+
+    async def commission_new(self, progress=None):
+        """Přidělí adresy všem modulům bez adresy (fastscan → node-ID podle typu → uložit)."""
+        async with self.lss_lock:
+            done, taken = [], {n for n, st in self.state.items() if st["online"]}
+            taken |= {int(k.split(".")[2]) for k in self.tags.values if k.startswith("can.unknown.")}
+            for _ in range(32):
+                ident = await self.lss_fastscan()
+                if ident is None:
+                    break
+                typ = PRODUCTS.get(ident[1])
+                if ident[0] != VENDOR or not typ:
+                    self._send(LSS_TX, bytes([0x04, 0x00]).ljust(8, b"\0"))
+                    raise RuntimeError(f"neznámý modul (vendor 0x{ident[0]:08X}, product {ident[1]})")
+                node = self.free_node(typ, taken)
+                await self.lss_set_node(node)
+                taken.add(node)
+                item = {"node": node, "type": typ, "role": self.mods.get(node, {}).get("role"),
+                        "serial": f"{ident[3]:08X}", "revision": f"{ident[2] >> 16}.{ident[2] & 0xFFFF}"}
+                done.append(item)
+                if progress:
+                    progress(item)
+                await asyncio.sleep(0.05)
+            return done
+
+    async def readdress(self, old, new):
+        """Změní node-ID modulu (např. vyměněný modul do role z machine.yaml)."""
+        async with self.lss_lock:
+            ident = await self.read_identity(old)
+            await self.lss_select(ident)
+            await self.lss_set_node(new)
+            return {"node": new, "serial": f"{ident[3]:08X}"}
+
+    async def identify(self, node, seconds=10):
+        """Modul bliká (světlo / kontrolky), aby ho technik našel ve stroji."""
+        return await self.sdo_write(node, 0x2F00, 0, seconds, 2)
+
+    async def configure(self, node, cfg):
+        """Nahraje konfiguraci modulu a definice scén z machine.yaml a uloží je do flash modulu."""
+        m = self.mods[node]
+        writes = []
+        if m["type"] in ("light", "touch"):
+            ob = m.get("object", {})
+            # role světla: 0 maják, 1 pásek, 2 prstenec touch (light_role v machine.yaml, jinak podle počtu pixelů)
+            role = 2 if m["type"] == "touch" else {"beacon": 0, "strip": 1}.get(
+                m.get("light_role"), 1 if int(m.get("pixels", 0)) > 24 else 0)
+            if m["type"] == "light":
+                chip = str(m.get("chip", "")).upper()
+                rgbw = 1 if ("RGBW" in chip or chip.startswith("WS2814") or chip.startswith("SK6812")) else 0
+                order = int(str(m.get("color_order", "0x0123" if rgbw else "0x1023")), 0)
+                writes += [(0x2000, 1, role, 1), (0x2000, 3, rgbw, 1), (0x2000, 4, order, 2)]
+                if m.get("pixels"):
+                    writes.append((0x2000, 2, int(m["pixels"]), 2))
+            writes += [(0x2000, 5, int(m.get("max_brightness", 255)), 1),
+                       (0x2000, 6, int(cfg["lights"]["no_comm_scene"]), 1)]
+            for n, sc in sorted(cfg["lights"].get("scenes", {}).items()):
+                idx = 0x2100 + int(n)
+                writes += [(idx, 1, sc["color"], 4), (idx, 2, sc.get("color2", 0), 4),
+                           (idx, 3, sc["anim"], 1), (idx, 4, sc.get("period", 1000), 2),
+                           (idx, 5, sc.get("param", 50), 1)]
+            if m["type"] == "touch":
+                for sub, key, size in ((1, "threshold", 2), (2, "steps", 1), (3, "highlight", 1), (4, "reverse", 1),
+                                       (5, "led_at_12", 1), (6, "tpdo_ms", 2), (7, "tpdo_min_ms", 2), (8, "tap_ms", 2)):
+                    if key in ob:
+                        writes.append((0x2300, sub, int(ob[key]), size))
+        elif m["type"] == "button":
+            ob = m.get("object", {})
+            for sub, key, size in ((1, "debounce_ms", 1), (2, "hold_ms", 2), (3, "lamp_max", 1), (4, "tpdo_ms", 2)):
+                if key in ob:
+                    writes.append((0x2200, sub, int(ob[key]), size))
+        errors = []
+        for idx, sub, val, size in writes:
+            ab = await self.sdo_write(node, idx, sub, val, size)
+            if ab:
+                errors.append(f"0x{idx:04X}:{sub} → přerušeno 0x{ab:08X}")
+        if not errors:
+            ab = await self.sdo_write(node, 0x1010, 1, 0x65766173, 4)    # „save“
+            if ab:
+                errors.append(f"uložení 0x1010 → 0x{ab:08X}")
+        self.sent_at[node] = 0
+        return {"node": node, "writes": len(writes), "errors": errors}
 
     def nmt(self, cmd, node=0):
         self._send(0x000, bytes([cmd, node]))
@@ -160,6 +320,15 @@ class CanMaster:
             return
         cob, d = msg.arbitration_id, bytes(msg.data)
         fn, node = cob & 0x780, cob & 0x7F
+        if cob == LSS_RX:
+            if self.lss_wait and not self.lss_wait.done():
+                self.lss_wait.set_result(d)
+            return
+        if fn == 0x580 and node in self.sdo_wait:
+            f = self.sdo_wait[node]
+            if not f.done():
+                f.set_result(d)
+            return
         if node not in self.mods:
             if fn == 0x700 and node != MASTER_ID:
                 self.tags.update({f"can.unknown.{node}": time.time()})
@@ -169,6 +338,9 @@ class CanMaster:
         if fn == 0x700 and d:
             st["seen"] = time.monotonic()
             nmt = NMT_STATES.get(d[0] & 0x7F, hex(d[0]))
+            if d[0] == 0x00:            # boot-up: modul po restartu čeká na nové RPDO
+                st["edges"] = None
+                self.sent_at[node] = 0
             if nmt != st["nmt"]:
                 st["nmt"] = nmt
                 self.tags.update({f"can.{role}.nmt": nmt})
@@ -179,15 +351,13 @@ class CanMaster:
             code = d[0] | d[1] << 8
             self.tags.update({f"can.{role}.emcy": {"code": f"0x{code:04X}", "text": EMCY_TEXT.get(code, ""),
                                                    "t": time.time()}})
-        elif fn == 0x580 and node in self.sdo_wait:
-            f = self.sdo_wait[node]
-            if not f.done():
-                f.set_result(d)
         elif fn == 0x180:
             if m["type"] == "button" and len(d) >= 5:
                 self._button(m, st, d)
             elif m["type"] == "touch" and len(d) >= 4:
                 ang = d[0] | d[1] << 8
+                if len(d) >= 5:
+                    self.tags.update({f"can.{role}.taps": d[4]})
                 self.tags.update({f"can.{role}.angle": None if ang == 0xFFFF else ang,
                                   f"can.{role}.ring": bool(d[2] & 1), f"can.{role}.center": bool(d[2] & 2),
                                   f"can.{role}.blocked": bool(d[2] & 4), f"can.{role}.fault": bool(d[2] & 8),
@@ -215,56 +385,141 @@ class CanMaster:
 # ====================================================================== simulované moduly
 
 class SimModules:
-    """Simulace CAN modulů na virtuální sběrnici python-can (pro vývoj a testy bez HW)."""
+    """Simulace CAN modulů na virtuální sběrnici python-can (vývoj a testy bez HW).
 
-    def __init__(self, cfg, channel="nrote-sim"):
+    Moduly z machine.yaml jsou nakonfigurované, `spare` přidá moduly bez adresy (LSS)."""
+
+    def __init__(self, cfg, channel="nrote-sim", spare=("light",)):
         self.cfg = cfg
         self.channel = channel
-        self.mods = {m["node"]: m for m in cfg["can"]["modules"]}
-        self.scene = {}
-        self.lamps = {}
-        self.inputs = {n: 0 for n, m in self.mods.items() if m["type"] == "button"}
-        self.edges = {n: [0, 0, 0, 0] for n in self.inputs}
+        self.mods = {}
+        self.unconf = []
+        prod = {v: k for k, v in PRODUCTS.items()}
+        for k, m in enumerate(cfg["can"]["modules"]):
+            self.mods[m["node"]] = self._mk(m["type"], 0x1000 + k)
+        for k, t in enumerate(spare):
+            d = self._mk(t, 0x2000 + k)
+            self.unconf.append(d)
+        self._prod = prod
+        self.scene, self.lamps, self.od = {}, {}, {}
         self.master_seen = 0.0
         self.bus = None
+
+    def _mk(self, typ, serial):
+        prod = {v: k for k, v in PRODUCTS.items()}[typ]
+        return {"type": typ, "ident": [VENDOR, prod, 0x00010000, serial], "inputs": 0, "edges": [0, 0, 0, 0],
+                "od": {}, "lss": None, "pos": 0, "new": None, "boot": True, "identify": 0}
+
+    def _tx(self, cob, data):
+        self.bus.send(can.Message(arbitration_id=cob, data=bytes(data), is_extended_id=False))
 
     async def run(self):
         self.bus = can.Bus(interface="virtual", channel=self.channel, receive_own_messages=False)
         reader = can.AsyncBufferedReader()
         can.Notifier(self.bus, [reader], loop=asyncio.get_running_loop())
-        asyncio.create_task(self._tx())
+        asyncio.create_task(self._cyclic())
         async for msg in reader:
-            cob, d = msg.arbitration_id, bytes(msg.data)
-            node = cob & 0x7F
-            if cob == 0x701:
-                self.master_seen = time.monotonic()
-            elif cob & 0x780 == 0x200 and node in self.mods:
-                if self.mods[node]["type"] == "button":
-                    self.lamps[node] = list(d[:4])
+            self._rx(msg.arbitration_id, bytes(msg.data))
+
+    def _rx(self, cob, d):
+        node = cob & 0x7F
+        if cob == 0x701:
+            self.master_seen = time.monotonic()
+        elif cob == LSS_TX:
+            self._lss(d)
+        elif cob & 0x780 == 0x200 and node in self.mods:
+            if self.mods[node]["type"] == "button":
+                self.lamps[node] = list(d[:4])
+            else:
+                self.scene[node] = d[0]
+        elif cob & 0x780 == 0x600 and node in self.mods:
+            m = self.mods[node]
+            cs, idx, sub = d[0], d[1] | d[2] << 8, d[3]
+            if cs == 0x40:
+                v = m["ident"][sub - 1] if idx == 0x1018 and 1 <= sub <= 4 else m["od"].get((idx, sub))
+                if v is None:
+                    self._tx(0x580 + node, bytes([0x80]) + d[1:4] + struct.pack("<I", 0x06020000))
                 else:
-                    self.scene[node] = d[0]
-            elif cob & 0x780 == 0x600 and node in self.mods:
-                self.bus.send(can.Message(arbitration_id=0x580 + node, data=bytes([0x60]) + d[1:4] + bytes(4),
-                                          is_extended_id=False))
+                    self._tx(0x580 + node, bytes([0x43]) + d[1:4] + struct.pack("<I", v & 0xFFFFFFFF))
+            else:
+                n = 4 - ((cs >> 2) & 3)
+                m["od"][(idx, sub)] = int.from_bytes(d[4:4 + n], "little")
+                if idx == 0x2F00:
+                    m["identify"] = m["od"][(idx, sub)]
+                self._tx(0x580 + node, bytes([0x60]) + d[1:4] + bytes(4))
+
+    def _lss(self, d):
+        cs = d[0]
+        allm = list(self.mods.values()) + self.unconf
+        if cs == 0x04:                                   # switch global
+            for m in allm:
+                m["lss"] = "config" if d[1] == 1 else None
+                if d[1] == 0 and m.get("new"):
+                    self._apply_new(m)
+        elif cs == 0x51:                                 # fastscan
+            idn, bit, sub, nxt = struct.unpack_from("<IBBB", d, 1)
+            for m in self.unconf:
+                if bit == 0x80:
+                    m["lss"], m["pos"] = "scan", 0
+                    self._tx(LSS_RX, bytes([0x4F]).ljust(8, b"\0"))
+                elif m["lss"] == "scan" and sub == m["pos"]:
+                    mask = (0xFFFFFFFF << bit) & 0xFFFFFFFF
+                    if (m["ident"][sub] ^ idn) & mask == 0:
+                        self._tx(LSS_RX, bytes([0x4F]).ljust(8, b"\0"))
+                        if bit == 0:
+                            if nxt < sub:
+                                m["lss"] = "config"
+                            m["pos"] = nxt
+        elif 0x40 <= cs <= 0x43:                         # switch selective
+            v = struct.unpack_from("<I", d, 1)[0]
+            for m in allm:
+                if cs == 0x40:
+                    m["sel"] = 0
+                if m.get("sel", -1) == cs - 0x40 and m["ident"][cs - 0x40] == v:
+                    m["sel"] = cs - 0x40 + 1
+                    if cs == 0x43:
+                        m["lss"] = "config"
+                        self._tx(LSS_RX, bytes([0x44]).ljust(8, b"\0"))
+        else:
+            for m in allm:
+                if m["lss"] != "config":
+                    continue
+                if cs == 0x11:
+                    m["new"] = d[1]
+                    self._tx(LSS_RX, bytes([0x11, 0]).ljust(8, b"\0"))
+                elif cs == 0x17:
+                    self._tx(LSS_RX, bytes([0x17, 0]).ljust(8, b"\0"))
+
+    def _apply_new(self, m):
+        new = m.pop("new")
+        m["new"], m["lss"] = None, None
+        for k, v in list(self.mods.items()):
+            if v is m:
+                del self.mods[k]
+        if m in self.unconf:
+            self.unconf.remove(m)
+        self.mods[new] = m
+        m["boot"] = True
 
     def press(self, node, inp, down=True):
+        m = self.mods[node]
         bit = 1 << (inp - 1)
-        if down and not self.inputs[node] & bit:
-            self.edges[node][inp - 1] = (self.edges[node][inp - 1] + 1) & 0xFF
-        self.inputs[node] = self.inputs[node] | bit if down else self.inputs[node] & ~bit
+        if down and not m["inputs"] & bit:
+            m["edges"][inp - 1] = (m["edges"][inp - 1] + 1) & 0xFF
+        m["inputs"] = m["inputs"] | bit if down else m["inputs"] & ~bit
         self._pdo(node)
 
     def _pdo(self, node):
-        self.bus.send(can.Message(arbitration_id=0x180 + node,
-                                  data=bytes([self.inputs[node], *self.edges[node], 0]), is_extended_id=False))
+        m = self.mods[node]
+        self._tx(0x180 + node, bytes([m["inputs"], *m["edges"], 0]))
 
-    async def _tx(self):
+    async def _cyclic(self):
         while True:
-            for n, m in self.mods.items():
-                self.bus.send(can.Message(arbitration_id=0x700 + n, data=b"\x05", is_extended_id=False))
+            for n, m in list(self.mods.items()):
+                self._tx(0x700 + n, b"\x00" if m["boot"] else b"\x05")
+                m["boot"] = False
                 if m["type"] == "button":
                     self._pdo(n)
                 elif m["type"] == "touch":
-                    self.bus.send(can.Message(arbitration_id=0x180 + n, data=b"\xff\xff\x00\x00",
-                                              is_extended_id=False))
+                    self._tx(0x180 + n, b"\xff\xff\x00\x00\x00")
             await asyncio.sleep(0.1)

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import os
+import re
 
 import yaml
 
@@ -26,11 +27,31 @@ DEFAULTS = {
                   "actuator_sensors": 8},
     "can": {"interface": "can0", "bitrate": 500000, "heartbeat_ms": 250, "sync_ms": 100,
             "node_timeout_ms": 750, "modules": []},
-    "lights": {"state_scene": {}, "warning_scene": 5, "no_comm_scene": 11, "brightness": 255},
+    "lights": {"state_scene": {}, "warning_scene": 5, "no_comm_scene": 11, "brightness": 255, "scenes": {}},
+    "rfid": {"device": "auto", "match": ""},
     "panel": {"driver": "esp", "port": "auto", "baud": 115200,
               "buttons": ["start", "stop", "ack", "f1", "f2", "f3", "f4", "tstop"]},
-    "hmi": {"require_login": True, "http_port": 8766, "bind": "127.0.0.1"},
+    "hmi": {"require_login": True, "http_port": 8766, "bind": "127.0.0.1", "data_dir": "/var/lib/nrote"},
+    "users": [],
     "steps": [], "actuators": [], "alarms": [], "warnings": [], "recipes": {"params": []},
+}
+ANIM = {"off": 0, "on": 1, "breathe": 2, "blink": 3, "chase": 4, "alternate": 5}
+# Výchozí vzhled scén (barva 0xRRGGBBWW). Barvy podle konvence N-ROTE: zelená chod, modrá materiál,
+# žlutá neblokační chyba, červená blokační chyba, bílá výchozí poloha / stop.
+DEFAULT_LOOK = {
+    0: {"color": "#00000000", "anim": "off"},
+    1: {"color": "#00FF0000", "anim": "on"},
+    2: {"color": "#00FF0000", "anim": "breathe", "period": 4000},
+    3: {"color": "#00FF0000", "anim": "blink", "period": 1500, "param": 50},
+    4: {"color": "#0060FF00", "anim": "breathe", "period": 2500},
+    5: {"color": "#FFC00000", "anim": "blink", "period": 1500, "param": 50},
+    6: {"color": "#FF000000", "anim": "blink", "period": 1000, "param": 50},
+    7: {"color": "#FF000000", "anim": "on"},
+    8: {"color": "#FF000000", "anim": "breathe", "period": 1200},
+    9: {"color": "#000000FF", "anim": "chase", "period": 1500, "param": 6},
+    10: {"color": "#000000FF", "anim": "on"},
+    11: {"color": "#000000FF", "anim": "blink", "period": 2000, "param": 20},
+    12: {"color": "#C000FF00", "color2": "#000000FF", "anim": "alternate", "period": 400},
 }
 DEFAULT_SCENES = {"init": 11, "stopped": 0, "ready": 1, "run": 2, "stopping": 3, "material": 4,
                   "error": 6, "tstop": 7, "total_stop": 8, "manual": 10, "homing": 9}
@@ -55,6 +76,20 @@ def _sensor(s):
         return {"id": str(s["id"]), "text": str(s.get("text", ""))}
     parts = str(s).split(" ", 1)
     return {"id": parts[0], "text": parts[1] if len(parts) > 1 else ""}
+
+
+def _color(c) -> int:
+    """'#RRGGBBWW', '#RRGGBB', 0x… nebo číslo → u32 0xRRGGBBWW."""
+    if isinstance(c, int):
+        return c & 0xFFFFFFFF
+    h = str(c).strip().lstrip("#")
+    if h.lower().startswith("0x"):
+        return int(h, 16) & 0xFFFFFFFF
+    if len(h) == 6:
+        h += "00"
+    if len(h) != 8:
+        raise ValueError(f"barva {c}")
+    return int(h, 16)
 
 
 def load(path: str) -> dict:
@@ -139,6 +174,29 @@ def validate(cfg: dict) -> None:
         if k not in STATE_IDS:
             err.append(f"lights.state_scene: neznámý stav {k}")
     cfg["lights"]["state_scene"] = sc
+    looks = {k: dict(v) for k, v in DEFAULT_LOOK.items()}
+    for k, v in (cfg["lights"].get("scenes") or {}).items():
+        looks[int(k)] = {**looks.get(int(k), {}), **v}
+    for n, lk in looks.items():
+        if not 0 <= n <= 15:
+            err.append(f"lights.scenes: scéna {n} mimo 0–15")
+            continue
+        try:
+            lk["color"] = _color(lk.get("color", 0))
+            lk["color2"] = _color(lk.get("color2", 0))
+            lk["anim"] = ANIM[lk.get("anim", "on")] if isinstance(lk.get("anim", "on"), str) else int(lk["anim"])
+            lk["period"] = max(50, min(60000, int(lk.get("period", 1000))))
+            lk["param"] = int(lk.get("param", 50))
+        except (KeyError, ValueError) as e:
+            err.append(f"lights.scenes {n}: {e}")
+    cfg["lights"]["scenes"] = looks
+    for m in cfg["can"]["modules"]:
+        if m.get("light_role") not in (None, "beacon", "strip"):
+            err.append(f"can modul {m.get('role')}: light_role musí být beacon nebo strip")
+        for lp in m.get("lamps", []) or []:
+            src = str(lp.get("source", "off"))
+            if src not in ("start", "stop", "ack", "on", "off", "breathe") and not re.fullmatch(r"plc:\d+", src):
+                err.append(f"can modul {m.get('role')}: neznámý zdroj kontrolky {src}")
     if cfg["plc"]["driver"] not in ("s7", "sim"):
         err.append("plc.driver musí být s7 nebo sim")
     if err:

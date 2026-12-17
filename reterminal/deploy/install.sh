@@ -7,7 +7,8 @@
 #   - nainstaluje balíčky (python3-venv, chromium, can-utils, curl),
 #   - zkopíruje repozitář do /opt/nrote a vytvoří virtuální prostředí Pythonu,
 #   - zkopíruje konfiguraci stroje do /etc/nrote/machine.yaml (zdroj pravdy zůstává v gitu),
-#   - založí systémového uživatele nrote (skupina dialout kvůli USB panelu),
+#   - založí systémového uživatele nrote (skupiny dialout a input kvůli USB panelu a RFID čtečce),
+#     data (uživatelé a karty) ukládá do /var/lib/nrote,
 #   - zapne služby nrote-can (can0, bitrate z machine.yaml) a nrote-core,
 #   - nastaví kiosk: po přihlášení do grafického sezení se otevře HMI přes celou obrazovku.
 # Volitelně:  --readonly   zapne overlay (read-only kořenový systém) přes raspi-config – až po odladění!
@@ -34,7 +35,8 @@ apt-get install -y -qq python3-venv python3-pip can-utils curl rsync "$BROWSER_P
 
 echo "== uživatel nrote"
 id nrote >/dev/null 2>&1 || useradd --system --home /opt/nrote --shell /usr/sbin/nologin nrote
-usermod -aG dialout nrote
+usermod -aG dialout,input nrote
+mkdir -p /var/lib/nrote && chown nrote:nrote /var/lib/nrote
 
 echo "== kopie do /opt/nrote"
 mkdir -p /opt/nrote
@@ -103,6 +105,7 @@ if [[ $READONLY -eq 1 ]]; then
   echo "== read-only kořenový systém (overlay)"
   raspi-config nonint enable_overlayfs
   echo "   Změny konfigurace pak jen po: sudo raspi-config nonint disable_overlayfs && reboot"
+  echo "   POZOR: v režimu overlay se neukládají ani změny uživatelů a karet v /var/lib/nrote."
 fi
 
 echo

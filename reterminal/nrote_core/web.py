@@ -76,7 +76,7 @@ class Web:
         push_ev = lambda ev: evq.full() or evq.put_nowait(ev)  # noqa: E731
         self.core.logic.listeners.append(push_ev)
         await ws.send_str(_json({"t": "hello", "config": hmi_view(self.core.cfg), "tags": self.core.tags.values,
-                                 "sim": self.core.sim is not None}))
+                                 "sim": self.core.sim is not None, "users": self.core.users.users}))
 
         async def sender():
             while True:
@@ -118,7 +118,20 @@ class Web:
         elif t == "speed":
             plc.set_speed(int(m["value"]))
         elif t == "manual":
-            plc.manual_cmd(int(m["index"]), int(m["cmd"]), float(m.get("speed", 0)))
+            plc.manual_cmd(int(m["index"]), int(m["cmd"]), float(m.get("speed", 0)), float(m.get("target", 0)))
+        elif t == "users":
+            c.users.save(list(m.get("users", [])))
+        elif t == "rfid_assign":
+            lg.assign_mode = bool(m.get("on"))
+        elif t == "can":
+            def reply(o):
+                asyncio.ensure_future(ws.send_str(_json(o)))
+            async def job():
+                try:
+                    await c.can_action(m, reply)
+                except Exception as e:  # noqa: BLE001
+                    reply({"t": "can", "error": str(e)})
+            asyncio.ensure_future(job())
         elif t == "recipe":
             plc.recipe(int(m["number"]), list(m.get("params", [])))
         elif t == "panel_hr":

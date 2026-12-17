@@ -182,7 +182,7 @@ def build(cfg: dict):
         F("Homed", "Bool", "stroj je ve výchozí poloze"),
         F("Alarm", Arr(itf["alarms"], "Bool"), "poruchy podle alarms[].index v machine.yaml"),
         F("Warning", Arr(itf["warnings"], "Bool"), "varování podle warnings[].index"),
-        F("Lamp", Arr(itf["lamps"], "USInt"), "požadavek PLC na kontrolku: 0 rozhodne HMI, 1 vyp, 2 svítí, 3 bliká, 4 bliká rychle"),
+        F("Lamp", Arr(itf["lamps"], "USInt"), "požadavek PLC na kontrolku: 0 rozhodne HMI, 1 vyp, 2 svítí, 3 bliká, 4 bliká rychle, 5 dýchá"),
         F("Actuator", Arr(nact, act), "pohony v pořadí actuators v machine.yaml"),
     ]
     hmi = [
@@ -194,8 +194,10 @@ def build(cfg: dict):
         F("UserLevel", "Int", "0 nikdo, 1 obsluha, 2 seřizovač, 3 údržba"),
         F("SpeedOverride", "Int", "rychlost stroje v %"),
         F("ManualIndex", "Int", "index pohonu pro ruční ovládání"),
-        F("ManualCmd", "Int", "0 nic, 1 jog +, 2 jog −, 3 do pracovní polohy, 4 do výchozí polohy (drží se, dokud je tlačítko stisknuté)"),
-        F("ManualSpeed", "Real", "rychlost ručního pohybu"),
+        F("ManualCmd", "Int", "0 nic, 1 jog +, 2 jog −, 3 do pracovní polohy, 4 do výchozí polohy / reference, "
+                              "5 najet na ManualTarget (HMI drží příkaz, dokud pohyb trvá; bez obnovy do 0,4 s = 0)"),
+        F("ManualSpeed", "Real", "rychlost ručního pohybu (Hz, mm/s, °/s)"),
+        F("ManualTarget", "Real", "cílová poloha pro ManualCmd 5"),
         F("RecipeNumber", "Int", "číslo receptury k převzetí"),
         F("RecipeSeq", "Int", "změna = PLC má převzít RecipeParam"),
         F("RecipeParam", Arr(itf["recipe_params"], "Real"), "parametry receptury podle recipes.params"),

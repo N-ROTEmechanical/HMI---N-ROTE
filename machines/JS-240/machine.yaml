@@ -76,8 +76,8 @@ can:
   sync_ms: 100
   node_timeout_ms: 750
   modules:
-    - {role: majak, type: light, node: 10, name: Maják}
-    - {role: pasek, type: light, node: 20, name: LED pásek, pixels: 50, chip: WS2814F}
+    - {role: majak, type: light, node: 10, name: Maják, light_role: beacon, pixels: 24, chip: WS2812B}   # počet LED a čip majáku ověřit
+    - {role: pasek, type: light, node: 20, name: LED pásek, light_role: strip, pixels: 50, chip: WS2814F}
     - role: tlacitka
       type: button
       node: 40
@@ -87,7 +87,8 @@ can:
         - {in: 2, cmd: stop}
         - {in: 3, cmd: ack}
         - {in: 4, plc_input: 0}
-      lamps:                  # zdroj: start, stop, ack, scene, plc:<index>, on, off
+      object: {debounce_ms: 20, hold_ms: 800}   # parametry modulu (SDO 0x2200), nepovinné
+      lamps:                  # zdroj: start, stop, ack, breathe, plc:<index>, on, off
         - {out: 1, source: start}
         - {out: 2, source: stop}
         - {out: 3, source: ack}
@@ -111,6 +112,21 @@ lights:
   warning_scene: 5        # při aktivním varování a stavu run/ready
   no_comm_scene: 11       # PLC neodpovídá
   brightness: 255
+  # Vzhled scén (nahrává se do modulů tlačítkem „Nahrát konfiguraci“ na servisní stránce).
+  # Výchozí barvy jsou v nrote_core/config.py (DEFAULT_LOOK); tady jen změny. Barva #RRGGBBWW,
+  # anim: off, on, breathe, blink, chase, alternate; period ms; param = střída % / šířka px.
+  scenes:
+    2: {color: "#00FF0000", anim: breathe, period: 5000}   # chod: zelená, velmi pomalu dýchá
+
+# USB RFID čtečka (HID klávesnice). auto = první USB klávesnice v /dev/input/by-id,
+# match = regulární výraz na název zařízení, pokud je připojeno víc klávesnic.
+rfid:
+  device: auto
+  match: ""
+
+# Uživatelé se spravují na obrazovce Uživatelé a práva a ukládají do /var/lib/nrote/users.json.
+# Tady lze zadat počáteční seznam pro nový stroj (použije se, jen když users.json ještě neexistuje).
+users: []
 
 panel:
   driver: esp             # esp = Waveshare ESP32-S3 přes USB, none = bez panelu
@@ -123,3 +139,4 @@ hmi:
   require_login: true     # START jen s přihlášeným uživatelem
   http_port: 8766
   bind: 127.0.0.1         # 0.0.0.0 = servisní přístup ze sítě
+  data_dir: /var/lib/nrote
