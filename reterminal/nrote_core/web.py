@@ -36,6 +36,7 @@ class Web:
         r.add_get("/index.html", self.index)
         r.add_get("/nrote-live.js", self.static_file("nrote-live.js", "application/javascript"))
         r.add_get("/service", self.static_file("service.html", "text/html"))
+        r.add_get("/sim", self.static_file("sim.html", "text/html"))
         r.add_get("/ws", self.ws)
         r.add_get("/api/state", self.state)
         r.add_get("/api/config", self.config)
@@ -137,7 +138,10 @@ class Web:
         elif t == "panel_hr":
             await c.esp.write_hr(int(m["reg"]), int(m["value"]))
         elif t == "sim" and c.sim:
-            await c.sim_action(m)
+            try:
+                await c.sim_action(m)
+            except (ValueError, KeyError, StopIteration) as e:
+                await ws.send_str(_json({"t": "event", "event": {"kind": "warn", "text": f"simulace: {e}", "source": "sim", "t": 0}}))
         elif t == "ping":
             await ws.send_str(_json({"t": "pong"}))
         else:

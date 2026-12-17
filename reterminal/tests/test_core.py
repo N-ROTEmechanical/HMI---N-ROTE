@@ -367,3 +367,33 @@ def test_commissioning_and_manual(cfg):
         assert T.get("plc.act.Y1")["status"] == 3 and T.get("plc.act.Y1")["sensors"] == [False, True]
         task.cancel()
     asyncio.run(scenario())
+
+
+def test_sim_modules_hotplug(cfg):
+    """Simulátor: vložení / odpojení modulu za běhu, dotyk na prstenec."""
+    cfg["hmi"]["http_port"] = 18768
+
+    async def scenario():
+        core = Core(cfg, sim=True, panel=False, sim_port=11105, rfid=False)
+        task = asyncio.create_task(core.run())
+        T = core.tags
+        await _wait(lambda: T.get("can.touch.online"))
+        uid = next(d["uid"] for d in core.sim_can.devs if d["node"] == 60)
+        core.sim_can.touch(uid, 90)
+        await _wait(lambda: T.get("can.touch.angle") == 90 and T.get("can.touch.ring"))
+        core.sim_can.touch(uid, None, center=True)
+        await _wait(lambda: T.get("can.touch.center") and T.get("can.touch.taps") == 1)
+        # odpojený modul přestane posílat heartbeat
+        core.sim_can.set_online(uid, False)
+        await _wait(lambda: not T.get("can.touch.online"))
+        core.sim_can.set_online(uid, True)
+        await _wait(lambda: T.get("can.touch.online"))
+        # nový maják s 9 patry na uzlu 11 (není v machine.yaml) → hlásí se jako neznámý uzel
+        d = core.sim_can.add("light", 11, {"light_role": "beacon", "tiers": 9})
+        await _wait(lambda: "can.unknown.11" in T.values)
+        snap = {s["uid"]: s for s in T.get("sim.can")}
+        assert snap[d["uid"]]["params"]["tiers"] == 9 and not snap[d["uid"]]["known"]
+        core.sim_can.remove(d["uid"])
+        await _wait(lambda: d["uid"] not in {s["uid"] for s in T.get("sim.can")})
+        task.cancel()
+    asyncio.run(scenario())

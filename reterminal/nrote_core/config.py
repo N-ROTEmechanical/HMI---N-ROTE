@@ -193,6 +193,14 @@ def validate(cfg: dict) -> None:
     for m in cfg["can"]["modules"]:
         if m.get("light_role") not in (None, "beacon", "strip"):
             err.append(f"can modul {m.get('role')}: light_role musí být beacon nebo strip")
+        if m.get("type") == "light":
+            # maják: patra × LED na patro, pásek: segmenty × LED na segment (stejná deska CAN-light)
+            if m.get("light_role") == "beacon" and not m.get("pixels"):
+                m["pixels"] = int(m.get("tiers", 9)) * int(m.get("pixels_per_tier", 1))
+            elif m.get("light_role") == "strip" and not m.get("pixels"):
+                m["pixels"] = int(m.get("segments", 1)) * int(m.get("pixels_per_segment", 1))
+            if m.get("pixels") and not 1 <= int(m["pixels"]) <= 150:
+                err.append(f"can modul {m.get('role')}: počet pixelů {m['pixels']} mimo 1–150")
         for lp in m.get("lamps", []) or []:
             src = str(lp.get("source", "off"))
             if src not in ("start", "stop", "ack", "on", "off", "breathe") and not re.fullmatch(r"plc:\d+", src):
@@ -216,4 +224,6 @@ def hmi_view(cfg: dict) -> dict:
         "panel": {"buttons": cfg["panel"]["buttons"]},
         "hmi": {"require_login": cfg["hmi"]["require_login"]},
         "can": [{k: m.get(k) for k in ("role", "type", "node", "name")} for m in cfg["can"]["modules"]],
+        "scenes": cfg["lights"]["scenes"],
+        "no_comm_scene": cfg["lights"]["no_comm_scene"],
     }

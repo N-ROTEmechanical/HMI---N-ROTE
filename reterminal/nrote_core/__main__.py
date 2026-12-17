@@ -45,7 +45,7 @@ class Core:
         self.can = None
         if cfg["can"]["modules"]:
             if sim:
-                self.sim_can = SimModules(cfg)
+                self.sim_can = SimModules(cfg, on_change=self._sim_dirty)
                 self.can = CanMaster(cfg, self.tags, interface="virtual", channel=self.sim_can.channel)
             else:
                 self.can = CanMaster(cfg, self.tags)
@@ -58,6 +58,15 @@ class Core:
         if self.can:
             self.can.on_input = self.logic.can_input
         self.tags.update({"core.sim": bool(sim), "machine": cfg.get("machine", {})})
+
+    def _sim_dirty(self):
+        self._sim_changed = True
+
+    async def _sim_publish(self):
+        """Stav simulovaných modulů pro stránku /sim (tag sim.can)."""
+        while True:
+            self.tags.update({"sim.can": self.sim_can.snapshot()})
+            await asyncio.sleep(0.1)
 
     @staticmethod
     def _data_dir(d):
@@ -106,7 +115,17 @@ class Core:
         elif a == "random_faults":
             self.sim.random_faults = bool(m.get("on"))
         elif a == "press" and self.sim_can:
-            self.sim_can.press(int(m["node"]), int(m["input"]), bool(m.get("down", True)))
+            self.sim_can.press(int(m.get("node") or 0), int(m["input"]), bool(m.get("down", True)), uid=m.get("uid"))
+        elif a == "can_add" and self.sim_can:
+            node = m.get("node")
+            self.sim_can.add(m["type"], int(node) if node not in (None, "") else None, m.get("params") or {})
+        elif a == "can_remove" and self.sim_can:
+            self.sim_can.remove(int(m["uid"]))
+        elif a == "can_online" and self.sim_can:
+            self.sim_can.set_online(int(m["uid"]), bool(m.get("on")))
+        elif a == "touch" and self.sim_can:
+            ang = m.get("angle")
+            self.sim_can.touch(int(m["uid"]), None if ang is None else float(ang), bool(m.get("center")))
         elif a == "rfid":
             self.logic.rfid_card(str(m["card"]))
         elif a == "panel_button":
@@ -119,6 +138,7 @@ class Core:
             tasks.append(asyncio.create_task(self.sim.run()))
         if self.sim_can:
             tasks.append(asyncio.create_task(self.sim_can.run()))
+            tasks.append(asyncio.create_task(self._sim_publish()))
             await asyncio.sleep(0.05)
         tasks += [asyncio.create_task(self.plc.run()), asyncio.create_task(self.esp.run()),
                   asyncio.create_task(self.logic.run())]

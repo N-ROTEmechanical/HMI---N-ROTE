@@ -92,7 +92,7 @@ class CanMaster:
                 self.sdo_wait.pop(node, None)
 
     # ------------------------------------------------------------------ uvádění do provozu (LSS, CiA 305)
-    async def _lss(self, data, timeout=0.05):
+    async def _lss(self, data, timeout=0.1):
         """Pošle LSS požadavek; vrací odpověď nebo None (u fastscanu = „nikdo“)."""
         self.lss_wait = asyncio.get_running_loop().create_future()
         self._send(LSS_TX, bytes(data).ljust(8, b"\0"))
@@ -155,7 +155,14 @@ class CanMaster:
             done, taken = [], {n for n, st in self.state.items() if st["online"]}
             taken |= {int(k.split(".")[2]) for k in self.tags.values if k.startswith("can.unknown.")}
             for _ in range(32):
-                ident = await self.lss_fastscan()
+                for attempt in range(3):           # zpožděná odpověď (zatížená sběrnice) → fastscan znovu od začátku
+                    try:
+                        ident = await self.lss_fastscan()
+                        break
+                    except RuntimeError:
+                        if attempt == 2:
+                            raise
+                        await asyncio.sleep(0.3)
                 if ident is None:
                     break
                 typ = PRODUCTS.get(ident[1])
@@ -387,31 +394,106 @@ class CanMaster:
 class SimModules:
     """Simulace CAN modulů na virtuální sběrnici python-can (vývoj a testy bez HW).
 
-    Moduly z machine.yaml jsou nakonfigurované, `spare` přidá moduly bez adresy (LSS)."""
+    Moduly z machine.yaml startují nakonfigurované. Ze stránky /sim lze za běhu přidávat a odebírat
+    další moduly – s adresou nebo bez ní (pak čekají na přidělení přes LSS) – mačkat tlačítka,
+    dotýkat se prstence a sledovat, co moduly svítí."""
 
-    def __init__(self, cfg, channel="nrote-sim", spare=("light",)):
+    def __init__(self, cfg, channel="nrote-sim", spare=("light",), on_change=None):
         self.cfg = cfg
         self.channel = channel
-        self.mods = {}
-        self.unconf = []
-        prod = {v: k for k, v in PRODUCTS.items()}
-        for k, m in enumerate(cfg["can"]["modules"]):
-            self.mods[m["node"]] = self._mk(m["type"], 0x1000 + k)
-        for k, t in enumerate(spare):
-            d = self._mk(t, 0x2000 + k)
-            self.unconf.append(d)
-        self._prod = prod
-        self.scene, self.lamps, self.od = {}, {}, {}
+        self.devs: list[dict] = []
+        self.on_change = on_change
+        self.cfg_nodes = {m["node"] for m in cfg["can"]["modules"]}
+        self._uid = 0
+        self._serial = 0x1000
+        for m in cfg["can"]["modules"]:
+            self.add(m["type"], m["node"], {k: m.get(k) for k in ("name", "light_role", "tiers", "segments",
+                                                                 "pixels", "inputs", "lamps", "box") if m.get(k) is not None})
+        for t in spare:
+            self.add(t, None, {"name": "náhradní modul"})
         self.master_seen = 0.0
         self.bus = None
 
-    def _mk(self, typ, serial):
+    # --- správa modulů
+    @property
+    def mods(self):
+        return {d["node"]: d for d in self.devs if d["node"] is not None}
+
+    @property
+    def unconf(self):
+        return [d for d in self.devs if d["node"] is None]
+
+    @property
+    def scene(self):
+        return {d["node"]: d["scene"] for d in self.devs if d["node"] is not None and d["scene"] is not None}
+
+    @property
+    def lamps(self):
+        return {d["node"]: d["lamps"] for d in self.devs if d["node"] is not None and d["lamps"] is not None}
+
+    def add(self, typ, node=None, params=None):
+        if typ not in PRODUCTS.values():
+            raise ValueError(f"neznámý typ modulu {typ}")
+        if node is not None and node in self.mods:
+            raise ValueError(f"uzel {node} už na sběrnici je")
+        self._uid += 1
+        self._serial += 1
+        p = dict(params or {})
+        if typ == "light":
+            role = p.get("light_role") or "strip"
+            p["light_role"] = role
+            if role == "beacon":
+                p.setdefault("tiers", 9)
+            else:
+                p.setdefault("segments", int(p.get("pixels") or 20))
         prod = {v: k for k, v in PRODUCTS.items()}[typ]
-        return {"type": typ, "ident": [VENDOR, prod, 0x00010000, serial], "inputs": 0, "edges": [0, 0, 0, 0],
-                "od": {}, "lss": None, "pos": 0, "new": None, "boot": True, "identify": 0}
+        d = {"uid": self._uid, "type": typ, "node": node, "ident": [VENDOR, prod, 0x00010000, self._serial],
+             "params": p, "inputs": 0, "edges": [0, 0, 0, 0], "held": 0, "od": {}, "lss": None, "pos": 0,
+             "new": None, "boot": True, "identify": 0, "identify_t": 0.0, "scene": None, "bright": 255,
+             "lamps": None, "touch": {"angle": None, "ring": False, "center": False, "steps": 0, "taps": 0},
+             "online": True}
+        self.devs.append(d)
+        self._changed()
+        return d
+
+    def remove(self, uid):
+        self.devs = [d for d in self.devs if d["uid"] != uid]
+        self._changed()
+
+    def set_online(self, uid, on):
+        for d in self.devs:
+            if d["uid"] == uid:
+                d["online"] = bool(on)
+                d["boot"] = bool(on)
+        self._changed()
+
+    def by_uid(self, uid):
+        return next(d for d in self.devs if d["uid"] == uid)
+
+    def snapshot(self):
+        out = []
+        for d in self.devs:
+            looks = {}
+            for (idx, sub), v in d["od"].items():
+                if 0x2100 <= idx <= 0x210F:
+                    looks.setdefault(idx - 0x2100, {})[sub] = v
+            out.append({"uid": d["uid"], "type": d["type"], "node": d["node"], "params": d["params"],
+                        "serial": f"{d['ident'][3]:08X}", "lss": d["lss"], "online": d["online"],
+                        "scene": d["scene"], "bright": d["bright"], "lamps": d["lamps"], "inputs": d["inputs"],
+                        "touch": d["touch"], "looks": looks,
+                        "identify": round(max(0.0, d["identify_t"] - time.monotonic())),
+                        "pixels": d["od"].get((0x2000, 2)), "lost": d["od"].get((0x2000, 6)),
+                        "known": d["node"] in self.cfg_nodes,
+                        "master": time.monotonic() - self.master_seen < 0.75})
+        return out
+
+    def _changed(self):
+        if self.on_change:
+            self.on_change()
 
     def _tx(self, cob, data):
-        self.bus.send(can.Message(arbitration_id=cob, data=bytes(data), is_extended_id=False))
+        if self.bus:
+            self.bus.send(can.Message(arbitration_id=cob, data=bytes(data), is_extended_id=False))
 
     async def run(self):
         self.bus = can.Bus(interface="virtual", channel=self.channel, receive_own_messages=False)
@@ -421,44 +503,58 @@ class SimModules:
         async for msg in reader:
             self._rx(msg.arbitration_id, bytes(msg.data))
 
+    def _live(self):
+        return [d for d in self.devs if d["online"]]
+
     def _rx(self, cob, d):
         node = cob & 0x7F
         if cob == 0x701:
             self.master_seen = time.monotonic()
-        elif cob == LSS_TX:
+            return
+        if cob == LSS_TX:
             self._lss(d)
-        elif cob & 0x780 == 0x200 and node in self.mods:
-            if self.mods[node]["type"] == "button":
-                self.lamps[node] = list(d[:4])
+            return
+        dev = next((x for x in self._live() if x["node"] == node), None) if node else None
+        if not dev:
+            return
+        if cob & 0x780 == 0x200:
+            if dev["type"] == "button":
+                dev["lamps"] = list(d[:4])
             else:
-                self.scene[node] = d[0]
-        elif cob & 0x780 == 0x600 and node in self.mods:
-            m = self.mods[node]
+                if dev["scene"] != d[0] or dev["bright"] != d[1]:
+                    dev["scene"], dev["bright"] = d[0], d[1]
+                    self._changed()
+        elif cob & 0x780 == 0x600:
             cs, idx, sub = d[0], d[1] | d[2] << 8, d[3]
             if cs == 0x40:
-                v = m["ident"][sub - 1] if idx == 0x1018 and 1 <= sub <= 4 else m["od"].get((idx, sub))
+                v = dev["ident"][sub - 1] if idx == 0x1018 and 1 <= sub <= 4 else dev["od"].get((idx, sub))
                 if v is None:
                     self._tx(0x580 + node, bytes([0x80]) + d[1:4] + struct.pack("<I", 0x06020000))
                 else:
                     self._tx(0x580 + node, bytes([0x43]) + d[1:4] + struct.pack("<I", v & 0xFFFFFFFF))
             else:
                 n = 4 - ((cs >> 2) & 3)
-                m["od"][(idx, sub)] = int.from_bytes(d[4:4 + n], "little")
+                dev["od"][(idx, sub)] = int.from_bytes(d[4:4 + n], "little")
                 if idx == 0x2F00:
-                    m["identify"] = m["od"][(idx, sub)]
+                    dev["identify"] = dev["od"][(idx, sub)]
+                    dev["identify_t"] = time.monotonic() + dev["identify"]
                 self._tx(0x580 + node, bytes([0x60]) + d[1:4] + bytes(4))
+                self._changed()
 
     def _lss(self, d):
         cs = d[0]
-        allm = list(self.mods.values()) + self.unconf
+        allm = self._live()
         if cs == 0x04:                                   # switch global
             for m in allm:
                 m["lss"] = "config" if d[1] == 1 else None
                 if d[1] == 0 and m.get("new"):
-                    self._apply_new(m)
-        elif cs == 0x51:                                 # fastscan
+                    m["node"], m["new"], m["boot"] = m["new"], None, True
+                    self._changed()
+        elif cs == 0x51:                                 # fastscan – odpovídá jen modul bez adresy
             idn, bit, sub, nxt = struct.unpack_from("<IBBB", d, 1)
-            for m in self.unconf:
+            for m in allm:
+                if m["node"] is not None:
+                    continue
                 if bit == 0x80:
                     m["lss"], m["pos"] = "scan", 0
                     self._tx(LSS_RX, bytes([0x4F]).ljust(8, b"\0"))
@@ -490,36 +586,54 @@ class SimModules:
                 elif cs == 0x17:
                     self._tx(LSS_RX, bytes([0x17, 0]).ljust(8, b"\0"))
 
-    def _apply_new(self, m):
-        new = m.pop("new")
-        m["new"], m["lss"] = None, None
-        for k, v in list(self.mods.items()):
-            if v is m:
-                del self.mods[k]
-        if m in self.unconf:
-            self.unconf.remove(m)
-        self.mods[new] = m
-        m["boot"] = True
-
-    def press(self, node, inp, down=True):
-        m = self.mods[node]
+    # --- vstupy
+    def press(self, node, inp, down=True, uid=None):
+        m = self.by_uid(uid) if uid else self.mods[node]
         bit = 1 << (inp - 1)
         if down and not m["inputs"] & bit:
             m["edges"][inp - 1] = (m["edges"][inp - 1] + 1) & 0xFF
         m["inputs"] = m["inputs"] | bit if down else m["inputs"] & ~bit
-        self._pdo(node)
+        if m["node"] is not None and m["online"]:
+            self._pdo(m)
+        self._changed()
 
-    def _pdo(self, node):
-        m = self.mods[node]
-        self._tx(0x180 + node, bytes([m["inputs"], *m["edges"], 0]))
+    def touch(self, uid, angle=None, center=False):
+        m = self.by_uid(uid)
+        t = m["touch"]
+        old = t["angle"]
+        if angle is not None and old is not None:
+            delta = ((angle - old + 180) % 360) - 180
+            steps_per_rev = int(m["od"].get((0x2300, 2), 24))
+            t["acc"] = t.get("acc", 0.0) + delta * steps_per_rev / 360
+            k = int(t["acc"])
+            t["acc"] -= k
+            t["steps"] = (t["steps"] + k + 128) % 256 - 128
+        if center and not t["center"]:
+            t["taps"] = (t["taps"] + 1) & 0xFF
+        t["angle"], t["ring"], t["center"] = (None if angle is None else int(angle) % 360), angle is not None, bool(center)
+        if m["node"] is not None and m["online"]:
+            self._pdo(m)
+        self._changed()
+
+    def _pdo(self, m):
+        n = m["node"]
+        if m["type"] == "button":
+            self._tx(0x180 + n, bytes([m["inputs"], *m["edges"], 0]))
+        elif m["type"] == "touch":
+            t = m["touch"]
+            ang = 0xFFFF if t["angle"] is None else t["angle"]
+            fl = (1 if t["ring"] else 0) | (2 if t["center"] else 0)
+            self._tx(0x180 + n, struct.pack("<HBbB", ang, fl, t["steps"], t["taps"]))
 
     async def _cyclic(self):
         while True:
-            for n, m in list(self.mods.items()):
-                self._tx(0x700 + n, b"\x00" if m["boot"] else b"\x05")
-                m["boot"] = False
-                if m["type"] == "button":
-                    self._pdo(n)
-                elif m["type"] == "touch":
-                    self._tx(0x180 + n, b"\xff\xff\x00\x00\x00")
+            for m in self._live():
+                if m["node"] is None:
+                    continue
+                self._tx(0x700 + m["node"], b"\x00" if m["boot"] else b"\x05")
+                if m["boot"]:
+                    m["boot"] = False
+                    m["scene"], m["lamps"] = None, None
+                if m["type"] in ("button", "touch"):
+                    self._pdo(m)
             await asyncio.sleep(0.1)
