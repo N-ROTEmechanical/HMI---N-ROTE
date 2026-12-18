@@ -496,13 +496,14 @@ uint32_t od_read(uint16_t index, uint8_t sub, uint32_t *value, uint8_t *size)
         return SDO_ABORT_NO_SUB;
     case 0x2000:
         switch (sub) {
-        case 0: return rd(value, size, 6, 1);
+        case 0: return rd(value, size, 7, 1);
         case 1: return rd(value, size, c->role, 1);
         case 2: return rd(value, size, c->pixel_count, 2);
         case 3: return rd(value, size, c->pixel_type, 1);
         case 4: return rd(value, size, c->color_order, 2);
         case 5: return rd(value, size, c->max_brightness, 1);
         case 6: return rd(value, size, c->lost_scene, 1);
+        case 7: return rd(value, size, c->lit_pixels, 1);
         default: return SDO_ABORT_NO_SUB;
         }
     case 0x2200:
@@ -582,6 +583,7 @@ uint32_t od_write(uint16_t index, uint8_t sub, uint32_t v, uint8_t size)
         case 4: c->color_order = (uint16_t)v; return 0;
         case 5: c->max_brightness = (uint8_t)v; return 0;
         case 6: if ((abort = check_range(v, 0, NR_SCENES - 1))) return abort; c->lost_scene = (uint8_t)v; return 0;
+        case 7: if ((abort = check_range(v, 0, 150))) return abort; c->lit_pixels = (uint8_t)v; return 0;
         default: return SDO_ABORT_READONLY;
         }
     case 0x2200:

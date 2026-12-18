@@ -120,6 +120,18 @@ uint16_t led_render(px_t *out, uint32_t now)
     uint8_t bright = led.override != 0xFF ? 255 : led.brightness;
     uint8_t k = (uint8_t)((bright * c->max_brightness + 127u) / 255u);
 
+    /* Maják: scéna jen v horních lit_pixels (nejvyšší index = horní patro), zbytek zhasnutý. */
+    uint16_t total = n, base = 0;
+    if (c->role == ROLE_BEACON && c->lit_pixels && c->lit_pixels < n) {
+        base = (uint16_t)(n - c->lit_pixels);
+        n = c->lit_pixels;
+    }
+    px_t off = { 0, 0, 0, 0 };
+    for (uint16_t i = 0; i < base; ++i) {
+        out[i] = off;
+    }
+    out += base;
+
     for (uint16_t i = 0; i < n; ++i) {
         px_t p = { 0, 0, 0, 0 };
         switch (s->anim) {
@@ -155,5 +167,5 @@ uint16_t led_render(px_t *out, uint32_t now)
         }
         out[i] = led_scale(p, k);
     }
-    return n;
+    return total;
 }

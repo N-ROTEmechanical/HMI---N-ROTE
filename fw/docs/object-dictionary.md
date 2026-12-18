@@ -100,6 +100,7 @@ Hodnoty se mění v RAM a platí hned. Trvale se uloží zápisem `0x65766173` (
 | 2000:04 | u16 | rw | pořadí barev na drátě, 4 nibbly od nejvyššího, 0=R 1=G 2=B 3=W (`0x0123` RGBW, `0x1023` GRB) |
 | 2000:05 | u8 | rw | strop jasu 0–255 (proud pásku) |
 | 2000:06 | u8 | rw | scéna při ztrátě komunikace |
+| 2000:07 | u8 | rw | maják: počet svítících pixelů odshora, 0 = všechny (výchozí). Scéna i animace se kreslí jen do horních N pixelů (nejvyšší index = horní patro), zbytek zhasnutý. Pásek a prstenec ho ignorují. |
 | 2001:01–06 | | ro | diagnostika: provoz s, TEC, REC, počet bus-off, přetečení RX fronty, verze FW |
 | 2002:xx | | ro | živý stav aplikace (light: scéna, jas; button: vstupy, režimy lamp, ARM; touch: úhel, příznaky, stav čipu, chyby I2C, surové čítače segmentů 5–12) |
 | 2100+n:01 | u32 | rw | scéna n: barva 1 `0xRRGGBBWW` |

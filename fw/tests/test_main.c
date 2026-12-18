@@ -264,6 +264,23 @@ static void test_led_engine(void)
     int lit = 0;
     for (int i = 0; i < 10; ++i) lit += f[i].w == 255;
     CHECK_EQ(lit, 3);
+
+    /* maják: svítí jen horních 5 z 9 pater, i běžící světlo zůstane nahoře */
+    c.role = ROLE_BEACON;
+    c.pixel_count = 9;
+    c.lit_pixels = 5;
+    led_set_scene(SCENE_RUN, 255, false, 4000);
+    CHECK_EQ(led_render(f, 4000), 9);
+    CHECK(f[3].g == 0 && f[4].g == 255 && f[8].g == 255);
+    led_set_scene(SCENE_HOMING, 255, false, 4100);
+    for (uint32_t t = 4100; t < 5600; t += 50) {
+        led_render(f, t);
+        for (int i = 0; i < 4; ++i) CHECK_EQ(f[i].w, 0);
+    }
+    c.role = ROLE_STRIP;                          /* pásek parametr ignoruje */
+    led_set_scene(SCENE_RUN, 255, false, 6000);
+    led_render(f, 6000);
+    CHECK_EQ(f[0].g, 255);
 }
 
 static void test_ws_encode(void)

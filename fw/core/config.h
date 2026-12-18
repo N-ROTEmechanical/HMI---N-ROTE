@@ -7,7 +7,7 @@
 #define FW_VERSION_MAJOR    0u
 #define FW_VERSION_MINOR    1u
 #define NR_CONFIG_MAGIC     0x4E52434Fu   /* "NRCO" */
-#define NR_CONFIG_VERSION   1u
+#define NR_CONFIG_VERSION   2u
 
 enum { PRODUCT_LIGHT = 1, PRODUCT_BUTTON = 2, PRODUCT_TOUCH = 3 };
 enum { ROLE_BEACON = 0, ROLE_STRIP = 1, ROLE_RING = 2 };
@@ -64,6 +64,8 @@ typedef struct {
     uint16_t color_order;       /* 4 nibbly, nejvyšší = první na drátě; 0=R 1=G 2=B 3=W */
     uint8_t max_brightness;     /* strop jasu 0..255 (proud pásku) */
     uint8_t lost_scene;         /* scéna při ztrátě komunikace */
+    uint8_t lit_pixels;         /* maják: svítí jen horních N pixelů (0 = všechny) */
+    uint8_t reserved0[3];
     nr_scene_t scenes[NR_SCENES];
 
     /* CAN-button */
