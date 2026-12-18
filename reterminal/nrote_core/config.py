@@ -195,8 +195,16 @@ def validate(cfg: dict) -> None:
             err.append(f"can modul {m.get('role')}: light_role musí být beacon nebo strip")
         if m.get("type") == "light":
             # maják: patra × LED na patro, pásek: segmenty × LED na segment (stejná deska CAN-light)
-            if m.get("light_role") == "beacon" and not m.get("pixels"):
-                m["pixels"] = int(m.get("tiers", 9)) * int(m.get("pixels_per_tier", 1))
+            if m.get("light_role") == "beacon":
+                tiers, ppt = int(m.get("tiers", 9)), int(m.get("pixels_per_tier", 1))
+                if not m.get("pixels"):
+                    m["pixels"] = tiers * ppt
+                # svítí jen horní část majáku (výchozí polovina pater, zaokrouhleno nahoru); 0 = celý
+                lit = int(m.get("lit_tiers", (tiers + 1) // 2))
+                if not 0 <= lit <= tiers:
+                    err.append(f"can modul {m.get('role')}: lit_tiers {lit} mimo 0–{tiers}")
+                m["lit_tiers"] = lit
+                m["lit_pixels"] = 0 if lit in (0, tiers) else lit * ppt
             elif m.get("light_role") == "strip" and not m.get("pixels"):
                 m["pixels"] = int(m.get("segments", 1)) * int(m.get("pixels_per_segment", 1))
             if m.get("pixels") and not 1 <= int(m["pixels"]) <= 150:

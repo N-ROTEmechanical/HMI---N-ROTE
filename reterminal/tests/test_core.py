@@ -404,3 +404,30 @@ def test_sim_modules_hotplug(cfg):
         await _wait(lambda: d["uid"] not in {s["uid"] for s in T.get("sim.can")})
         task.cancel()
     asyncio.run(scenario())
+
+
+def test_beacon_lit_half(tmp_path):
+    """Maják svítí zhruba polovinou pater: výchozí lit_tiers = polovina nahoru, do modulu jde 0x2000:07."""
+    import yaml
+    raw = yaml.safe_load(open(YAML, encoding="utf-8"))
+    b = next(x for x in raw["can"]["modules"] if x.get("light_role") == "beacon")
+    b.pop("lit_tiers", None)
+    b["tiers"] = 7
+    p = tmp_path / "m.yaml"
+    p.write_text(yaml.safe_dump(raw, allow_unicode=True), encoding="utf-8")
+    m = next(x for x in C.load(str(p))["can"]["modules"] if x.get("light_role") == "beacon")
+    assert m["lit_tiers"] == 4 and m["lit_pixels"] == 4
+
+    async def scenario():
+        from nrote_core.canbus import CanMaster, SimModules
+        cfg = C.load(YAML)
+        sim = SimModules(cfg, channel="lit-test")
+        cm = CanMaster(cfg, TagDB(), interface="virtual", channel="lit-test")
+        tasks = [asyncio.create_task(sim.run()), asyncio.create_task(cm.run())]
+        await asyncio.sleep(0.5)
+        await cm.configure(10, cfg)
+        d = next(x for x in sim.devs if x["node"] == 10)
+        assert d["od"].get((0x2000, 7)) == 5
+        for t in tasks:
+            t.cancel()
+    asyncio.run(scenario())

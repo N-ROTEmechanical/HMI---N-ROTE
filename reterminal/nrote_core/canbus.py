@@ -209,6 +209,8 @@ class CanMaster:
                 writes += [(0x2000, 1, role, 1), (0x2000, 3, rgbw, 1), (0x2000, 4, order, 2)]
                 if m.get("pixels"):
                     writes.append((0x2000, 2, int(m["pixels"]), 2))
+                if role == 0:       # maják: počet svítících pixelů odshora (0 = všechny)
+                    writes.append((0x2000, 7, int(m.get("lit_pixels", 0)), 1))
             writes += [(0x2000, 5, int(m.get("max_brightness", 255)), 1),
                        (0x2000, 6, int(cfg["lights"]["no_comm_scene"]), 1)]
             for n, sc in sorted(cfg["lights"].get("scenes", {}).items()):
@@ -409,7 +411,7 @@ class SimModules:
         self._serial = 0x1000
         for m in cfg["can"]["modules"]:
             self.add(m["type"], m["node"], {k: m.get(k) for k in ("role", "name", "light_role", "tiers", "segments",
-                                                                 "pixels", "inputs", "lamps", "box", "gestures", "led")
+                                                                 "pixels", "lit_tiers", "inputs", "lamps", "box", "gestures", "led")
                                              if m.get(k) is not None})
         for t in spare:
             self.add(t, None, {"name": "náhradní modul"})
@@ -446,6 +448,7 @@ class SimModules:
             p["light_role"] = role
             if role == "beacon":
                 p.setdefault("tiers", 9)
+                p.setdefault("lit_tiers", (int(p["tiers"]) + 1) // 2)
             else:
                 p.setdefault("segments", int(p.get("pixels") or 20))
         prod = {v: k for k, v in PRODUCTS.items()}[typ]
@@ -485,6 +488,7 @@ class SimModules:
                         "touch": d["touch"], "looks": looks,
                         "identify": round(max(0.0, d["identify_t"] - time.monotonic())),
                         "pixels": d["od"].get((0x2000, 2)), "lost": d["od"].get((0x2000, 6)),
+                        "lit": d["od"].get((0x2000, 7)),
                         "known": d["node"] in self.cfg_nodes,
                         "master": time.monotonic() - self.master_seen < 0.75})
         return out

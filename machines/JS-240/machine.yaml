@@ -78,7 +78,8 @@ can:
   modules:
     # Maják a LED pásek mají stejnou desku CAN-light. Maják: 9 barevných pater (pixels_per_tier LED na patro),
     # pásek: libovolný počet segmentů. LED McLED ML-129-007-90 (WS2814F RGBW, 24 V): 1 pixel = 10cm segment = 1 patro majáku.
-    - {role: majak, type: light, node: 10, name: Maják, light_role: beacon, tiers: 9, pixels_per_tier: 1, chip: WS2814F}
+    # lit_tiers: kolik horních pater svítí (výchozí polovina, 0 = celý maják) – posílá se do modulu jako 0x2000:07.
+    - {role: majak, type: light, node: 10, name: Maják, light_role: beacon, tiers: 9, lit_tiers: 5, pixels_per_tier: 1, chip: WS2814F}
     - {role: pasek, type: light, node: 20, name: LED pásek, light_role: strip, segments: 50, chip: WS2814F}
     - role: tlacitka
       type: button

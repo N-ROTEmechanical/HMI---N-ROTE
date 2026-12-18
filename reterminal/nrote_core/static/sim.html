@@ -315,7 +315,9 @@ function frame(t) {
     const p = m.params || {};
     if (m.type === 'light') {
       const cells = e.el.querySelectorAll(p.light_role === 'beacon' ? '.beacon i' : '.strip i');
-      const px = pixels(m, cells.length, t);
+      const n = cells.length, lit = p.light_role === 'beacon' ? (m.lit ?? p.lit_tiers ?? 0) : 0;
+      // maják svítí jen horní částí (lit_tiers, výchozí polovina pater); index 0 = spodní patro
+      const px = lit > 0 && lit < n ? Array(n - lit).fill([18, 20, 22]).concat(pixels(m, lit, t)) : pixels(m, n, t);
       cells.forEach((c, i) => { c.style.background = css(px[i]); c.style.boxShadow = px[i].some(x => x > 60) ? `0 0 9px ${css(px[i])}` : ''; });
     } else if (m.type === 'touch') {
       const leds = e.el.querySelectorAll('.led'), px = pixels(m, leds.length, t);
