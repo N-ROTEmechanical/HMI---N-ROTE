@@ -1,0 +1,19 @@
+/* Rozhraní mezi jádrem (core) a aplikací desky (apps/light|button|touch). */
+#ifndef NR_APP_H
+#define NR_APP_H
+#include <stdbool.h>
+#include <stdint.h>
+#include "config.h"
+
+extern const uint8_t app_product;
+
+void app_init(nr_config_t *cfg, uint32_t now);
+void app_poll(uint32_t now, bool comm_ok);
+void app_rpdo(uint8_t n, const uint8_t *data, uint8_t len, uint32_t now);
+void app_sync(uint32_t now);
+void app_comm(bool ok, uint32_t now);
+void app_identify(uint16_t seconds, uint32_t now);
+/* 0x2002: živý stav aplikace (jen čtení) */
+uint32_t app_od_status(uint8_t sub, uint32_t *value, uint8_t *size);
+
+#endif

@@ -1,0 +1,27 @@
+/* Společný LED engine: scény a animace běží v modulu, po CAN chodí jen číslo scény. */
+#ifndef NR_LED_ENGINE_H
+#define NR_LED_ENGINE_H
+#include <stdbool.h>
+#include <stdint.h>
+#include "config.h"
+
+#define LED_MAX_PIXELS 150u
+
+typedef struct { uint8_t r, g, b, w; } px_t;
+
+void led_init(const nr_config_t *cfg, uint32_t now);
+/* Nová scéna z RPDO. Stejná scéna animaci nerestartuje (pokud není restart). */
+void led_set_scene(uint8_t scene, uint8_t brightness, bool restart, uint32_t now);
+/* Lokální přepsání (ztráta komunikace / identifikace). 0xFF = bez přepsání. */
+void led_set_override(uint8_t scene, uint32_t now);
+void led_on_sync(uint32_t now);
+uint8_t led_current_scene(void);
+/* Spočítá snímek do out[0..n-1], vrací počet pixelů. */
+uint16_t led_render(px_t *out, uint32_t now);
+
+/* Pomocné (i pro testy) */
+px_t led_color(uint32_t rgbw);
+px_t led_mix(px_t a, px_t b, uint8_t t);      /* t=0 -> a, 255 -> b */
+px_t led_scale(px_t a, uint8_t k);
+
+#endif

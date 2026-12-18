@@ -1,0 +1,171 @@
+#include "led_engine.h"
+
+#define SYNC_PERIOD_GUESS_MS 100u
+#define SYNC_STALE_MS        1000u
+
+static struct {
+    const nr_config_t *cfg;
+    uint8_t scene;
+    uint8_t brightness;
+    uint8_t override;
+    uint32_t start;           /* začátek animace */
+    bool start_on_sync;       /* čeká na SYNC, aby všechny moduly běžely ve fázi */
+    uint32_t last_sync;
+    bool sync_seen;
+} led;
+
+px_t led_color(uint32_t c)
+{
+    px_t p = { (uint8_t)(c >> 24), (uint8_t)(c >> 16), (uint8_t)(c >> 8), (uint8_t)c };
+    return p;
+}
+
+static uint8_t lerp8(uint8_t a, uint8_t b, uint8_t t)
+{
+    return (uint8_t)((a * (255u - t) + b * t + 127u) / 255u);
+}
+
+px_t led_mix(px_t a, px_t b, uint8_t t)
+{
+    px_t p = { lerp8(a.r, b.r, t), lerp8(a.g, b.g, t), lerp8(a.b, b.b, t), lerp8(a.w, b.w, t) };
+    return p;
+}
+
+px_t led_scale(px_t a, uint8_t k)
+{
+    px_t p = { (uint8_t)((a.r * k + 127u) / 255u), (uint8_t)((a.g * k + 127u) / 255u),
+               (uint8_t)((a.b * k + 127u) / 255u), (uint8_t)((a.w * k + 127u) / 255u) };
+    return p;
+}
+
+void led_init(const nr_config_t *cfg, uint32_t now)
+{
+    led.cfg = cfg;
+    led.scene = SCENE_OFF;
+    led.brightness = 255;
+    led.override = 0xFF;
+    led.start = now;
+    led.start_on_sync = false;
+    led.sync_seen = false;
+}
+
+static bool sync_fresh(uint32_t now)
+{
+    return led.sync_seen && now - led.last_sync < SYNC_STALE_MS;
+}
+
+static void restart(uint32_t now)
+{
+    if (sync_fresh(now)) {
+        led.start_on_sync = true;
+    } else {
+        led.start = now;
+        led.start_on_sync = false;
+    }
+}
+
+void led_set_scene(uint8_t scene, uint8_t brightness, bool force_restart, uint32_t now)
+{
+    if (scene >= NR_SCENES) {
+        scene = SCENE_OFF;
+    }
+    led.brightness = brightness;
+    if (scene != led.scene || force_restart) {
+        led.scene = scene;
+        if (led.override == 0xFF) {
+            restart(now);
+        }
+    }
+}
+
+void led_set_override(uint8_t scene, uint32_t now)
+{
+    if (scene != led.override) {
+        led.override = scene;
+        restart(now);
+    }
+}
+
+void led_on_sync(uint32_t now)
+{
+    led.sync_seen = true;
+    led.last_sync = now;
+    if (led.start_on_sync) {
+        led.start_on_sync = false;
+        led.start = now;
+    }
+}
+
+uint8_t led_current_scene(void)
+{
+    return led.override != 0xFF ? led.override : led.scene;
+}
+
+uint16_t led_render(px_t *out, uint32_t now)
+{
+    const nr_config_t *c = led.cfg;
+    uint16_t n = c->pixel_count;
+    if (n > LED_MAX_PIXELS) {
+        n = LED_MAX_PIXELS;
+    }
+    uint8_t scene = led_current_scene();
+    const nr_scene_t *s = &c->scenes[scene < NR_SCENES ? scene : 0];
+    px_t c1 = led_color(s->color1), c2 = led_color(s->color2);
+    uint32_t period = s->period_ms ? s->period_ms : 1000u;
+    /* Před prvním SYNCem po změně scény drží animace svou počáteční fázi. */
+    uint32_t t = led.start_on_sync ? 0 : now - led.start;
+    uint32_t phase = t % period;
+
+    /* jas: z RPDO (jen pro normální scénu) a strop z konfigurace */
+    uint8_t bright = led.override != 0xFF ? 255 : led.brightness;
+    uint8_t k = (uint8_t)((bright * c->max_brightness + 127u) / 255u);
+
+    /* Maják: scéna jen v horních lit_pixels (nejvyšší index = horní patro), zbytek zhasnutý. */
+    uint16_t total = n, base = 0;
+    if (c->role == ROLE_BEACON && c->lit_pixels && c->lit_pixels < n) {
+        base = (uint16_t)(n - c->lit_pixels);
+        n = c->lit_pixels;
+    }
+    px_t off = { 0, 0, 0, 0 };
+    for (uint16_t i = 0; i < base; ++i) {
+        out[i] = off;
+    }
+    out += base;
+
+    for (uint16_t i = 0; i < n; ++i) {
+        px_t p = { 0, 0, 0, 0 };
+        switch (s->anim) {
+        case ANIM_SOLID:
+            p = c1;
+            break;
+        case ANIM_BREATHE: {
+            uint32_t x = phase * 512u / period;              /* 0..511 */
+            uint32_t tri = x < 256u ? x : 511u - x;          /* 0..255..0 */
+            p = led_mix(c2, c1, (uint8_t)(tri * tri / 255u));
+            break;
+        }
+        case ANIM_BLINK: {
+            uint32_t duty = s->param ? s->param : 50u;
+            p = phase * 100u < period * duty ? c1 : c2;
+            break;
+        }
+        case ANIM_CHASE: {
+            uint32_t width = s->param ? s->param : 1u;
+            uint32_t pos = phase * n / period;
+            uint32_t d = (i + n - pos) % n;
+            p = d < width ? c1 : c2;
+            break;
+        }
+        case ANIM_ALTERNATE: {
+            bool first_half = i < (n + 1u) / 2u;
+            bool swap = phase * 2u >= period;
+            p = (first_half != swap) ? c1 : c2;
+            break;
+        }
+        default:
+            break;
+        }
+        out[i] = led_scale(p, k);
+    }
+    return total;
+}

@@ -1,0 +1,59 @@
+# Firmware CAN modulů N-ROTE (STM32G0B1CBT6)
+#   make            -> build/nrote-light.hex, nrote-button.hex, nrote-touch.hex
+#   make test       -> testy logiky na PC (gcc)
+#   make flash-light / flash-button / flash-touch  (STM32CubeProgrammer CLI přes SWD)
+
+TOOLCHAIN ?= arm-none-eabi-
+CC      := $(TOOLCHAIN)gcc
+OBJCOPY := $(TOOLCHAIN)objcopy
+SIZE    := $(TOOLCHAIN)size
+HOSTCC  ?= gcc
+PROGRAMMER ?= STM32_Programmer_CLI
+
+CFLAGS := -mcpu=cortex-m0plus -mthumb -std=gnu11 -Os -g3 -Wall -Wextra -Werror \
+          -ffreestanding -ffunction-sections -fdata-sections \
+          -Icore -Ivendor/cmsis -Ivendor/stm32g0 -DSTM32G0B1xx
+LDFLAGS := -nostartfiles -Tld/stm32g0b1xb.ld -Wl,--gc-sections -Wl,--print-memory-usage --specs=nano.specs
+
+CORE := core/startup.c core/main.c core/hw.c core/fdcan.c core/canopen.c core/config.c \
+        core/crc.c core/nvm.c
+LED  := core/led_engine.c core/ws2812.c core/ws2812_encode.c
+
+SRC_light  := $(CORE) $(LED) apps/light/app_light.c
+SRC_button := $(CORE) apps/button/app_button.c apps/button/button_logic.c
+SRC_touch  := $(CORE) $(LED) apps/touch/app_touch.c apps/touch/touch_logic.c \
+              apps/touch/i2c.c apps/touch/cy8cmbr3116.c apps/touch/cy8_config.c
+
+APPS := light button touch
+HDRS := $(wildcard core/*.h apps/*/*.h) Makefile ld/stm32g0b1xb.ld
+
+.PHONY: all clean test $(addprefix flash-,$(APPS))
+.SECONDEXPANSION:
+.SECONDARY:
+all: $(foreach a,$(APPS),build/nrote-$(a).hex build/nrote-$(a).bin)
+
+build/nrote-%.elf: $(HDRS) $$(SRC_$$*)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -Iapps/$* $(SRC_$*) $(LDFLAGS) -Wl,-Map=build/nrote-$*.map -o $@
+	$(SIZE) $@
+
+build/%.hex: build/%.elf
+	$(OBJCOPY) -O ihex $< $@
+
+build/%.bin: build/%.elf
+	$(OBJCOPY) -O binary $< $@
+
+flash-%: build/nrote-%.hex
+	$(PROGRAMMER) -c port=SWD -w $< -v -rst
+
+TEST_SRC := tests/test_main.c core/canopen.c core/config.c core/crc.c core/led_engine.c \
+            core/ws2812_encode.c apps/button/button_logic.c apps/touch/touch_logic.c \
+            apps/touch/cy8_config.c
+test: $(TEST_SRC) $(HDRS) tests/test.h
+	@mkdir -p build
+	$(HOSTCC) -std=gnu11 -Wall -Wextra -Werror -g -fsanitize=address,undefined \
+	    -Icore -Iapps/button -Iapps/touch -Itests -DHOST_TEST $(TEST_SRC) -o build/test
+	./build/test
+
+clean:
+	rm -rf build
