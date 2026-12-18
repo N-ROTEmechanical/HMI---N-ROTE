@@ -1347,7 +1347,7 @@ const TLED=[['state','podle stavu stroje'],...[0,1,2,3].map(n=>['plc:'+n,'scénu
 const gname=g=>({tap:'Ťuknutí na střed',hold:'Podržení středu',rotate_cw:'Otočení doprava',rotate_ccw:'Otočení doleva'})[g]||('Výseč '+g.split('_')[1]);
 const BCOL=[['green','zelená'],['white','bílá'],['blue','modrá'],['yellow','žlutá'],['red','červená']];
 const BCLS={green:'g',white:'w',blue:'b',yellow:'y',red:'r'};
-const CNEW={beacon:()=>({role:'majak',type:'light',name:'Maják',light_role:'beacon',tiers:9,chip:'WS2814F'}),
+const CNEW={beacon:()=>({role:'majak',type:'light',name:'Maják',light_role:'beacon',tiers:9,lit_tiers:5,chip:'WS2814F'}),
  strip:()=>({role:'pasek',type:'light',name:'LED pásek',light_role:'strip',segments:50,chip:'WS2814F'}),
  button:()=>({role:'tlacitka',type:'button',name:'Tlačítka',box:'eaton',inputs:[{in:1,cmd:'start',label:'START',color:'green'},{in:2,cmd:'stop',label:'STOP',color:'white'},{in:3,cmd:'ack',label:'KVITACE',color:'blue'},{in:4,plc_input:0,label:'Dveře',color:'yellow'}]}),
  touch:()=>({role:'touch',type:'touch',name:'Touch',hold_ms:800,sectors:4,led:'state',gestures:{tap:{cmd:'ack'},rotate_cw:{hmi:'wheel'},rotate_ccw:{hmi:'wheel'}}})};
@@ -1369,12 +1369,12 @@ function canVis(m,i){const k=kindOf(m);
   <path d="M106 130a15 15 0 0 1 28 0" fill="none" stroke="#FFCA05" stroke-width="3.5" stroke-linecap="round"/>
   <path d="M116 156v-21a3 3 0 0 1 6 0v10l1-.2a3 3 0 0 1 5 1.4l.3-.1a3 3 0 0 1 4.6 2l.2 0a3 3 0 0 1 4 2.6v4.3c0 5-3 9-8 9h-6c-3 0-5-1-7-3l-6-7a2.6 2.6 0 0 1 3.8-3.5z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>`}
 function canSum(m){const k=kindOf(m),sp=(l,v)=>`<span>${l} <b>${esc(String(v))}</b></span>`;
- if(k==='beacon')return sp('Pater',m.tiers)+sp('výška',fmt(m.tiers/10,.1)+' m')+'<span>1 patro = 1 segment</span>';
+ if(k==='beacon')return sp('Pater',m.tiers)+sp('svítí',m.lit_tiers?m.lit_tiers+' horních':'celý')+sp('výška',fmt(m.tiers/10,.1)+' m')+'<span>1 patro = 1 segment</span>';
  if(k==='strip')return sp('Segmentů',m.segments)+sp('délka',fmt(m.segments/10,.1)+' m');
  if(k==='button')return m.inputs.map(x=>sp('I'+x.in,x.label+' → '+cmdN(inCmd(x)))).join('');
  const G=m.gestures,ks=Object.keys(G).filter(g=>actKey(G[g]));return (ks.length?ks.map(g=>sp(gname(g).replace(' na střed','').replace(' středu',''),actN(G[g]))).join(''):'<span>žádná gesta</span>')+sp('LED',m.led==='state'?'stav stroje':String(m.led).startsWith('plc:')?'z PLC':'scéna '+m.led)}
 function canCfg(m,i){const k=kindOf(m),row=(l,h)=>`<label class="crow"><span>${l}</span>${h}</label>`;let h=row('Název',`<input value="${esc(m.name)}" data-cname="${i}">`)+row('Uzel CAN',`<input type="number" min="2" max="127" value="${m.node??''}" placeholder="bez adresy (LSS)" data-cnode="${i}">`);
- if(k==='beacon')h+=row('Počet pater',`<input type="number" min="1" max="15" value="${m.tiers}" data-ctier="${i}">`);
+ if(k==='beacon')h+=row('Počet pater',`<input type="number" min="1" max="15" value="${m.tiers}" data-ctier="${i}">`)+row('Svítí horních pater',`<input type="number" min="0" max="${m.tiers}" value="${m.lit_tiers}" data-clit="${i}" title="0 = celý maják">`);
  if(k==='strip')h+=row('Segmentů po 10 cm',`<input type="number" min="1" max="150" value="${m.segments}" data-cseg="${i}">`);
  if(k==='button'){h+=row('Počet tlačítek',`<select data-cn="${i}">${[1,2,3,4].map(n=>`<option ${n===m.inputs.length?'selected':''}>${n}</option>`).join('')}</select>`);
   h+=m.inputs.map((x,j)=>`<div class="bi"><b>I${x.in}</b><input value="${esc(x.label)}" data-blab="${i}:${j}" aria-label="Štítek I${x.in}"><select data-bcmd="${i}:${j}" aria-label="Funkce I${x.in}">${opts(CMDS.filter(c=>c[0]!=='none'),inCmd(x))}</select><select data-bcol="${i}:${j}" aria-label="Barva I${x.in}">${opts(BCOL,x.color)}</select></div>`).join('')}
@@ -1418,7 +1418,8 @@ $('#canbus').addEventListener('change',e=>{const t=e.target,d=t.dataset,I=v=>CAN
  if(d.cnode!==undefined){I(d.cnode).node=t.value===''?null:cl(t.value,2,127)}
  else if(d.cname!==undefined){const m=I(d.cname);m.name=t.value.trim()||CNEW[kindOf(m)]().name}
  else if(d.cseg!==undefined)I(d.cseg).segments=cl(t.value,1,150);
- else if(d.ctier!==undefined)I(d.ctier).tiers=cl(t.value,1,15);
+ else if(d.ctier!==undefined){const m=I(d.ctier);m.tiers=cl(t.value,1,15);m.lit_tiers=Math.ceil(m.tiers/2)}
+ else if(d.clit!==undefined){const m=I(d.clit);m.lit_tiers=Math.max(0,Math.min(m.tiers,Math.round(+t.value)||0))}
  else if(d.cn!==undefined){const m=I(d.cn),n=+t.value,D=CNEW.button().inputs;while(m.inputs.length<n)m.inputs.push(Object.assign({},D[m.inputs.length]));m.inputs.length=n}
  else if(d.tg){const[i,g]=d.tg.split(':'),G=CAN.m[+i].gestures,o=actObj(t.value);if(o)G[g]=o;else delete G[g]}
  else if(d.tl2!==undefined)I(d.tl2).led=/^\d+$/.test(t.value)?+t.value:t.value;
@@ -1444,13 +1445,10 @@ const tUp=()=>{if(!TD)return;clearTimeout(TD.hold);const m=CAN.m[TD.i];
 $('#canbus').addEventListener('pointerup',tUp);$('#canbus').addEventListener('pointercancel',tUp);
 const lampOf=c=>c==='start'?$('#bStart'):c==='stop'?$('#bStop'):c==='ack'?$('#bAck'):c==='tstop'?$('#bTs'):/^f[1-4]$/.test(c)?$(`#fkeys .fk:nth-child(${c[1]})`):null;
 function canTick(t,r,g,b,a,k){const el=$('#canbus');if(!el)return;const ts=t/1000;
- /* maják: u pohyblivých animací svítí vždy zhruba půlka pater (pás o polovině výšky) */
- const bcnI=(A,i,n)=>{const w=n/2;if(A==='běžící'){const h=(ts*.22%1)*n;let d=h-i;if(d<0)d+=n;return d<w?1-.45*d/w:.12}
-  if(A==='vlna'){const ph=(ts*.5)%2,h=(ph<1?ph:2-ph)*(n-1);const d=Math.abs(h-i);return d<w/2+.5?1-.4*d/(w/2+.5):.1}return ledI(A,i*LEDN/n,ts)};
- const col=(i,n,R=r,G=g,B=b,A=a,bc)=>{const v=(bc?bcnI(A,i,n):ledI(A,i*LEDN/n,ts))*k;return[v,`rgb(${Math.min(255,R*v+40)|0},${Math.min(255,G*v+44)|0},${Math.min(255,B*v+48)|0})`]};
+  const col=(i,n,R=r,G=g,B=b,A=a)=>{const v=ledI(A,i*LEDN/n,ts)*k;return[v,`rgb(${Math.min(255,R*v+40)|0},${Math.min(255,G*v+44)|0},${Math.min(255,B*v+48)|0})`]};
  CAN.m.forEach((m,i)=>{const box=el.querySelector(`[data-mi="${i}"]`);if(!box)return;const k2=kindOf(m),on=cLive(m);
   if(m.type==='light'){const L=box.querySelectorAll(k2==='beacon'?'.bcn i':'.cstrip i'),n=L.length;
-   for(let j=0;j<n;j++){const q=k2==='beacon'?n-1-j:j;if(!on){L[j].style.background='';L[j].style.boxShadow='';continue}const[v,c]=col(q,n,r,g,b,a,k2==='beacon');L[j].style.background=c;L[j].style.boxShadow=v>.45?`0 0 ${k2==='beacon'?14:6}px rgba(${r},${g},${b},${(v*.8).toFixed(2)})`:''}}
+   const lt=k2==='beacon'?(m.lit_tiers?Math.min(m.lit_tiers,n):n):n;for(let j=0;j<n;j++){const q=k2==='beacon'?lt-1-j:j;if(!on||j>=lt){L[j].style.background='';L[j].style.boxShadow='';continue}const[v,c]=col(q,lt);L[j].style.background=c;L[j].style.boxShadow=v>.45?`0 0 ${k2==='beacon'?14:6}px rgba(${r},${g},${b},${(v*.8).toFixed(2)})`:''}}
   else if(m.type==='touch'){const tc=CAN.touch[i],hot=tc&&performance.now()-tc.t<450?tc.seg:null;
    let R=r,G=g,B=b,A=a,dim=false;if(typeof m.led==='number'){const st=(SCN.find(x=>x[0]===m.led)||SCN[0])[2],[c,an]=S.led[st];[R,G,B]=hex2(c);A=an}
    box.querySelectorAll('[data-tl]').forEach(e=>{const j=+e.dataset.tl;if(!on){e.setAttribute('fill','#3a4046');return}
