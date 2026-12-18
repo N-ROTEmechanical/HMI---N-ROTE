@@ -228,48 +228,114 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowr
 .seg{display:inline-flex;background:var(--sf2);border-radius:10px;padding:3px}.seg button{border:0;background:none;border-radius:8px;padding:8px 14px;font-size:15px;color:var(--mu);min-height:40px}.seg button.sel{background:#1f5f86;color:#fff}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
-/* ===== Fyzický panel – varianta B (RAL 7035, antracitové zkosené rohy) ===== */
-.stage{max-width:2010px}.cap{max-width:2010px}
-.rig{position:absolute;left:0;top:0;width:2010px;height:2350px;transform-origin:0 0}
-.panel{position:absolute;left:0;top:0;width:1600px;height:2350px;transform:none;border-radius:12px;padding:0;display:block;gap:0;
- background:linear-gradient(160deg,#dadcd8,#c9ccc8 55%,#bfc2be);box-shadow:0 40px 70px -24px #0009,inset 0 2px 0 #ffffffa0,inset 0 -3px 0 #0003,inset 0 0 0 2px #a9aca8}
-.panel>.art{position:absolute;left:0;top:0;width:1600px;height:2350px;overflow:visible;pointer-events:none}
-.art .t,.es .t{font-family:"Barlow Condensed",Barlow,sans-serif}
-.panel .es{position:absolute;left:248px;top:105px;width:330px;height:330px}
-.panel .es svg.plate{position:absolute;inset:0;width:330px;height:330px}
-.panel .mush{left:65px;top:55px;width:200px;height:200px;box-shadow:0 16px 0 #6b0906,0 22px 26px #000a}
-.panel .mush.dn{transform:translateY(12px) scale(.97);box-shadow:0 3px 0 #6b0906,0 6px 10px #000a}
-.panel .rpad{position:absolute;left:1055px;top:140px;width:260px;height:260px;border-radius:28px;background:linear-gradient(#8a8c90,#6e7074);box-shadow:inset 0 2px 0 #ffffff40,0 6px 14px #0005;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
-.panel .rpad b{font:700 26px "Barlow Condensed";letter-spacing:.2em;color:#f4f6f7}
-.panel .rpad .ring{inset:12px;border-radius:20px;box-shadow:inset 0 0 0 2px #ffffff30}
-.panel .rpad.ok .ring{box-shadow:inset 0 0 0 4px #46c6ff,0 0 24px #46c6ff99}
-#ledglow.ledbar{position:absolute;left:200px;right:200px;top:484px;height:26px;border-radius:13px;padding:5px 12px;background:#141618;box-shadow:inset 0 2px 4px #000}
-.panel .bezel{position:absolute;left:130px;top:528px;width:1340px;height:880px;padding:0;border-radius:24px;background:linear-gradient(#2b2e31,#1c1e20);box-shadow:0 0 0 3px #3e4246,0 10px 24px #0006,inset 0 1px 0 #ffffff1a}
-.panel .bezel .scr{position:absolute;left:30px;top:36px}
-.panel .chin{position:absolute;left:0;right:0;bottom:0;height:110px;border-radius:0 0 24px 24px;background:linear-gradient(#3a3e42,#2a2d30);display:flex;align-items:center;gap:22px;padding:0 44px}
-.panel .chin i{width:70px;height:7px;border-radius:4px;background:#111}.panel .chin s{width:11px;height:11px;border-radius:50%;background:#c0392b;text-decoration:none}
-.panel .chin .brand{position:static;flex:1;text-align:center;font-size:18px;color:#8a929a;letter-spacing:.08em}
-.panel .chin u{width:300px;height:10px;border-radius:5px;background:#16181a}
-.hrow .lamp,.fkeys .fk{position:absolute;width:140px;height:140px}
-.hrow .lamp{top:1542px}
-.lamp{background:radial-gradient(circle,#d6dadd,#8c9399 60%,#555b60);box-shadow:0 8px 14px #0007,inset 0 0 0 2px #0004}
-.lamp span{inset:16px;box-shadow:inset 0 3px 8px #0008}
-.lamp.r span{background:radial-gradient(circle at 40% 30%,#8a3a36,#4a1210)}.lamp.r.lit span{background:radial-gradient(circle at 40% 30%,#ffd2cc,#ff3b2e 45%,#b8130b);box-shadow:0 0 26px #ff3b2e}
-.lamp.w span{background:radial-gradient(circle at 40% 30%,#e7e9ea,#aeb3b7)}
-.panel .wheel{position:absolute;left:675px;top:1865px;width:250px;height:250px;transform:scale(1.62)}
-.panel .knob{background:radial-gradient(circle at 40% 30%,#c5c8ca,#8f9497 70%);box-shadow:0 8px 16px #0008,inset 0 1px 0 #ffffff80}
-.panel .knob .cap2{background:radial-gradient(circle at 40% 30%,#d2d5d7,#a2a7aa)}
-.panel .knob .dot{background:#2a2e31;box-shadow:none}
+/* ===== Fyzický panel – N-ROTE TERMINÁL (skříň RAL 5023, výkres N-ROTE-D-edit.svg) ===== */
+.stage{max-width:2374px}.cap{max-width:2374px}
+.rig{position:absolute;left:0;top:0;width:2374px;height:2928px;transform-origin:0 0}
+.panel{position:absolute;left:0;top:0;width:1964px;height:2908px;transform:none;border-radius:0;padding:0;display:block;gap:0;background:none;box-shadow:none}
+.panel>.art{position:absolute;left:0;top:0;width:1964px;height:2908px;overflow:visible;pointer-events:none}
+.panel .es{position:absolute;width:224.1px;height:224.1px}
+.panel .mush{left:0;top:0;width:100%;height:100%;background:radial-gradient(circle at 38% 30%,#ff8a7e,#e0261f 52%,#8e0f0b);box-shadow:0 14px 0 #6b0906,0 22px 26px #000a,inset 0 -6px 14px #0005}
+.panel .mush::after{content:"";position:absolute;inset:22%;border-radius:50%;box-shadow:inset 0 0 0 3px #ffffff30}
+.panel .mush.dn{transform:translateY(11px) scale(.97);box-shadow:0 3px 0 #6b0906,0 6px 10px #000a,inset 0 -6px 14px #0005}
+.panel .rpad{position:absolute;border-radius:35.6px;background:none;box-shadow:none;display:block;cursor:pointer}
+.panel .rpad .ring{position:absolute;inset:16.9px;border-radius:26.7px;box-shadow:none;transition:box-shadow .3s}
+.panel .rpad:hover .ring{box-shadow:inset 0 0 0 3px #ffffff40}
+.panel .rpad.ok .ring{box-shadow:inset 0 0 0 4px #46c6ff,0 0 30px #46c6ffaa}
+.panel .rpad.read .ring{box-shadow:inset 0 0 0 4px #ffca05,0 0 30px #ffca05aa;animation:blink .35s 3}
+.panel .rpad.ask .ring{animation:lgr2 1.2s ease-in-out infinite}@keyframes lgr2{50%{box-shadow:inset 0 0 0 4px #ffca05,0 0 34px #ffca05}}
+.panel .bezel{position:static;width:auto;height:auto;padding:0;background:none;box-shadow:none;border-radius:0}
+.panel .bezel .scr{position:absolute;box-shadow:0 0 0 1px #000}
+.hrow .lamp,.fkeys .fk{position:absolute;width:129.8px;height:129.8px}
+.panel .lamp,.panel .fkeys .fk{border-radius:50%;background:radial-gradient(circle at 45% 35%,#ffffff,#eceff1 55%,#c3c9ce 78%,#8f979d);box-shadow:0 6px 10px #000a,inset 0 -3px 6px #0003,0 0 0 3px #0d1114}
+.panel .lamp span,.panel .fkeys .fk i{position:absolute;inset:14px;width:auto;height:auto;border-radius:50%;box-shadow:inset 0 2px 5px #0003;transition:background .25s,box-shadow .25s}
+.panel .lamp.g span{background:radial-gradient(circle at 40% 30%,#fff,#e6f1e9)}.panel .lamp.g.lit span{background:radial-gradient(circle at 40% 30%,#e9ffef,#2ee06a 50%,#139840);box-shadow:0 0 30px 6px #2ee06acc}
+.panel .lamp.w span{background:radial-gradient(circle at 40% 30%,#fff,#eceeef)}.panel .lamp.w.lit span{background:radial-gradient(circle at 40% 30%,#fff,#fdfdfd 50%,#dfe3e6);box-shadow:0 0 30px 6px #ffffffcc}
+.panel .lamp.r span{background:radial-gradient(circle at 40% 30%,#fff,#f3e8e7)}.panel .lamp.r.lit span{background:radial-gradient(circle at 40% 30%,#ffe0dc,#ff3b2e 50%,#b8130b);box-shadow:0 0 30px 6px #ff3b2ecc}
+.panel .lamp.b span{background:radial-gradient(circle at 40% 30%,#fff,#e8eef6)}.panel .lamp.b.lit span{background:radial-gradient(circle at 40% 30%,#e3f1ff,#3a9bff 50%,#1660c4);box-shadow:0 0 30px 6px #3a9bffcc}
+.panel .fkeys .fk{padding:0;border:0;font-size:0;color:transparent}
+.panel .fkeys .fk i{background:radial-gradient(circle at 40% 30%,#fff,#eef0f2)}
+.panel .fkeys .fk.on i{background:radial-gradient(circle at 40% 30%,#f0fff4,#7dffa8 50%,#2fbf63);box-shadow:0 0 28px 6px #7dffa8cc}
+.panel .lamp:active span,.panel .fkeys .fk:active i,.panel .fkeys .fk.dn i{transform:scale(.93)}
+.panel .lamp:active,.panel .fkeys .fk:active,.panel .fkeys .fk.dn{transform:translateY(2px);box-shadow:0 2px 4px #000a,inset 0 -2px 4px #0003,0 0 0 3px #0d1114}
 .panel .fkeys{position:static;display:block;width:auto;margin:0}
-.fkeys .fk{border-radius:50%;padding:0;font-size:0;color:transparent;background:radial-gradient(circle,#d6dadd,#8c9399 60%,#555b60);box-shadow:0 8px 14px #0007,inset 0 0 0 2px #0004}
-.fkeys .fk i{position:absolute;inset:16px;width:auto;height:auto;border-radius:50%;background:radial-gradient(circle at 40% 30%,#f3f4f5,#b9bec2 60%,#8b9196);box-shadow:inset 0 3px 8px #0006}
-.fkeys .fk.on i{background:radial-gradient(circle at 40% 30%,#fff,#e9fff0 45%,#9fe8b8);box-shadow:0 0 26px #7dffa8}
-.fkeys .fk:active i,.fkeys .fk.dn i{transform:scale(.94)}
-.fkeys .fk:active,.fkeys .fk.dn{transform:none;box-shadow:0 4px 8px #0007,inset 0 0 0 2px #0004}
-.fkeys .fk:nth-child(1){left:370px;top:1760px}.fkeys .fk:nth-child(2){left:370px;top:2080px}.fkeys .fk:nth-child(3){left:1090px;top:1760px}.fkeys .fk:nth-child(4){left:1090px;top:2080px}
-.sim{position:absolute;left:1650px;top:0;width:360px;display:flex;flex-direction:column;gap:22px;font-size:22px}
+.fkeys .fk:nth-child(1){left:529.9px;top:2154.9px}.fkeys .fk:nth-child(2){left:529.9px;top:2508.9px}.fkeys .fk:nth-child(3){left:1355.7px;top:2154.9px}.fkeys .fk:nth-child(4){left:1355.7px;top:2508.9px}
+.panel .wheel{position:absolute;width:250px;height:250px;transform-origin:50% 50%}
+.panel .knob{left:70.41px;top:70.41px;width:109.17px;height:109.17px;background:radial-gradient(circle at 42% 32%,#ffffff,#eef0f2 55%,#c4cacf 80%,#8f979d);box-shadow:0 4px 7px #000c,inset 0 -2px 4px #0003}
+.panel .knob .grip{background:repeating-conic-gradient(#0000 0 7deg,#0000000d 7deg 10deg)}
+.panel .knob .cap2{inset:13px;background:radial-gradient(circle at 42% 32%,#ffffff,#e9ecee);box-shadow:inset 0 1px 3px #0002}
+.panel .knob .dot{left:52.59px;top:4px;width:4px;height:11px;border-radius:2px;background:#20262b;box-shadow:none}
+.sim{position:absolute;top:0;width:360px;display:flex;flex-direction:column;gap:22px;font-size:22px}
 .sim .blk{padding:20px;gap:14px;align-items:stretch}.sim .lbl{font-size:22px}
 .sim .card{font-size:22px;padding:12px 14px}.sim .modes{flex-direction:column}.sim .modes button{font-size:22px;padding:12px}
+.sim #ledglow.ledbar{position:relative;left:auto;right:auto;top:auto;height:30px;border-radius:15px;padding:6px 10px;background:#141618;box-shadow:inset 0 2px 4px #000}
+
+/* ===== Sběrnice CAN – moduly v simulaci ===== */
+.canbus{width:100%;max-width:2374px;margin-top:14px;color:#dfe4e8;display:flex;flex-direction:column;gap:14px}
+.cbh{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;color:var(--ink)}
+.cbh h2{font:600 22px/1.1 Barlow;margin:0 0 4px}.cbh p{margin:0;color:var(--mut);font-size:14px;max-width:760px}
+.cbadd{display:flex;gap:8px;flex-wrap:wrap}
+.cbadd button{border:0;border-radius:10px;background:#1f5f86;color:#fff;font:600 15px Barlow;padding:10px 14px;min-height:44px;cursor:pointer;display:flex;align-items:center;gap:8px}
+.cbadd button:hover{background:#2a74a3}
+/* topologie sběrnice */
+.cbtopo{display:flex;align-items:center;gap:0;overflow-x:auto;padding:12px 16px;border-radius:14px;background:#1f2225;box-shadow:inset 0 2px 6px #0007}
+.cbtopo .seg{flex:0 0 26px;height:8px;background:linear-gradient(#e8c21a 0 50%,#2fa65a 50% 100%);border-radius:2px}
+.cbtopo button{flex:none;border:0;border-radius:999px;padding:8px 12px;background:#2b2f33;color:#dfe4e8;font:600 14px Barlow;display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;min-height:40px}
+.cbtopo button:hover,.cbtopo button.sel{background:#16384c;box-shadow:inset 0 0 0 1px #46c6ff}
+.cbtopo button i{width:9px;height:9px;border-radius:50%;background:#2ee06a;box-shadow:0 0 6px #2ee06a}
+.cbtopo button.off i{background:#ffb020;box-shadow:none}
+.cbtopo button small{color:#9aa4ad;font-weight:500}
+.cbtopo .rt,.cbtopo .term{flex:none;padding:8px 12px;border-radius:10px;background:#15181b;font:600 14px Barlow;white-space:nowrap}
+.cbtopo .rt small,.cbtopo .term small{color:#9aa4ad;font-weight:500;margin-left:6px}
+/* mřížka modulů */
+.cbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;align-items:stretch}
+.cmst{display:flex;gap:8px;align-items:center}
+.cm{position:relative;border-radius:16px;background:#1f2225;box-shadow:inset 0 2px 6px #0007,0 1px 0 #ffffff12;padding:14px;display:flex;flex-direction:column;gap:10px;transition:box-shadow .3s}
+.cm.hl{box-shadow:inset 0 0 0 2px #46c6ff,0 0 24px #46c6ff55}
+.cm.off .cvis{opacity:.45}
+.cmh{display:flex;align-items:center;gap:8px;min-height:36px}
+.cmh .nm{flex:1;min-width:0}.cmh .nm b{display:block;font:600 18px/1.1 Barlow Condensed;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cmh .nm small{color:#9aa4ad;font-size:13px}
+.cnode{font:700 13px Barlow;padding:4px 8px;border-radius:8px;background:#2b2f33;color:#c9ced3;white-space:nowrap}.cnode.bad{background:#3a2a10;color:#ffcf70}
+.cmh .ib{border:0;background:#2b2f33;color:#c9ced3;border-radius:10px;width:40px;height:40px;display:grid;place-items:center;cursor:pointer;flex:none}
+.cmh .ib:hover,.cmh .ib.on{background:#16384c;color:#fff}
+.cpw{border:0;border-radius:999px;padding:6px 10px;font:600 12px Barlow;cursor:pointer;background:#16351f;color:#7dffa8;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.cpw::before{content:"";width:8px;height:8px;border-radius:50%;background:#2ee06a;box-shadow:0 0 6px #2ee06a}
+.cpw.off{background:#3a2a10;color:#ffcf70}.cpw.off::before{background:#ffb020;box-shadow:none}
+.cvis{display:flex;justify-content:center;align-items:center;height:250px;border-radius:12px;background:radial-gradient(circle at 50% 40%,#2a2f34,#16191c);user-select:none;-webkit-user-select:none;position:relative}
+.csum{display:flex;flex-wrap:wrap;gap:6px}.csum span{font-size:13px;padding:4px 8px;border-radius:8px;background:#2b2f33;color:#c9ced3}.csum span b{color:#fff;font-weight:600}
+.cwarn{font-size:13px;color:#ffcf70}
+.ccfg{position:absolute;left:10px;right:10px;top:100px;bottom:10px;z-index:3;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:12px;background:#15181bf5;box-shadow:0 10px 30px #000a,inset 0 0 0 1px #ffffff14}
+.cbgrid .cm{min-height:440px}
+.crow{display:grid;grid-template-columns:110px 1fr;gap:8px;align-items:center;font-size:14px;color:#9aa4ad}
+.ccfg input,.ccfg select{width:100%;min-width:0;background:#2b2f33;color:#e6edf3;border:0;border-radius:8px;padding:8px;font:500 15px Barlow;min-height:38px;box-sizing:border-box}
+.ccfg .bi{display:grid;grid-template-columns:26px 1fr 1fr 92px;gap:6px;align-items:center}
+.ccfg .bi b{font:700 13px Barlow Condensed;color:#9aa4ad}
+.ccfg .del{border:0;background:#3a1c1a;color:#ffb3ab;border-radius:8px;padding:9px;font:600 14px Barlow;cursor:pointer}
+.cgest{position:absolute;left:0;right:0;bottom:8px;text-align:center;font:600 13px Barlow;color:#fff;opacity:0;transition:opacity .3s}.cgest.show{opacity:1}
+/* maják */
+.bcn{display:flex;flex-direction:column;align-items:center}
+.bcn .bcap{width:58px;height:12px;border-radius:30px 30px 4px 4px;background:linear-gradient(#5a6168,#30353a)}
+.bcn i{display:block;width:66px;height:17px;margin-top:2px;border-radius:4px;background:#3a4046;box-shadow:inset 0 0 0 1px #ffffff14,inset 0 -6px 8px #0004}
+.bcn .base{width:80px;height:22px;margin-top:3px;border-radius:4px 4px 10px 10px;background:linear-gradient(#3b4146,#202428)}
+.bcn .pole{width:14px;height:14px;background:#2a2e32}
+/* pásek */
+.cstrip{display:grid;gap:2px;width:100%;padding:10px;background:#0f1113;border-radius:8px;box-shadow:inset 0 1px 4px #000;box-sizing:border-box}
+.cstrip i{min-width:0;height:14px;border-radius:2px;background:#202428}
+/* tlačítka Eaton */
+.ebox{display:flex;gap:14px;padding:16px;border-radius:10px;background:linear-gradient(#e4e5e1,#c8cac6);box-shadow:0 6px 14px #0007,inset 0 1px 0 #fff}
+.ebox.v{flex-direction:column}
+.ebc{display:flex;flex-direction:column;align-items:center;gap:6px}
+.ebc small{font:700 12px Barlow Condensed;color:#2a2e31;max-width:76px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#fff;border-radius:3px;padding:1px 6px;box-shadow:inset 0 0 0 1px #0002}
+.ebt{width:58px;height:58px;flex:none;border-radius:50%;border:0;padding:0;position:relative;cursor:pointer;background:radial-gradient(circle,#c2c6c9,#7f868b 62%,#4d5357);box-shadow:0 4px 6px #0006}
+.ebt span{position:absolute;inset:8px;border-radius:50%;transition:background .2s,box-shadow .2s;background:radial-gradient(circle at 40% 30%,#fff,#dcdfe1)}
+.ebt:active span{transform:scale(.92)}
+.ebt.g span{background:radial-gradient(circle at 40% 30%,#9fd8ad,#2f7a45)}.ebt.g.lit span{background:radial-gradient(circle at 40% 30%,#e9ffef,#2ee06a 50%,#139840);box-shadow:0 0 18px 4px #2ee06acc}
+.ebt.r span{background:radial-gradient(circle at 40% 30%,#e6a29c,#8a231c)}.ebt.r.lit span{background:radial-gradient(circle at 40% 30%,#ffe0dc,#ff3b2e 50%,#b8130b);box-shadow:0 0 18px 4px #ff3b2ecc}
+.ebt.b span{background:radial-gradient(circle at 40% 30%,#a9c8ec,#244f86)}.ebt.b.lit span{background:radial-gradient(circle at 40% 30%,#e3f1ff,#3a9bff 50%,#1660c4);box-shadow:0 0 18px 4px #3a9bffcc}
+.ebt.y span{background:radial-gradient(circle at 40% 30%,#f3e3a0,#a8860f)}.ebt.y.lit span{background:radial-gradient(circle at 40% 30%,#fff7d6,#ffca05 50%,#c79a00);box-shadow:0 0 18px 4px #ffca05cc}
+.ebt.w.lit span{background:radial-gradient(circle at 40% 30%,#fff,#fff 50%,#e4e7e9);box-shadow:0 0 18px 4px #ffffffcc}
+.ebt.blink.lit span{animation:lampb 1s steps(1) infinite}
+/* CAN-TOUCH */
+.tch{width:226px;height:226px;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none}
 </style>
 </head>
 <body>
@@ -281,46 +347,30 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowr
  <div class="stage" id="stage">
   <div class="rig" id="rig">
   <div class="panel" id="panel">
-   <svg class="art" viewBox="0 0 1600 2350" aria-hidden="true"><defs>
-<linearGradient id="cg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a4e52"/><stop offset="1" stop-color="#2c2f32"/></linearGradient>
-<radialGradient id="sg" cx=".35" cy=".35"><stop offset="0" stop-color="#c9cdd0"/><stop offset="1" stop-color="#6a6f73"/></radialGradient>
-<path id="esarc" d="M262,270 A151,151 0 0 0 564,270"/></defs><rect x='-34' y='330' width='36' height='190' rx='4' fill='#3a3d40'/><rect x='-34' y='1820' width='36' height='190' rx='4' fill='#3a3d40'/><rect x='1598' y='1080' width='18' height='120' rx='5' fill='#3a3d40'/><rect x='655' y='168' width='290' height='200' rx='14' fill='#eceeeb' stroke='#9da19e' stroke-width='2'/>
-<text x='800' y='252' class='t' font-size='62' font-weight='700' fill='#1d2023' text-anchor='middle' letter-spacing='4'>N-ROTE</text>
-<rect x='700' y='270' width='200' height='7' rx='3' fill='#1f5fa8'/>
-<text x='800' y='318' class='t' font-size='30' font-weight='600' fill='#3d4246' text-anchor='middle' letter-spacing='3'>JS-240</text>
-<text x='800' y='348' class='t' font-size='20' fill='#5b6166' text-anchor='middle' letter-spacing='3'>LISOVACÍ AUTOMAT</text><text x='1185' y='452' class='t' font-size='24' font-weight='600' fill='#2a2e31' text-anchor='middle' letter-spacing='3'>PŘILOŽ KARTU</text><text x='800' y='462' class='t' font-size='16' fill='#5b6166' text-anchor='middle' letter-spacing='4'>SIGNALIZACE STAVU</text><rect x='257' y='1462' width='230' height='60' rx='8' fill='#3a3d40'/><rect x='257' y='1514' width='230' height='8' fill='#2ee06a'/><text x='372' y='1504' class='t' font-size='32' font-weight='700' fill='#f2f2ee' text-anchor='middle' letter-spacing='3'>START</text><text x='372' y='1730' class='t' font-size='22' fill='#4a4f54' text-anchor='middle' letter-spacing='1'>spustit cyklus</text><rect x='542' y='1462' width='230' height='60' rx='8' fill='#3a3d40'/><rect x='542' y='1514' width='230' height='8' fill='#9ea4a9'/><text x='657' y='1504' class='t' font-size='32' font-weight='700' fill='#f2f2ee' text-anchor='middle' letter-spacing='3'>STOP</text><text x='657' y='1730' class='t' font-size='22' fill='#4a4f54' text-anchor='middle' letter-spacing='1'>dokončí cyklus</text><rect x='828' y='1462' width='230' height='60' rx='8' fill='#3a3d40'/><rect x='828' y='1514' width='230' height='8' fill='#e0261f'/><text x='943' y='1504' class='t' font-size='32' font-weight='700' fill='#f2f2ee' text-anchor='middle' letter-spacing='3'>T.STOP</text><text x='943' y='1730' class='t' font-size='22' fill='#4a4f54' text-anchor='middle' letter-spacing='1'>zastaví ihned</text><rect x='1113' y='1462' width='230' height='60' rx='8' fill='#3a3d40'/><rect x='1113' y='1514' width='230' height='8' fill='#1f6fd1'/><text x='1228' y='1504' class='t' font-size='32' font-weight='700' fill='#f2f2ee' text-anchor='middle' letter-spacing='3'>KVITACE</text><text x='1228' y='1730' class='t' font-size='22' fill='#4a4f54' text-anchor='middle' letter-spacing='1'>potvrdit chybu</text><rect x='200' y='1786' width='140' height='88' rx='10' fill='#3a3d40'/><text x='270' y='1847' class='t' font-size='48' font-weight='700' fill='#f2f2ee' text-anchor='middle' letter-spacing='3'>F1</text><rect x='200' y='2106' width='140' height='88' rx='10' fill='#3a3d40'/><text x='270' y='2167' class='t' font-size='48' font-weight='700' fill='#f2f2ee' text-anchor='middle' letter-spacing='3'>F2</text><rect x='1260' y='1786' width='140' height='88' rx='10' fill='#3a3d40'/><text x='1330' y='1847' class='t' font-size='48' font-weight='700' fill='#f2f2ee' text-anchor='middle' letter-spacing='3'>F3</text><rect x='1260' y='2106' width='140' height='88' rx='10' fill='#3a3d40'/><text x='1330' y='2167' class='t' font-size='48' font-weight='700' fill='#f2f2ee' text-anchor='middle' letter-spacing='3'>F4</text><text x='640' y='2262' class='t' font-size='44' font-weight='700' fill='#2a2e31' text-anchor='middle'>−</text><text x='960' y='2262' class='t' font-size='44' font-weight='700' fill='#2a2e31' text-anchor='middle'>+</text><text x='800' y='2256' class='t' font-size='22' fill='#4a4f54' text-anchor='middle' letter-spacing='4'>NASTAVENÍ / JOG</text><text x='800' y='2318' class='t' font-size='18' fill='#6a7075' text-anchor='middle' letter-spacing='2'>N-ROTE mechanical · v. č. 2026-0147 · 24 V DC · IP54</text><g transform='translate(-14 -14) scale(1 1)'><path d='M0,74 L74,0 H196 V92 L92,196 H0 Z' fill='url(#cg)' stroke='#1b1d1f' stroke-width='2'/><path d='M8,78 L78,8' stroke='#ffffff22' stroke-width='3'/><circle cx='88' cy='88' r='15' fill='url(#sg)' stroke='#111' stroke-width='2'/><path d='M79,93 L97,83' stroke='#222' stroke-width='3'/></g><g transform='translate(1614 -14) scale(-1 1)'><path d='M0,74 L74,0 H196 V92 L92,196 H0 Z' fill='url(#cg)' stroke='#1b1d1f' stroke-width='2'/><path d='M8,78 L78,8' stroke='#ffffff22' stroke-width='3'/><circle cx='88' cy='88' r='15' fill='url(#sg)' stroke='#111' stroke-width='2'/><path d='M79,93 L97,83' stroke='#222' stroke-width='3'/></g><g transform='translate(-14 2364) scale(1 -1)'><path d='M0,74 L74,0 H196 V92 L92,196 H0 Z' fill='url(#cg)' stroke='#1b1d1f' stroke-width='2'/><path d='M8,78 L78,8' stroke='#ffffff22' stroke-width='3'/><circle cx='88' cy='88' r='15' fill='url(#sg)' stroke='#111' stroke-width='2'/><path d='M79,93 L97,83' stroke='#222' stroke-width='3'/></g><g transform='translate(1614 2364) scale(-1 -1)'><path d='M0,74 L74,0 H196 V92 L92,196 H0 Z' fill='url(#cg)' stroke='#1b1d1f' stroke-width='2'/><path d='M8,78 L78,8' stroke='#ffffff22' stroke-width='3'/><circle cx='88' cy='88' r='15' fill='url(#sg)' stroke='#111' stroke-width='2'/><path d='M79,93 L97,83' stroke='#222' stroke-width='3'/></g></svg>
-   <div class="es">
-    <svg class="plate" viewBox="0 0 330 330" aria-hidden="true"><defs><path id="esa" d="M24,165 A141,141 0 0 0 306,165"/></defs>
-     <circle cx="165" cy="165" r="162" fill="#f5c400" stroke="#0003" stroke-width="3"/>
-     <text class="t" font-weight="700" font-size="26" fill="#1a1a1a" letter-spacing="4"><textPath href="#esa" startOffset="50%" text-anchor="middle">NOUZOVÝ STOP</textPath></text></svg>
-    <button class="mush" id="estop" aria-label="Nouzový stop (hřib)"></button>
-   </div>
-   <button class="rpad" id="rpad" aria-label="RFID čtečka – odhlásit">
-    <span class="ring"></span>
-    <svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="#f4f6f7" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="4" y="6.5" width="8" height="11" rx="1.4"/><path d="M14.5 8.5a5 5 0 0 1 0 7M17 6.5a8.5 8.5 0 0 1 0 11"/></svg>
-    <b>RFID</b>
-   </button>
-   <div class="ledbar" id="ledglow" aria-hidden="true"><div id="ledstrip"></div></div>
-   <div class="bezel"><div class="scr" id="scr"></div><div class="chin"><i></i><s></s><s></s><s></s><span class="brand">reTerminal DM · 10.1″</span><u></u></div></div>
+   <svg class="art" viewBox="3400 5300 33296 49300" aria-hidden="true"><defs><linearGradient id="nsheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient> <linearGradient id="nframe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4046"/><stop offset="1" stop-color="#202428"/></linearGradient> <radialGradient id="nyel" cx=".4" cy=".35"><stop offset="0" stop-color="#fff36a"/><stop offset=".7" stop-color="#ffe100"/><stop offset="1" stop-color="#e0b800"/></radialGradient> <filter id="nsh" x="-5%" y="-5%" width="110%" height="115%"><feDropShadow dx="0" dy="60" stdDeviation="90" flood-color="#000" flood-opacity=".45"/></filter> <path id="nesa" d="M10363 11333 A2620 2620 0 0 0 15603 11333"/></defs><g filter="url(#nsh)"><g id="Rozvadec-RAL-5023"><path fill="#42698C" d="M8583 5933.08H32383L35983 9533.08V50333.08L32383 53933.08H8583L4983 50333.08V9533.08Z M8393 16014.36H32593A378.72 378.72 0 0 1 32971.72 16393.08V32193.08A378.72 378.72 0 0 1 32593 32571.8H8393A378.72 378.72 0 0 1 8014.28 32193.08V16393.08A378.72 378.72 0 0 1 8393 16014.36Z"/><g id="Roh-1" transform="translate(0 0) scale(1 1)"><path fill="#050505" d="M4583 9333.08V8364.45A800 800 0 0 1 4817.31 7798.77L6848.69 5767.39A800 800 0 0 1 7414.37 5533.08H8383L8583 5733.08V7618.87A1000 1000 0 0 1 8290.11 8325.97L7375.89 9240.19A1000 1000 0 0 1 6668.79 9533.08H4783Z"/><path fill="#181818" d="M5083 9333.08V8364.45A300 300 0 0 1 5170.87 8152.32L7202.24 6120.95A300 300 0 0 1 7414.37 6033.08H8383V7618.87A800 800 0 0 1 8148.69 8184.55L7234.47 9098.77A800 800 0 0 1 6668.79 9333.08Z"/><circle cx="7125.89" cy="8075.97" r="500" fill="#4B4B4B"/><circle cx="7125.89" cy="8075.97" r="260" fill="#CCD0D2"/></g><g id="Roh-2" transform="translate(40966 0) scale(-1 1)"><path fill="#050505" d="M4583 9333.08V8364.45A800 800 0 0 1 4817.31 7798.77L6848.69 5767.39A800 800 0 0 1 7414.37 5533.08H8383L8583 5733.08V7618.87A1000 1000 0 0 1 8290.11 8325.97L7375.89 9240.19A1000 1000 0 0 1 6668.79 9533.08H4783Z"/><path fill="#181818" d="M5083 9333.08V8364.45A300 300 0 0 1 5170.87 8152.32L7202.24 6120.95A300 300 0 0 1 7414.37 6033.08H8383V7618.87A800 800 0 0 1 8148.69 8184.55L7234.47 9098.77A800 800 0 0 1 6668.79 9333.08Z"/><circle cx="7125.89" cy="8075.97" r="500" fill="#4B4B4B"/><circle cx="7125.89" cy="8075.97" r="260" fill="#CCD0D2"/></g><g id="Roh-3" transform="translate(0 59866.16) scale(1 -1)"><path fill="#050505" d="M4583 9333.08V8364.45A800 800 0 0 1 4817.31 7798.77L6848.69 5767.39A800 800 0 0 1 7414.37 5533.08H8383L8583 5733.08V7618.87A1000 1000 0 0 1 8290.11 8325.97L7375.89 9240.19A1000 1000 0 0 1 6668.79 9533.08H4783Z"/><path fill="#181818" d="M5083 9333.08V8364.45A300 300 0 0 1 5170.87 8152.32L7202.24 6120.95A300 300 0 0 1 7414.37 6033.08H8383V7618.87A800 800 0 0 1 8148.69 8184.55L7234.47 9098.77A800 800 0 0 1 6668.79 9333.08Z"/><circle cx="7125.89" cy="8075.97" r="500" fill="#4B4B4B"/><circle cx="7125.89" cy="8075.97" r="260" fill="#CCD0D2"/></g><g id="Roh-4" transform="translate(40966 59866.16) scale(-1 -1)"><path fill="#050505" d="M4583 9333.08V8364.45A800 800 0 0 1 4817.31 7798.77L6848.69 5767.39A800 800 0 0 1 7414.37 5533.08H8383L8583 5733.08V7618.87A1000 1000 0 0 1 8290.11 8325.97L7375.89 9240.19A1000 1000 0 0 1 6668.79 9533.08H4783Z"/><path fill="#181818" d="M5083 9333.08V8364.45A300 300 0 0 1 5170.87 8152.32L7202.24 6120.95A300 300 0 0 1 7414.37 6033.08H8383V7618.87A800 800 0 0 1 8148.69 8184.55L7234.47 9098.77A800 800 0 0 1 6668.79 9333.08Z"/><circle cx="7125.89" cy="8075.97" r="500" fill="#4B4B4B"/><circle cx="7125.89" cy="8075.97" r="260" fill="#CCD0D2"/></g><g id="Cerne-panty"><rect x="4033" y="11958.08" width="950" height="3950" fill="#181818"/><rect x="3583" y="12008.08" width="450" height="3850" fill="#101010"/><rect x="3670" y="12008.08" width="85" height="3850" fill="#353535"/><rect x="4033" y="43958.08" width="950" height="3950" fill="#181818"/><rect x="3583" y="44008.08" width="450" height="3850" fill="#101010"/><rect x="3670" y="44008.08" width="85" height="3850" fill="#353535"/></g></g></g><path d="M8583 5933.08H32383L35983 9533.08V50333.08L32383 53933.08H8583L4983 50333.08V9533.08Z" fill="url(#nsheen)"/><rect x="35983" y="24528" width="420" height="2800" rx="120" fill="#141414"/><rect x="36080" y="24800" width="200" height="2256" rx="80" fill="#2b2b2b"/> <rect x="8014" y="16014" width="24958" height="16558" rx="379" fill="url(#nframe)" stroke="#0b0d0f" stroke-width="60"/> <rect x="8300" y="16300" width="24386" height="15986" rx="260" fill="#07090b"/> <rect x="9650" y="17500" width="21700" height="13550" fill="#000"/> <circle cx="20483" cy="16900" r="150" fill="#1b2a38" stroke="#2f3b45" stroke-width="40"/><circle cx="20440" cy="16860" r="45" fill="#6a8fb0"/> <text x="31000" y="31850" style="font-family:Inter,Barlow,Arial,sans-serif;font-size:420px;letter-spacing:40px;text-anchor:end;fill:#5b646c">reTerminal DM</text> <g id="Vrstva_x0020_1"> <path style="fill:#161D26" d="M6629.45 49479.53l2707.1 2707.1c93.81,93.79 220.91,146.46 353.56,146.45l21485.78 0c132.65,-0.01 259.77,-52.64 353.56,-146.45l2707.1 -2707.1c93.79,-93.81 146.46,-220.91 146.45,-353.56l0 -13492.89c-0.08,-132.69 -52.88,-259.92 -146.76,-353.68 -93.89,-93.77 -220.55,-146.4 -353.24,-146.32l-26900 0c-132.69,0.08 -259.92,52.88 -353.68,146.76 -93.77,93.89 -146.4,220.55 -146.32,353.24l0 13492.89c0.01,132.65 52.64,259.77 146.45,353.56z"/> <path style="fill:#161D26" d="M31529.45 7679.53c-93.81,-93.79 -220.91,-146.46 -353.56,-146.45l-21485.78 0c-132.65,0.01 -259.77,52.64 -353.56,146.45l-2707.1 2707.1c-93.79,93.81 -146.46,220.91 -146.45,353.56l0 3870.89c0.08,132.69 52.88,259.92 146.76,353.68 93.89,93.77 220.55,146.4 353.24,146.32l26900 0c132.69,-0.08 259.92,-52.88 353.68,-146.76 93.77,-93.89 146.4,-220.55 146.32,-353.24l0 -3870.89c-0.01,-132.65 -52.64,-259.77 -146.45,-353.56l-2707.1 -2707.1z"/> <g id="Spodni-stitek"><path d="M9690.110 52281.080L31175.890 52281.080A448 448 0 0 0 31492.674 52149.864L34199.784 49442.754A448 448 0 0 0 34331.000 49125.970L34331.000 35633.080A448 448 0 0 0 33883.000 35185.080L6983.000 35185.080A448 448 0 0 0 6535.000 35633.080L6535.000 49125.970A448 448 0 0 0 6666.216 49442.754L9373.326 52149.864A448 448 0 0 0 9690.110 52281.080Z" fill="#383E42"/><g id="START"><circle cx="12233" cy="38233.08" r="1530" fill="#171C21"/><circle cx="12233" cy="38233.08" r="1425" fill="#171C21"/></g><g id="STOP"><circle cx="17733" cy="38233.08" r="1530" fill="#171C21"/><circle cx="17733" cy="38233.08" r="1425" fill="#171C21"/></g><g id="TSTOP"><circle cx="23233" cy="38233.08" r="1530" fill="#171C21"/><circle cx="23233" cy="38233.08" r="1425" fill="#171C21"/></g><g id="KVITACE"><circle cx="28733" cy="38233.08" r="1530" fill="#171C21"/><circle cx="28733" cy="38233.08" r="1425" fill="#171C21"/></g><g id="F1"><rect x="8743" y="41893.08" width="5690" height="2080" rx="1040" fill="#1B2126"/><circle cx="13483" cy="42933.08" r="1570" fill="#1B2126"/><circle cx="13483" cy="42933.08" r="1425" fill="#1B2126"/></g><g id="F2"><rect x="8743" y="47893.08" width="5690" height="2080" rx="1040" fill="#1B2126"/><circle cx="13483" cy="48933.08" r="1570" fill="#1B2126"/><circle cx="13483" cy="48933.08" r="1425" fill="#1B2126"/></g><g id="F3"><rect x="26533" y="41893.08" width="5690" height="2080" rx="1040" fill="#1B2126"/><circle cx="27483" cy="42933.08" r="1570" fill="#1B2126"/><circle cx="27483" cy="42933.08" r="1425" fill="#1B2126"/></g><g id="F4"><rect x="26533" y="47893.08" width="5690" height="2080" rx="1040" fill="#1B2126"/><circle cx="27483" cy="48933.08" r="1570" fill="#1B2126"/><circle cx="27483" cy="48933.08" r="1425" fill="#1B2126"/></g><g id="Volic"><circle cx="20483" cy="45933.08" r="4580" fill="#101519"/><circle cx="20483" cy="45933.08" r="3150" fill="#74828B"/><circle cx="20483" cy="45933.08" r="3050" fill="#151A1E"/><g id="Stupnice-24"><path d="M20483.00 41613.08L20483.00 41443.08" stroke="#FFCA05" stroke-width="98" stroke-linecap="round"/><path d="M21615.33 41707.15L21645.10 41596.07" stroke="#75848D" stroke-width="55" stroke-linecap="round"/><path d="M22670.50 42144.22L22728.00 42044.63" stroke="#75848D" stroke-width="55" stroke-linecap="round"/><path d="M23537.70 42878.38L23657.91 42758.17" stroke="#ADC0CB" stroke-width="55" stroke-linecap="round"/><path d="M24271.86 43745.58L24371.45 43688.08" stroke="#75848D" stroke-width="55" stroke-linecap="round"/><path d="M24708.93 44800.75L24820.01 44770.98" stroke="#75848D" stroke-width="55" stroke-linecap="round"/><path d="M24803.00 45933.08L24973.00 45933.08" stroke="#ADC0CB" stroke-width="55" stroke-linecap="round"/><path d="M24708.93 47065.41L24820.01 47095.18" stroke="#75848D" stroke-width="55" stroke-linecap="round"/><path d="M24271.86 48120.58L24371.45 48178.08" stroke="#75848D" stroke-width="55" stroke-linecap="round"/><path d="M23537.70 48987.78L23657.91 49107.99" stroke="#ADC0CB" stroke-width="55" stroke-linecap="round"/><path d="M22670.50 49721.94L22728.00 49821.53" stroke="#75848D" stroke-width="55" stroke-linecap="round"/><path d="M21615.33 50159.01L21645.10 50270.09" stroke="#75848D" stroke-width="55" stroke-linecap="round"/><path d="M20483.00 50253.08L20483.00 50423.08" stroke="#ADC0CB" stroke-width="55" stroke-linecap="round"/><path d="M19350.67 50159.01L19320.90 50270.09" stroke="#75848D" stroke-width="55" stroke-linecap="round"/><path d="M18295.50 49721.94L18238.00 49821.53" stroke="#75848D" stroke-width="55" stroke-linecap="round"/><path d="M17428.30 48987.78L17308.09 49107.99" stroke="#ADC0CB" stroke-width="55" stroke-linecap="round"/><path d="M16694.14 48120.58L16594.55 48178.08" stroke="#75848D" stroke-width="55" stroke-linecap="round"/><path d="M16257.07 47065.41L16145.99 47095.18" stroke="#75848D" stroke-width="55" stroke-linecap="round"/><path d="M16163.00 45933.08L15993.00 45933.08" stroke="#ADC0CB" stroke-width="55" stroke-linecap="round"/><path d="M16257.07 44800.75L16145.99 44770.98" stroke="#75848D" stroke-width="55" stroke-linecap="round"/><path d="M16694.14 43745.58L16594.55 43688.08" stroke="#75848D" stroke-width="55" stroke-linecap="round"/><path d="M17428.30 42878.38L17308.09 42758.17" stroke="#ADC0CB" stroke-width="55" stroke-linecap="round"/><path d="M18295.50 42144.22L18238.00 42044.63" stroke="#75848D" stroke-width="55" stroke-linecap="round"/><path d="M19350.67 41707.15L19320.90 41596.07" stroke="#75848D" stroke-width="55" stroke-linecap="round"/></g></g></g><g id="Horni-stitek"><path d="M9690.110 7585.080L31175.890 7585.080A448 448 0 0 1 31492.674 7716.296L34199.784 10423.406A448 448 0 0 1 34331.000 10740.190L34331.000 14611.080A448 448 0 0 1 33883.000 15059.080L6983.000 15059.080A448 448 0 0 1 6535.000 14611.080L6535.000 10740.190A448 448 0 0 1 6666.216 10423.406L9373.326 7716.296A448 448 0 0 1 9690.110 7585.080Z" fill="#383E42"/><g id="N-ROTE-Terminal" transform="translate(845 0)"><g id="N-ROTE" transform="translate(16810 10280) skewX(-12)"><path d="M0 0H252L790 623V0H1030V970H782L240 347V970H0Z M1160 388H1690V582H1160Z" fill="#FFFFFF"/><path d="M1820 0H2530Q2790 0 2790 260V360Q2790 560 2595 611L2840 970H2540L2320 634H2070V970H1820Z M2070 205V432H2465Q2540 432 2540 355V280Q2540 205 2465 205Z" fill="#FFFFFF"/><path d="M3240 0H3670Q3975 0 3975 305V665Q3975 970 3670 970H3240Q2935 970 2935 665V305Q2935 0 3240 0Z M3310 211Q3185 211 3185 336V634Q3185 759 3310 759H3600Q3725 759 3725 634V336Q3725 211 3600 211Z" fill="#FFFFFF"/><path d="M4060 0H5000V215H4655V970H4405V215H4060Z M5120 0H5990V205H5370V390H5920V580H5370V765H5990V970H5120Z" fill="#FFFFFF"/></g><g id="Terminal"><path d="M16610 12390l324 -660h223l-324 660Z" fill="#FFCA05"/><path d="M16912 12390l324 -660h223l-324 660Z" fill="#FFCA05"/><path d="M17214 12390l324 -660h223l-324 660Z" fill="#FFCA05"/></g></g></g></g> <g id="_2661723977760"> <path style="fill:#20262B" d="M25556.69 8301.46l4820.71 0c332.75,0 602.59,269.84 602.59,602.59l0 4820.71c0,332.74 -269.84,602.57 -602.59,602.57l-4820.71 0.02c-332.74,-0.02 -602.57,-269.85 -602.57,-602.6l-0.02 -4820.7c0.02,-332.75 269.85,-602.59 602.6,-602.59z"/> <g> <path style="fill:none;stroke:#98A4AE;stroke-width:40;stroke-linecap:round" d="M25692.27 8587.69l4549.55 0c249.56,0 451.94,202.38 451.94,451.94l0 4549.55c0,249.55 -202.38,451.93 -451.94,451.93l-4549.55 0.01c-249.55,-0.01 -451.93,-202.39 -451.93,-451.96l-0.01 -4549.53c0.01,-249.56 202.39,-451.94 451.96,-451.94z"/> </g> <g> <path style="fill:none;stroke:#FFCA05;stroke-width:185;stroke-linecap:round" d="M26440.61 9679.88c-154.56,267.58 -236.12,572.07 -236.12,881.29 0,309.22 81.56,613.49 236.06,881.16"/> <path style="fill:none;stroke:#FFCA05;stroke-width:185;stroke-linecap:round" d="M26010.08 9431.31c-198.16,343.06 -302.73,733.43 -302.73,1129.86 0,396.43 104.57,786.51 302.64,1129.7"/> <path style="fill:none;stroke:#FFCA05;stroke-width:185;stroke-linecap:round" d="M29493.48 9679.88c154.58,267.79 236.14,572.07 236.14,881.29 0,309.22 -81.56,613.71 -236.07,881.38"/> <path style="fill:none;stroke:#FFCA05;stroke-width:185;stroke-linecap:round" d="M29924.01 9431.31c198.18,343.33 302.74,733.43 302.74,1129.86 0,396.43 -104.56,786.78 -302.63,1129.97"/> </g> <g> <circle style="fill:white" cx="27967.05" cy="10033.9" r="730.64"/> <path style="fill:white" d="M26716.67 12037.51c0,-602.59 266.15,-979.21 798.43,-1129.85 301.3,100.43 602.59,100.43 903.89,0 532.28,150.64 798.43,527.26 798.43,1129.85 0,100.44 -50.21,150.65 -150.65,150.65l-2199.45 0c-100.44,0 -150.65,-50.21 -150.65,-150.65z"/> </g> </g><text id="Text-5" x="12233" y="36375" style="font-family:Inter,Barlow,Arial,sans-serif;font-weight:bold;font-size:770px;letter-spacing:14px;text-anchor:middle;fill:#FFFFFF">START</text><text id="Text-6" x="17733" y="36375" style="font-family:Inter,Barlow,Arial,sans-serif;font-weight:bold;font-size:770px;letter-spacing:14px;text-anchor:middle;fill:#FFFFFF">STOP</text><text id="Text-7" x="23233" y="36375" style="font-family:Inter,Barlow,Arial,sans-serif;font-weight:bold;font-size:770px;letter-spacing:14px;text-anchor:middle;fill:#FFFFFF">TSTOP</text><text id="Text-8" x="28733" y="36375" style="font-family:Inter,Barlow,Arial,sans-serif;font-weight:bold;font-size:770px;letter-spacing:14px;text-anchor:middle;fill:#FFFFFF">KVITACE</text><text id="Text-9" x="10653" y="43330" style="font-family:Inter,Barlow,Arial,sans-serif;font-weight:bold;font-size:1090px;letter-spacing:17px;text-anchor:middle;fill:#FFFFFF">F1</text><text id="Text-10" x="10653" y="49330" style="font-family:Inter,Barlow,Arial,sans-serif;font-weight:bold;font-size:1090px;letter-spacing:17px;text-anchor:middle;fill:#FFFFFF">F2</text><text id="Text-11" x="30313" y="43330" style="font-family:Inter,Barlow,Arial,sans-serif;font-weight:bold;font-size:1090px;letter-spacing:17px;text-anchor:middle;fill:#FFFFFF">F3</text><text id="Text-12" x="30313" y="49330" style="font-family:Inter,Barlow,Arial,sans-serif;font-weight:bold;font-size:1090px;letter-spacing:17px;text-anchor:middle;fill:#FFFFFF">F4</text><text id="Text-13" x="21233" y="12390" style="font-family:Inter,Barlow,Arial,sans-serif;font-weight:bold;font-size:650px;letter-spacing:210px;text-anchor:middle;fill:#FFFFFF">TERMINÁL</text><text id="Text-14" x="27967" y="13423" style="font-family:Inter,Barlow,Arial,sans-serif;font-weight:bold;font-size:696px;letter-spacing:11px;text-anchor:middle;fill:#FFFFFF">PŘIHLÁŠENÍ</text><circle cx="12983" cy="11333" r="3000" fill="url(#nyel)" stroke="#c9a400" stroke-width="40"/> <circle cx="12983" cy="11333" r="2230" fill="#2a2a2a" opacity=".25"/> <text style="font-family:Inter,Barlow,Arial,sans-serif;font-weight:bold;font-size:400px;letter-spacing:70px;fill:#1a1a1a"><textPath href="#nesa" startOffset="50%" text-anchor="middle">TOTAL STOP</textPath></text></svg>
+   <div class="es" style="left:453.2px;top:234.9px"><button class="mush" id="estop" aria-label="TOTAL STOP (hřib)"></button></div>
+   <button class="rpad" id="rpad" aria-label="RFID čtečka – přihlášení / odhlášení" style="left:1271.4px;top:177.0px;width:355.4px;height:355.4px"><span class="ring"></span></button>
+   <div class="bezel"><div class="scr" id="scr" style="left:368.7px;top:759.6px"></div></div>
    <div class="hrow">
-    <button class="lamp g" id="bStart" aria-label="START" style="left:302px"><span></span></button>
-    <button class="lamp w" id="bStop" aria-label="STOP" style="left:587px"><span></span></button>
-    <button class="lamp r" id="bTs" aria-label="T.STOP – okamžité zastavení" style="left:873px"><span></span></button>
-    <button class="lamp b" id="bAck" aria-label="Kvitace" style="left:1158px"><span></span></button>
+    <button class="lamp g" id="bStart" aria-label="START" style="left:456.1px;top:1877.7px"><span></span></button>
+    <button class="lamp w" id="bStop" aria-label="STOP" style="left:780.6px;top:1877.7px"><span></span></button>
+    <button class="lamp r" id="bTs" aria-label="T.STOP – okamžité zastavení" style="left:1105.0px;top:1877.7px"><span></span></button>
+    <button class="lamp b" id="bAck" aria-label="Kvitace" style="left:1429.4px;top:1877.7px"><span></span></button>
    </div>
-   <div class="wheel">
+   <div class="wheel" style="left:882.7px;top:2271.8px;transform:scale(2.1613)">
     <svg class="leds" id="leds" viewBox="0 0 250 250" aria-hidden="true"></svg>
     <button class="knob" id="knob" aria-label="Otočné kolečko"><span class="grip"></span><span class="cap2"></span><span class="dot"></span></button>
    </div>
    <div class="fkeys" id="fkeys"></div>
   </div>
-  <aside class="sim">
+  <aside class="sim" style="left:2014px">
    <div class="blk"><div class="lbl">Simulace · přiložit kartu</div><div class="cards" id="cards"></div></div>
    <div class="blk"><div class="lbl">Režim kolečka</div><div class="modes" id="modes"></div></div>
-   <div class="blk"><div class="lbl">Nouzový stop (hřib)</div><div class="lbl" id="esl" style="text-transform:none;font-weight:500;text-align:center"></div></div>
+   <div class="blk"><div class="lbl">TOTAL STOP (hřib)</div><div class="lbl" id="esl" style="text-transform:none;font-weight:500;text-align:center"></div></div>
   </aside>
   </div>
  </div>
+ <section class="canbus" id="canbus" aria-label="Sběrnice CAN – moduly"></section>
 </div>
 <script>
 {
@@ -356,6 +406,7 @@ const AL={
  E305:['e','Válec Y2 nedosáhl polohy B22 (2,0 s)','Lisovací válec nedojel do vysunuté polohy v časovém limitu.',['Zkontrolujte čidlo B22 a jeho kabel.','Zkontrolujte škrticí ventil a mechaniku válce.','Stiskněte KVITACE.']],
  M110:['m','Došel materiál v zásobníku','Čidlo B40 nevidí kus v zásobníku. Stroj dokončil cyklus a čeká na doplnění.',['Doplňte zásobník polotovarů.','Stiskněte KVITACE – stroj pokračuje.']],
  W115:['w','Zásobník kusů téměř prázdný','Čidlo B41 hlásí poslední kusy v zásobníku. Stroj pokračuje.',['Připravte polotovary k doplnění.']],
+ W130:['w','CAN modul nekomunikuje','Modul na sběrnici CAN neposílá heartbeat déle než 750 ms. Stroj běží dál, ale světla nebo tlačítka modulu nefungují.',['Zkontrolujte napájení 24 V modulu.','Zkontrolujte konektor CAN H / CAN L a zakončovací odpor 120 Ω na konci sběrnice.','Po obnovení komunikace hlášení samo odejde.']],
  W402:['w','Teplota motoru M1 nad 70 °C','Servo osy X se přehřívá, výkon může být omezen.',['Zkontrolujte ventilátor rozvaděče.','Snižte rychlost osy X v receptuře.']],
  I010:['i','Dávka dokončena','Byl vyroben požadovaný počet kusů.',['Odeberte přepravku, potvrďte novou dávku tlačítkem F2.']]};
 const SEVN={e:'Blokační chyba',w:'Neblokační chyba',m:'Materiál',i:'Info'};
@@ -585,7 +636,7 @@ function vServ(){const lock=S.state==='run'&&S.drv!=='IO',d=DRV[S.drv];
    ${S.drv==='PN'?'<button class="tbtn sm" style="margin-left:auto" data-act="op" data-arg="cyhome">Vše do výchozí polohy</button>':''}</div>
   <div class="locr">${d.loc?`<div class="loc">${ic('pin',20)}<span>Umístění: <b>${d.loc}</b></span></div>`:''}<div class="stcs">${dstat().map(([c,l,v])=>`<span class="stc ${c}"><i></i><small>${l}</small><b>${v}</b></span>`).join('')}</div></div>
   ${S.drv==='IO'?vIO():DV[S.drv]()}
-  ${S.drv==='IO'?'':`<div style="margin-top:auto"><p class="h2" style="margin:0 0 2px">Čidla a signály</p><div class="sens">${SN[S.drv].map(x=>`<div><i class="led" data-led="${x[3]}"></i><b>${x[1]}</b><span>${x[2]}</span><em>${x[0]}</em></div>`).join('')}</div></div>`}
+  ${S.drv==='IO'?'':`<div style="margin-top:auto"><p class="h2" style="margin:0 0 2px">Čidla a signály</p><div class="sens">${SN[S.drv].map(x=>`<div><i class="led" data-led="${x[3]}"></i><b>${x[1]}</b><span>${x[2]}</span><em>${x[0]}</em></div>`).join('')}</div></div></div>`}
  </div></div></div>`}
 let stT;
 function updSteps(anim){const tr=$('#rtrack');const prev=shownStep;shownStep=S.step;if(!tr)return;const n=STEPS.length,items=tr.children,run=S.state==='run';
@@ -784,10 +835,10 @@ function drawWheel(){
  const m=curMode();let a;
  if(m==='pot')a=-135+270*potGet()/100;else if(m==='zero')a=Wl.def;else a=Wl.a;
  $('#knob').style.transform=`rotate(${a}deg)`;
- let s='';for(let i=0;i<24;i++){const la=i*15-180,rad=(la-90)*Math.PI/180,x=125+112*Math.cos(rad),y=125+112*Math.sin(rad);let on=false;
+ let s='';for(let i=0;i<24;i++){const la=i*15-180,rad=(la-90)*Math.PI/180,x=125+106.4*Math.cos(rad),y=125+106.4*Math.sin(rad);let on=false;
   if(m==='pot')on=la>=-135&&la<=a+.1;else if(m==='zero')on=(a>=0?la>=0&&la<=a+.1:la<=0&&la>=a-.1);else{const w=((a%360)+540)%360-180;on=Math.abs(la-w)<7.5||Math.abs(la-w)>352.5}
   if(m==='zero'&&la===0)on=true;
-  s+=`<circle data-on="${on?1:0}" data-i="${i}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.5" fill="#2d3a46"/>`}
+  s+=`<circle data-on="${on?1:0}" data-i="${i}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6.8" fill="#4a535a"/>`}
  $('#leds').innerHTML=s;paintWheel();
 }
 function hud(){const e=$('#whud');if(!e)return;const [l,v]=wTarget();e.querySelector('small').textContent=({pot:'Potenciometr',step:'Krokové',zero:'S návratem do nuly'})[curMode()]+' · '+l;e.querySelector('b').textContent=v;e.classList.add('show');clearTimeout(Wl.hudT);Wl.hudT=setTimeout(()=>e.classList.remove('show'),1400)}
@@ -1025,11 +1076,11 @@ const hex2=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 function ledI(a,i,t){switch(a){case'pulz':return .2+.8*(.5+.5*Math.sin(t*Math.PI*2/1.8));case'blikání':return t%1<.5?1:.05;case'stroboskop':return t%.3<.08?1:.04;
  case'běžící':{const h=(t*.22%1)*LEDN;let d=h-i;if(d<0)d+=LEDN;return Math.max(.18,1-d/14)}
  case'vlna':{const ph=(t*.5)%2,h=(ph<1?ph:2-ph)*(LEDN-1);return Math.max(.08,1-Math.abs(h-i)/7)}default:return 1}}
-let WLC=null;function paintWheel(){if(!WLC)return;const{r,g,b,a,k,t}=WLC;document.querySelectorAll('#leds circle').forEach(e=>{const i=+e.dataset.i,on=e.dataset.on==='1',v=on?ledI(a,i*LEDN/24,t/1000)*k:.07;e.setAttribute('fill',`rgb(${Math.min(255,r*v+22)|0},${Math.min(255,g*v+26)|0},${Math.min(255,b*v+30)|0})`);e.style.filter=on&&v>.3?`drop-shadow(0 0 3px rgb(${r},${g},${b}))`:''})}
+let WLC=null;function paintWheel(){if(!WLC)return;const{r,g,b,a,k,t}=WLC;document.querySelectorAll('#leds circle').forEach(e=>{const i=+e.dataset.i,on=e.dataset.on==='1',v=on?ledI(a,i*LEDN/24,t/1000)*k:0;e.setAttribute('fill',on?`rgb(${Math.min(255,r*v+60)|0},${Math.min(255,g*v+64)|0},${Math.min(255,b*v+68)|0})`:'#4a535a');e.style.filter=on&&v>.3?`drop-shadow(0 0 3px rgb(${r},${g},${b}))`:''})}
 function ledTick(t){const st=ledState(),[c,a]=S.led[st],[r,g,b]=hex2(c),k=S.ledB/100*(st==='off'?.3:1);
  const L=document.querySelectorAll('#ledstrip i');for(let i=0;i<L.length;i++){const v=ledI(a,i,t/1000)*k;L[i].style.background=`rgb(${r*v|0},${g*v|0},${b*v|0})`}
  const gl=$('#ledglow');if(gl){const v=ledI(a,LEDN/2,t/1000)*k;gl.style.boxShadow=`0 0 24px 4px rgba(${r},${g},${b},${(a==='běžící'||a==='vlna'?.35:v*.55).toFixed(2)})`}
- WLC={r,g,b,a,k,t};paintWheel();
+ WLC={r,g,b,a,k,t};paintWheel();canTick(t,r,g,b,a,k);
  setL('ledst',LEDS.find(x=>x[0]===st)[1])}
 /* údržba */
 S.mt=[{n:'Mazání vedení pojezdu X1',i:200,u:'h',done:158,where:'X1 · portál'},{n:'Čištění filtru a odvodnění úpravné jednotky',i:500,u:'h',done:190,where:'Pneumatika'},{n:'Kontrola napnutí pásu dopravníku',i:1000,u:'h',done:880,where:'M1 · St. 1'},
@@ -1274,9 +1325,138 @@ function tick(t){const dt=Math.min(.1,(t-lastT)/1000);lastT=t;
  requestAnimationFrame(tick)}
 let hl=0;function hudLive(){const n=performance.now();if(n-hl>120){hl=n;hud()}}
 /* ---------- scaling ---------- */
-let ZOOM=false;function fit(){const st=$('#stage'),w=st.clientWidth,h=window.innerHeight-st.getBoundingClientRect().top-window.scrollY-16;const s=ZOOM?w/2010:Math.min(w/2010,Math.max(.42,h/2380));$('#rig').style.transform=`scale(${s})`;$('#rig').style.left=Math.max(0,(w-2010*s)/2)+'px';st.style.height=2380*s+'px';const z=$('#zoom');if(z)z.textContent=ZOOM?'Celý panel':'Přiblížit'}
+let ZOOM=false;function fit(){const st=$('#stage'),w=st.clientWidth,h=window.innerHeight-st.getBoundingClientRect().top-window.scrollY-16;const s=ZOOM?w/2374:Math.min(w/2374,Math.max(.3,h/2928));$('#rig').style.transform=`scale(${s})`;$('#rig').style.left=Math.max(0,(w-2374*s)/2)+'px';st.style.height=2928*s+'px';const z=$('#zoom');if(z)z.textContent=ZOOM?'Celý panel':'Přiblížit'}
 new ResizeObserver(fit).observe(document.body);window.addEventListener('resize',fit);
-$('#ledstrip').innerHTML='<i></i>'.repeat(LEDN);render();fit();requestAnimationFrame(tick);
+
+/* ---------- Sběrnice CAN: moduly v simulaci ----------
+   Stejný model jako machines/JS-240/machine.yaml (can.modules) a simulátor /sim služby nrote-core:
+   type light (beacon: tiers, 1 patro = 1 segment 10 cm = 1 pixel WS2814F RGBW; strip: segments), type button (box eaton, inputs), type touch (gesta → funkce). */
+const CTYPE={beacon:['Maják','CAN-light · WS2814F RGBW'],strip:['LED pásek','CAN-light · WS2814F RGBW'],button:['Tlačítka','CAN-button · krabička Eaton'],touch:['CAN-TOUCH','kapacitní tlačítko s gesty']};
+const CICO={beacon:'<path d="M9 3h6v3H9zM8 6h8v13H8zM6 19h12v2H6z"/>',strip:'<rect x="2" y="9" width="20" height="6" rx="1"/><path d="M6 9v6M10 9v6M14 9v6M18 9v6"/>',button:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8" cy="12" r="2.5"/><circle cx="16" cy="12" r="2.5"/>',touch:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/><circle cx="12" cy="12" r="6.5"/>'};
+const cico=(k,z=18)=>`<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">${CICO[k]}</svg>`;
+const kindOf=m=>m.type==='light'?m.light_role:m.type;
+const CMDS=[['none','nic'],['start','START'],['stop','STOP'],['ack','KVITACE'],['tstop','TSTOP'],['home','Výchozí poloha'],['f1','F1'],['f2','F2'],['f3','F3'],['f4','F4'],['plc','jen bit do PLC']];
+/* CAN-TOUCH podle machine.yaml: gestures = gesto → akce {cmd} | {plc_input:N} | {hmi:f1..f4|wheel|obrazovka}; led = state | plc:N | číslo scény */
+const TACT=[['','nic'],...['start','stop','ack','tstop','home','single'].map(c=>['cmd:'+c,'příkaz '+({start:'START',stop:'STOP',ack:'KVITACE',tstop:'TSTOP',home:'Výchozí poloha',single:'Jeden cyklus'})[c]]),
+ ...[0,1,2,3,4,5,6,7].map(n=>['plc:'+n,'bit do PLC Input['+n+']']),['hmi:wheel','HMI: krok kolečka'],...['f1','f2','f3','f4'].map(x=>['hmi:'+x,'HMI: '+x.toUpperCase()]),['hmi:nav:main','HMI: obrazovka Hlavní'],['hmi:nav:alarm','HMI: obrazovka Hlášení'],['hmi:nav:servis','HMI: obrazovka Servis']];
+const actKey=a=>!a?'':a.cmd?'cmd:'+a.cmd:a.plc_input!=null?'plc:'+a.plc_input:a.hmi?'hmi:'+a.hmi:'';
+const actObj=k=>{if(!k)return null;const i=k.indexOf(':'),t=k.slice(0,i),v=k.slice(i+1);return t==='cmd'?{cmd:v}:t==='plc'?{plc_input:+v}:{hmi:v}};
+const actN=a=>(TACT.find(x=>x[0]===actKey(a))||['','nic'])[1].replace(/^příkaz |^HMI: /,'');
+const SCN=[[0,'zastaven','stop'],[1,'připraven','ready'],[2,'chod','run'],[3,'zastavuje','stop'],[4,'materiál','material'],[5,'varování','warn'],[6,'chyba','error'],[7,'TSTOP','estopr'],[8,'TOTAL STOP','estop'],[9,'výchozí poloha','homing'],[10,'ruční','stop'],[11,'bez komunikace','off']];
+const TLED=[['state','podle stavu stroje'],...[0,1,2,3].map(n=>['plc:'+n,'scénu vybírá PLC (Plc.Lamp['+n+'])']),...SCN.map(x=>[String(x[0]),'pevná scéna '+x[0]+' – '+x[1]])];
+const gname=g=>({tap:'Ťuknutí na střed',hold:'Podržení středu',rotate_cw:'Otočení doprava',rotate_ccw:'Otočení doleva'})[g]||('Výseč '+g.split('_')[1]);
+const BCOL=[['green','zelená'],['white','bílá'],['blue','modrá'],['yellow','žlutá'],['red','červená']];
+const BCLS={green:'g',white:'w',blue:'b',yellow:'y',red:'r'};
+const CNEW={beacon:()=>({role:'majak',type:'light',name:'Maják',light_role:'beacon',tiers:9,lit_tiers:5,chip:'WS2814F'}),
+ strip:()=>({role:'pasek',type:'light',name:'LED pásek',light_role:'strip',segments:50,chip:'WS2814F'}),
+ button:()=>({role:'tlacitka',type:'button',name:'Tlačítka',box:'eaton',inputs:[{in:1,cmd:'start',label:'START',color:'green'},{in:2,cmd:'stop',label:'STOP',color:'white'},{in:3,cmd:'ack',label:'KVITACE',color:'blue'},{in:4,plc_input:0,label:'Dveře',color:'yellow'}]}),
+ touch:()=>({role:'touch',type:'touch',name:'Touch',hold_ms:800,sectors:4,led:'state',gestures:{tap:{cmd:'ack'},rotate_cw:{hmi:'wheel'},rotate_ccw:{hmi:'wheel'}}})};
+const CAN={cfg:-1,m:[Object.assign(CNEW.beacon(),{node:10}),Object.assign(CNEW.strip(),{node:20}),Object.assign(CNEW.button(),{node:40,name:'Tlačítka u dveří'}),Object.assign(CNEW.touch(),{node:60,name:'Touch obsluha'}),Object.assign(CNEW.touch(),{role:'touch_vstup',node:61,name:'Touch vstup materiálu',led:'plc:0',gestures:{tap:{hmi:'f3'},hold:{plc_input:1}}})].map(m=>Object.assign(m,{on:true})),touch:{},gest:{}};
+const inCmd=x=>x.cmd||'plc';
+const cmdN=c=>(CMDS.find(x=>x[0]===c)||['',''])[1];
+const cLive=m=>m.on&&m.node!=null;
+const opts=(L,v)=>L.map(x=>`<option value="${x[0]}" ${x[0]===v?'selected':''}>${x[1]}</option>`).join('');
+function canVis(m,i){const k=kindOf(m);
+ if(k==='beacon')return `<div class="bcn"><div class="bcap"></div>${'<i></i>'.repeat(m.tiers)}<div class="base"></div><div class="pole"></div></div>`;
+ if(k==='strip')return `<div class="cstrip" style="grid-template-columns:repeat(${Math.min(m.segments,25)},1fr)">${'<i></i>'.repeat(m.segments)}</div>`;
+ if(k==='button')return `<div class="ebox ${m.inputs.length>2?'':''}">${m.inputs.map((x,j)=>`<div class="ebc"><button class="ebt ${BCLS[x.color]||'w'}" data-can="press" data-i="${i}" data-j="${j}" aria-label="Vstup ${x.in}: ${esc(x.label)}"><span></span></button><small>${esc(x.label)}</small></div>`).join('')}</div>`;
+ let leds='';for(let j=0;j<20;j++){const a=(j*18-90)*Math.PI/180;leds+=`<circle data-tl="${j}" cx="${(120+97*Math.cos(a)).toFixed(1)}" cy="${(120+97*Math.sin(a)).toFixed(1)}" r="5.2" fill="#e9edf0"/>`}
+ return `<svg class="tch" data-tch="${i}" viewBox="0 0 240 240" role="img" aria-label="${esc(m.name)} – ťuknutí, podržení, tažení po kruhu">
+  <circle cx="120" cy="120" r="118" fill="#42698C"/><circle cx="120" cy="120" r="111" fill="#15191d"/><circle cx="120" cy="120" r="84" fill="#23292e" stroke="#4b555d" stroke-width="2"/>${leds}
+  <text x="120" y="82" text-anchor="middle" font-family="Inter,Barlow,Arial" font-weight="800" font-style="italic" font-size="19" fill="#fff">N-ROTE</text>
+  <path d="M90 96l4-8h3l-4 8zM94 96l4-8h3l-4 8zM98 96l4-8h3l-4 8z" fill="#FFCA05"/><text x="132" y="96" text-anchor="middle" font-family="Inter,Barlow,Arial" font-weight="700" font-size="10" letter-spacing="3.5" fill="#fff">TOUCH</text>
+  <circle cx="120" cy="140" r="31" fill="#1b2025" stroke="#4b555d" stroke-width="1.5"/>
+  <path d="M106 130a15 15 0 0 1 28 0" fill="none" stroke="#FFCA05" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M116 156v-21a3 3 0 0 1 6 0v10l1-.2a3 3 0 0 1 5 1.4l.3-.1a3 3 0 0 1 4.6 2l.2 0a3 3 0 0 1 4 2.6v4.3c0 5-3 9-8 9h-6c-3 0-5-1-7-3l-6-7a2.6 2.6 0 0 1 3.8-3.5z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>`}
+function canSum(m){const k=kindOf(m),sp=(l,v)=>`<span>${l} <b>${esc(String(v))}</b></span>`;
+ if(k==='beacon')return sp('Pater',m.tiers)+sp('svítí',m.lit_tiers?m.lit_tiers+' horních':'celý')+sp('výška',fmt(m.tiers/10,.1)+' m')+'<span>1 patro = 1 segment</span>';
+ if(k==='strip')return sp('Segmentů',m.segments)+sp('délka',fmt(m.segments/10,.1)+' m');
+ if(k==='button')return m.inputs.map(x=>sp('I'+x.in,x.label+' → '+cmdN(inCmd(x)))).join('');
+ const G=m.gestures,ks=Object.keys(G).filter(g=>actKey(G[g]));return (ks.length?ks.map(g=>sp(gname(g).replace(' na střed','').replace(' středu',''),actN(G[g]))).join(''):'<span>žádná gesta</span>')+sp('LED',m.led==='state'?'stav stroje':String(m.led).startsWith('plc:')?'z PLC':'scéna '+m.led)}
+function canCfg(m,i){const k=kindOf(m),row=(l,h)=>`<label class="crow"><span>${l}</span>${h}</label>`;let h=row('Název',`<input value="${esc(m.name)}" data-cname="${i}">`)+row('Uzel CAN',`<input type="number" min="2" max="127" value="${m.node??''}" placeholder="bez adresy (LSS)" data-cnode="${i}">`);
+ if(k==='beacon')h+=row('Počet pater',`<input type="number" min="1" max="15" value="${m.tiers}" data-ctier="${i}">`)+row('Svítí horních pater',`<input type="number" min="0" max="${m.tiers}" value="${m.lit_tiers}" data-clit="${i}" title="0 = celý maják">`);
+ if(k==='strip')h+=row('Segmentů po 10 cm',`<input type="number" min="1" max="150" value="${m.segments}" data-cseg="${i}">`);
+ if(k==='button'){h+=row('Počet tlačítek',`<select data-cn="${i}">${[1,2,3,4].map(n=>`<option ${n===m.inputs.length?'selected':''}>${n}</option>`).join('')}</select>`);
+  h+=m.inputs.map((x,j)=>`<div class="bi"><b>I${x.in}</b><input value="${esc(x.label)}" data-blab="${i}:${j}" aria-label="Štítek I${x.in}"><select data-bcmd="${i}:${j}" aria-label="Funkce I${x.in}">${opts(CMDS.filter(c=>c[0]!=='none'),inCmd(x))}</select><select data-bcol="${i}:${j}" aria-label="Barva I${x.in}">${opts(BCOL,x.color)}</select></div>`).join('')}
+ if(k==='touch'){const gs=['tap','hold','rotate_cw','rotate_ccw',...Array.from({length:m.sectors},(_,n)=>'sector_'+(n+1))];
+  h+=row('Signalizace LED',`<select data-tl2="${i}">${opts(TLED,String(m.led))}</select>`)+row('Podržení (ms)',`<input type="number" min="300" max="3000" step="100" value="${m.hold_ms}" data-thold="${i}">`)+row('Výsečí prstence',`<select data-tsec="${i}">${[2,3,4,6,8].map(n=>`<option ${n===m.sectors?'selected':''}>${n}</option>`).join('')}</select>`)+
+  '<div class="crow" style="color:#c9ced3;font-weight:600"><span>Gesto</span><span>Akce</span></div>'+gs.map(g=>row(gname(g),`<select data-tg="${i}:${g}">${opts(TACT,actKey(m.gestures[g]))}</select>`)).join('')}
+ return `<div class="ccfg">${h}<div style="display:flex;gap:8px;margin-top:auto"><button class="del" data-can="del" data-i="${i}" style="flex:1">Odebrat ze sběrnice</button><button class="del" data-can="cfg" data-i="${i}" style="flex:1;background:#1f5f86;color:#fff">Hotovo</button></div></div>`}
+function canCard(m,i){const k=kindOf(m),dup=m.node!=null&&CAN.m.filter(x=>x.node===m.node).length>1;
+ return `<div class="cm ${cLive(m)?'':'off'}" data-mi="${i}" id="cm${i}">
+  <div class="cmh"><span style="color:#9aa4ad">${cico(k,22)}</span><div class="nm"><b>${esc(m.name)}</b><small>${esc(CTYPE[k][1])}</small></div>
+   <button class="ib ${CAN.cfg===i?'on':''}" data-can="cfg" data-i="${i}" aria-label="Nastavení modulu" aria-expanded="${CAN.cfg===i}">${cico('gear',20)}</button></div>
+  <div class="cmst"><span class="cnode ${dup||m.node==null?'bad':''}">${m.node==null?'bez adresy':'uzel '+m.node}</span><button class="cpw ${m.on?'':'off'}" data-can="pwr" data-i="${i}" title="Kliknutím nasimulujete výpadek komunikace">${m.on?'online':'výpadek komunikace'}</button></div>
+  ${dup?'<div class="cwarn">Číslo uzlu je na sběrnici dvakrát – moduly by si kolidovaly.</div>':''}${m.node==null?'<div class="cwarn">Bez adresy – číslo uzlu přidělí servis přes LSS, do té doby modul nekomunikuje.</div>':''}
+  <div class="cvis">${canVis(m,i)}${k==='touch'?`<div class="cgest" data-gl="${i}"></div>`:''}</div>
+  <div class="csum">${canSum(m)}</div>
+  ${CAN.cfg===i?canCfg(m,i):''}</div>`}
+function canRender(){const el=$('#canbus');if(!el)return;
+ el.innerHTML=`<div class="cbh"><div><h2>Sběrnice CAN · moduly</h2><p>Moduly na CAN reTerminalu (500 kbit/s, CANopen). Světla ukazují stav stroje, tlačítka a dotyk ovládají stroj. Nastavení modulu otevřete ozubeným kolečkem.</p></div>
+  <div class="cbadd">${Object.keys(CTYPE).map(k=>`<button data-can="new" data-t="${k}">${cico(k)}+ ${CTYPE[k][0]}</button>`).join('')}</div></div>
+ <div class="cbtopo" aria-label="Pořadí modulů na sběrnici"><span class="rt">reTerminal DM<small>uzel 1</small></span>${CAN.m.map((m,i)=>`<span class="seg"></span><button class="${cLive(m)?'':'off'}" data-can="go" data-i="${i}"><i></i>${esc(m.name)}<small>${m.node??'–'}</small></button>`).join('')}<span class="seg"></span><span class="term">120 Ω<small>zakončení</small></span></div>
+ <div class="cbgrid">${CAN.m.map(canCard).join('')}</div>`}
+function canComm(){const bad=CAN.m.some(m=>!m.on);if(bad)raise('W130');else if(S.alarms.some(a=>a.c==='W130')){S.alarms=S.alarms.filter(a=>a.c!=='W130');S.hist.unshift({c:'W130',t:now(),st:'Odešlo'})}render()}
+function canCmd(c,src){if(c==='none')return;if(c==='plc')return toast(`${src}: bit poslán do PLC`,'i');if(c==='home')return homeStart();espBtn(c)}
+function doAct(m,i,g,dir){const a=m.gestures[g];gestShow(i,gname(g)+(a?' → '+actN(a):''));if(!a)return;
+ if(a.cmd)return a.cmd==='single'?toast(`${m.name}: jeden cyklus`,'i'):canCmd(a.cmd,m.name);
+ if(a.plc_input!=null)return toast(`${m.name}: Hmi.Input[${a.plc_input}] = 1 (300 ms)`,'i');
+ if(a.hmi==='wheel')return wstep(dir<0?-1:1);
+ if(/^f[1-4]$/.test(a.hmi))return espBtn(a.hmi);
+ S.screen=a.hmi.replace(/^nav:/,'');render()}
+function gestShow(i,t){CAN.gest[i]={t,until:performance.now()+1300};const e=document.querySelector(`[data-gl="${i}"]`);if(e){e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),1300)}}
+$('#canbus').addEventListener('click',e=>{const t=e.target.closest('[data-can]');if(!t)return;const a=t.dataset.can,i=+t.dataset.i,m=CAN.m[i];
+ if(a==='new'){const ty=t.dataset.t,used=CAN.m.map(x=>x.node);let n={beacon:10,strip:20,button:40,touch:60}[ty];while(used.includes(n))n++;
+  const nm=Object.assign(CNEW[ty](),{node:n,on:true});if(ty==='touch')nm.name='Touch '+(CAN.m.filter(x=>x.type==='touch').length+1);CAN.m.push(nm);CAN.cfg=CAN.m.length-1;canRender();$('#cm'+CAN.cfg).scrollIntoView({behavior:'smooth',block:'nearest'});toast(`Vložen modul ${CTYPE[ty][0]} · uzel ${n}`,'ok');return}
+ if(a==='go'){const c=$('#cm'+i);c.scrollIntoView({behavior:'smooth',block:'nearest'});c.classList.add('hl');setTimeout(()=>c.classList.remove('hl'),1200);return}
+ if(a==='cfg'){CAN.cfg=CAN.cfg===i?-1:i;canRender();return}
+ if(a==='del'){CAN.m.splice(i,1);CAN.cfg=-1;canRender();canComm();return}
+ if(a==='pwr'){m.on=!m.on;canRender();canComm();toast(m.on?`${m.name}: komunikace obnovena`:`${m.name} (uzel ${m.node??'–'}) nekomunikuje`,m.on?'ok':'wa');return}
+ if(!cLive(m))return toast(`${m.name} nekomunikuje – stisk se nepřenese`,'wa');
+ if(a==='press')canCmd(inCmd(m.inputs[+t.dataset.j]),m.name)});
+$('#canbus').addEventListener('change',e=>{const t=e.target,d=t.dataset,I=v=>CAN.m[+v],cl=(v,lo,hi)=>Math.max(lo,Math.min(hi,Math.round(+v)||lo));
+ if(d.cnode!==undefined){I(d.cnode).node=t.value===''?null:cl(t.value,2,127)}
+ else if(d.cname!==undefined){const m=I(d.cname);m.name=t.value.trim()||CNEW[kindOf(m)]().name}
+ else if(d.cseg!==undefined)I(d.cseg).segments=cl(t.value,1,150);
+ else if(d.ctier!==undefined){const m=I(d.ctier);m.tiers=cl(t.value,1,15);m.lit_tiers=Math.ceil(m.tiers/2)}
+ else if(d.clit!==undefined){const m=I(d.clit);m.lit_tiers=Math.max(0,Math.min(m.tiers,Math.round(+t.value)||0))}
+ else if(d.cn!==undefined){const m=I(d.cn),n=+t.value,D=CNEW.button().inputs;while(m.inputs.length<n)m.inputs.push(Object.assign({},D[m.inputs.length]));m.inputs.length=n}
+ else if(d.tg){const[i,g]=d.tg.split(':'),G=CAN.m[+i].gestures,o=actObj(t.value);if(o)G[g]=o;else delete G[g]}
+ else if(d.tl2!==undefined)I(d.tl2).led=/^\d+$/.test(t.value)?+t.value:t.value;
+ else if(d.thold!==undefined)I(d.thold).hold_ms=cl(t.value,300,3000);
+ else if(d.tsec!==undefined){const m=I(d.tsec);m.sectors=+t.value;Object.keys(m.gestures).forEach(g=>{if(/^sector_/.test(g)&&+g.split('_')[1]>m.sectors)delete m.gestures[g]})}
+ else if(d.blab||d.bcmd||d.bcol){const[i,j]=(d.blab||d.bcmd||d.bcol).split(':').map(Number),x=CAN.m[i].inputs[j];
+  if(d.blab)x.label=t.value.trim()||'IN'+x.in;
+  else if(d.bcol)x.color=t.value;
+  else if(t.value==='plc'){delete x.cmd;x.plc_input=x.in-1}else{x.cmd=t.value;delete x.plc_input;x.label=cmdN(t.value)}}
+ else return;
+ const f=document.activeElement&&document.activeElement.dataset?Object.entries(document.activeElement.dataset)[0]:null;canRender();if(f){const n=document.querySelector(`[data-${f[0].replace(/[A-Z]/g,c=>'-'+c.toLowerCase())}="${f[1]}"]`);if(n)n.focus()}});
+/* CAN-TOUCH gesta: střed → tap (krátce) / hold (≥ hold_ms); prstenec → rotate_cw/ccw (každých 45°) nebo sector_N (1 = nahoře, po směru hodin) */
+let TD=null;const tPos=(sv,e)=>{const r=sv.getBoundingClientRect(),x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2);return{a:Math.atan2(y,x)*180/Math.PI,d:Math.hypot(x,y)/(r.width/2)}};
+$('#canbus').addEventListener('pointerdown',e=>{const sv=e.target.closest('.tch');if(!sv)return;const i=+sv.dataset.tch,m=CAN.m[i];if(!cLive(m))return toast(`${m.name} nekomunikuje`,'wa');
+ const p=tPos(sv,e),ctr=p.d<.42;TD={sv,i,ctr,a0:p.a,last:p.a,acc:0,rot:0,t0:performance.now(),held:false};sv.setPointerCapture(e.pointerId);CAN.touch[i]={seg:ctr?-1:p.a,t:performance.now()};
+ if(ctr)TD.hold=setTimeout(()=>{if(TD&&!TD.rot){TD.held=true;CAN.touch[i]={seg:-1,t:performance.now()+300};doAct(m,i,'hold')}},m.hold_ms)});
+$('#canbus').addEventListener('pointermove',e=>{if(!TD)return;const m=CAN.m[TD.i],p=tPos(TD.sv,e);let d=p.a-TD.last;if(d>180)d-=360;if(d<-180)d+=360;TD.last=p.a;TD.acc+=d;
+ if(Math.abs(TD.acc)>12||TD.rot){if(!TD.rot)clearTimeout(TD.hold);CAN.touch[TD.i]={seg:p.a,t:performance.now()}}
+ while(Math.abs(TD.acc)>=45){const s=Math.sign(TD.acc);TD.acc-=45*s;TD.rot+=s;doAct(m,TD.i,s>0?'rotate_cw':'rotate_ccw',s)}});
+const tUp=()=>{if(!TD)return;clearTimeout(TD.hold);const m=CAN.m[TD.i];
+ if(!TD.rot&&!TD.held&&Math.abs(TD.acc)<12){if(TD.ctr){if(performance.now()-TD.t0<m.hold_ms)doAct(m,TD.i,'tap')}else{const n=Math.floor((((TD.a0+90)%360+360)%360+180/m.sectors)%360/(360/m.sectors))+1;doAct(m,TD.i,'sector_'+n)}}
+ TD=null};
+$('#canbus').addEventListener('pointerup',tUp);$('#canbus').addEventListener('pointercancel',tUp);
+const lampOf=c=>c==='start'?$('#bStart'):c==='stop'?$('#bStop'):c==='ack'?$('#bAck'):c==='tstop'?$('#bTs'):/^f[1-4]$/.test(c)?$(`#fkeys .fk:nth-child(${c[1]})`):null;
+function canTick(t,r,g,b,a,k){const el=$('#canbus');if(!el)return;const ts=t/1000;
+  const col=(i,n,R=r,G=g,B=b,A=a)=>{const v=ledI(A,i*LEDN/n,ts)*k;return[v,`rgb(${Math.min(255,R*v+40)|0},${Math.min(255,G*v+44)|0},${Math.min(255,B*v+48)|0})`]};
+ CAN.m.forEach((m,i)=>{const box=el.querySelector(`[data-mi="${i}"]`);if(!box)return;const k2=kindOf(m),on=cLive(m);
+  if(m.type==='light'){const L=box.querySelectorAll(k2==='beacon'?'.bcn i':'.cstrip i'),n=L.length;
+   const lt=k2==='beacon'?(m.lit_tiers?Math.min(m.lit_tiers,n):n):n;for(let j=0;j<n;j++){const q=k2==='beacon'?lt-1-j:j;if(!on||j>=lt){L[j].style.background='';L[j].style.boxShadow='';continue}const[v,c]=col(q,lt);L[j].style.background=c;L[j].style.boxShadow=v>.45?`0 0 ${k2==='beacon'?14:6}px rgba(${r},${g},${b},${(v*.8).toFixed(2)})`:''}}
+  else if(m.type==='touch'){const tc=CAN.touch[i],hot=tc&&performance.now()-tc.t<450?tc.seg:null;
+   let R=r,G=g,B=b,A=a,dim=false;if(typeof m.led==='number'){const st=(SCN.find(x=>x[0]===m.led)||SCN[0])[2],[c,an]=S.led[st];[R,G,B]=hex2(c);A=an}
+   box.querySelectorAll('[data-tl]').forEach(e=>{const j=+e.dataset.tl;if(!on){e.setAttribute('fill','#3a4046');return}
+    if(hot!==null){const la=j*18-90;let d=Math.abs(((la-hot)%360+540)%360-180);if(hot===-1||d<30){e.setAttribute('fill','#ffffff');return}}
+    e.setAttribute('fill',dim?'#4a535a':col(j,20,R,G,B,A)[1])})}
+  else if(m.type==='button'){box.querySelectorAll('.ebt').forEach((e,j)=>{const p=lampOf(inCmd(m.inputs[j])),lit=on&&!!p&&(p.classList.contains('lit')||p.classList.contains('on'));
+   e.classList.toggle('lit',lit);e.classList.toggle('blink',lit&&p.classList.contains('blink'))})}})}
+canRender();render();fit();requestAnimationFrame(tick);
 /* ---------- napojení na službu nrote-core (reterminal/nrote_core/static/nrote-live.js) ----------
    Stránka běží dál jako samostatný náhled. Na reTerminalu nrote-live.js přes HMI.hook() přesměruje
    ovládání do PLC a stav stroje přebírá z PLC. */
