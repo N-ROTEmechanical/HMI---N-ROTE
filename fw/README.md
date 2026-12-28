@@ -35,13 +35,19 @@ GitHub Actions sestaví HEX a spustí testy u každého pushe (`.github/workflow
 
 ## Nahrání
 
-ST-LINK na J5 (VTref 3,3 V, SWDIO, SWCLK, NRST, GND), STM32CubeProgrammer:
+**Přes USB-C (výchozí)** – vestavěný zavaděč STM32 (USB DFU), bez programátoru. Deska se z USB napájí (VBUS → SS14 → LDO 3,3 V), 24 V není potřeba. Z USB ale nejede CAN ani 5V výstup LED, ty potřebují 24 V.
 
 ```sh
-make flash-light      # STM32_Programmer_CLI -c port=SWD -w build/nrote-light.hex -v -rst
+brew install dfu-util       # jednou
+make flash-light            # nebo: tools/flash-usb.sh light|button|touch
 ```
 
-Nahrání přes CAN (bootloader) zatím není, viz Další kroky.
+- Nový čip: stačí připojit USB-C, prázdný čip sám naskočí do zavaděče.
+- Už nahraný čip: držet **BOOT**, krátce stisknout **RESET**, pustit BOOT, pak nahrát.
+
+Z výroby má STM32G0 `nBOOT_SEL = 1`, takže pin BOOT0 (tlačítko BOOT) se ignoruje a do zavaděče jde jen prázdný čip. FW proto při prvním startu nastaví `nBOOT_SEL = 0` a jednou se sám restartuje. Ostatní option bytes nemění. BOOT je na desce tlačítko SW2 mezi PA14 a 3,3 V, v klidu drží PA14 v nule vnitřní pull-down. Sestavení s `-DNR_KEEP_BOOT_SEL` tuto změnu vypne.
+
+**Přes SWD (záloha)** – ST-Link na J5 (VTref 3,3 V, SWDIO, SWCLK, NRST, GND): `make swd-light`.
 
 ## Chování
 
@@ -56,7 +62,7 @@ Animace běží v modulu, po CAN jde jen číslo scény. Barvy, animace a period
 
 ## Oživení na stole
 
-1. Napájet 24 V s omezením proudu, nahrát HEX přes SWD.
+1. Nahrát FW přes USB-C (viz výše), pak napájet 24 V s omezením proudu.
 2. reTerminal: `sudo ip link set can0 up type can bitrate 500000`, zakončení 120 Ω na obou koncích.
 3. `tools/nrote_can.py scan` najde modul bez adresy (vypíše sériové číslo), `assign --serial … --product 1 --node 20` mu adresu uloží.
 4. `tools/nrote_can.py master` simuluje reTerminal (heartbeat, SYNC) a vypisuje TPDO. V druhém terminálu `scene 20 2` apod.
