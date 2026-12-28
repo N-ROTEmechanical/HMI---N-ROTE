@@ -16,6 +16,8 @@ static inline uint32_t hw_now(void) { return hw_ms; }
 uint32_t hw_serial(void);           /* CRC32 z 96bit UID */
 void hw_reset(void);
 void hw_delay_ms(uint32_t ms);
+/* Zapne tlačítko BOOT (pin BOOT0) pro opakované nahrávání přes USB DFU. */
+void hw_enable_boot_pin(void);
 
 void gpio_output(GPIO_TypeDef *port, unsigned pin);
 void gpio_input(GPIO_TypeDef *port, unsigned pin, unsigned pull);   /* 0 nic, 1 up, 2 down */

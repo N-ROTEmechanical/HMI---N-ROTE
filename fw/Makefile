@@ -1,7 +1,8 @@
 # Firmware CAN modulů N-ROTE (STM32G0B1CBT6)
 #   make            -> build/nrote-light.hex, nrote-button.hex, nrote-touch.hex
 #   make test       -> testy logiky na PC (gcc)
-#   make flash-light / flash-button / flash-touch  (STM32CubeProgrammer CLI přes SWD)
+#   make flash-light / flash-button / flash-touch  (USB-C, dfu-util)
+#   make swd-light ...                              (ST-Link, STM32CubeProgrammer)
 
 TOOLCHAIN ?= arm-none-eabi-
 CC      := $(TOOLCHAIN)gcc
@@ -27,7 +28,7 @@ SRC_touch  := $(CORE) $(LED) apps/touch/app_touch.c apps/touch/touch_logic.c \
 APPS := light button touch
 HDRS := $(wildcard core/*.h apps/*/*.h) Makefile ld/stm32g0b1xb.ld
 
-.PHONY: all clean test $(addprefix flash-,$(APPS))
+.PHONY: all clean test $(addprefix flash-,$(APPS)) $(addprefix swd-,$(APPS))
 .SECONDEXPANSION:
 .SECONDARY:
 all: $(foreach a,$(APPS),build/nrote-$(a).hex build/nrote-$(a).bin)
@@ -43,7 +44,12 @@ build/%.hex: build/%.elf
 build/%.bin: build/%.elf
 	$(OBJCOPY) -O binary $< $@
 
-flash-%: build/nrote-%.hex
+# USB-C (zavaděč STM32 USB DFU, dfu-util)
+flash-%: build/nrote-%.bin
+	tools/flash-usb.sh $<
+
+# SWD přes ST-Link (záložní cesta)
+swd-%: build/nrote-%.hex
 	$(PROGRAMMER) -c port=SWD -w $< -v -rst
 
 TEST_SRC := tests/test_main.c core/canopen.c core/config.c core/crc.c core/led_engine.c \

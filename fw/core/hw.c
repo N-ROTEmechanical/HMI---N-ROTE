@@ -94,3 +94,41 @@ void gpio_alt(GPIO_TypeDef *port, unsigned pin, unsigned af, bool open_drain)
     port->OSPEEDR |= 3u << (2u * pin);
     set_mode(port, pin, 2);
 }
+
+/*
+ * Z výroby má STM32G0 nBOOT_SEL = 1: pin BOOT0 se ignoruje a do zavaděče (USB DFU)
+ * se dostane jen prázdný čip. Po prvním nahrání přes USB by tlačítko BOOT nefungovalo.
+ * Proto FW při startu jednou přepne nBOOT_SEL = 0 (BOOT0 = stav pinu PA14, legacy).
+ * Ostatní bity option bytes (RDP, BOR, ...) zůstávají beze změny.
+ * Zápis option bytes končí resetem (OBL_LAUNCH), ten zároveň smaže příznak
+ * „prázdná flash“, takže se pak spouští aplikace.
+ */
+void hw_enable_boot_pin(void)
+{
+    uint32_t optr = FLASH->OPTR;
+    if (!(optr & FLASH_OPTR_nBOOT_SEL)) {
+        return;
+    }
+    if ((optr & FLASH_OPTR_RDP) != 0xAAu) {
+        return;                 /* při aktivní ochraně čtení nic neměnit */
+    }
+    __disable_irq();
+    while (FLASH->SR & FLASH_SR_BSY1) {
+    }
+    if (FLASH->CR & FLASH_CR_LOCK) {
+        FLASH->KEYR = 0x45670123u;
+        FLASH->KEYR = 0xCDEF89ABu;
+    }
+    if (FLASH->CR & FLASH_CR_OPTLOCK) {
+        FLASH->OPTKEYR = 0x08192A3Bu;
+        FLASH->OPTKEYR = 0x4C5D6E7Fu;
+    }
+    FLASH->SR = FLASH->SR;      /* smazat chybové příznaky */
+    FLASH->OPTR = optr & ~FLASH_OPTR_nBOOT_SEL;
+    FLASH->CR |= FLASH_CR_OPTSTRT;
+    while (FLASH->SR & FLASH_SR_BSY1) {
+    }
+    FLASH->CR |= FLASH_CR_OBL_LAUNCH;   /* načte option bytes a resetuje čip */
+    for (;;) {
+    }
+}

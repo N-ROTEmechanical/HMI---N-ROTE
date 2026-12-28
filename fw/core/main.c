@@ -10,6 +10,9 @@ static uint32_t boot_ms;
 
 int main(void)
 {
+#ifndef NR_KEEP_BOOT_SEL
+    hw_enable_boot_pin();
+#endif
     hw_clock_init();
     if (!nvm_load(&g_cfg)) {
         config_defaults(&g_cfg, app_product);
