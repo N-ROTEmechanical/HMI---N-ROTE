@@ -84,7 +84,7 @@ Jas se ve scéně neposílá – jde v RPDO1 (bajt 1), strop jasu je v 0x2000:05
 
 ## Uvádění do provozu (servisní stránka `/service`)
 
-1. **Přidělit adresy novým modulům** – LSS fastscan najde moduly bez adresy, podle typu (product v 0x1018) jim přidělí node-ID role z `machine.yaml`, která není online, jinak první volné ID v rozsahu typu, a uloží ho (LSS store, switch global waiting).
+1. **Přidělit adresy novým modulům** – LSS fastscan najde moduly bez adresy, podle typu (product v 0x1018) jim přidělí node-ID role z `machine.yaml`, která není online, jinak první volné ID v rozsahu typu, a uloží ho: LSS 0x11 node-ID, vždy i 0x13 bit timing (tabulka 0, index aktuální rychlosti, 500k = 2), 0x17 store, switch global waiting. 0x13 je povinné kvůli FW modulů do 576d019, který bez něj uložil 1 Mbit/s.
 2. **Blikat** – modul bliká 10 s (0x2F00), technik ho najde ve stroji.
 3. **Přeadresovat** – vyměněný modul do jiné role: přečte se jeho identita (0x1018 přes SDO), LSS switch selective, nové node-ID, store.
 4. **Nahrát konfiguraci a scény** – zápis 0x2000, 0x2100+n, 0x2200/0x2300 a uložení 0x1010.

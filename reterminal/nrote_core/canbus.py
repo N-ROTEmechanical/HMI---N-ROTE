@@ -13,6 +13,8 @@ import time
 import can
 
 log = logging.getLogger("nrote.can")
+# CiA 305 tabulka 0: rychlost → index pro LSS 0x13
+LSS_BITRATE = {1000000: 0, 800000: 1, 500000: 2, 250000: 3, 125000: 4, 50000: 6, 20000: 7, 10000: 8}
 
 NMT_STATES = {0x00: "boot", 0x04: "stopped", 0x05: "operational", 0x7F: "pre-operational"}
 EMCY_TEXT = {0x8120: "CAN pasivní", 0x8140: "návrat z bus-off", 0x8130: "ztráta heartbeat reTerminalu",
@@ -131,6 +133,14 @@ class CanMaster:
         r = await self._lss(bytes([0x11, node]), 0.3)
         if not r or r[0] != 0x11 or r[1] != 0:
             raise RuntimeError(f"LSS: node-ID {node} nepřijato ({r and r[1]})")
+        # Vždy i bit timing (CiA 305 tabulka 0) před uložením: FW modulů do 576d019 jinak uložil 1 Mbit/s
+        # a po restartu se ze sběrnice ztratil.
+        idx = LSS_BITRATE.get(int(self.cc.get("bitrate", 500000)))
+        if idx is None:
+            raise RuntimeError(f"LSS: rychlost {self.cc.get('bitrate')} není v tabulce CiA 305")
+        r = await self._lss(bytes([0x13, 0, idx]), 0.3)
+        if not r or r[0] != 0x13 or r[1] != 0:
+            raise RuntimeError(f"LSS: nastavení rychlosti nepřijato ({r and r[1]})")
         r = await self._lss(bytes([0x17]), 1.0)
         if not r or r[0] != 0x17 or r[1] != 0:
             raise RuntimeError("LSS: uložení node-ID selhalo")
@@ -589,8 +599,13 @@ class SimModules:
                 if cs == 0x11:
                     m["new"] = d[1]
                     self._tx(LSS_RX, bytes([0x11, 0]).ljust(8, b"\0"))
+                elif cs == 0x13:
+                    m["bt"] = (d[1], d[2])
+                    self._tx(LSS_RX, bytes([0x13, 0 if d[1] == 0 and d[2] == 2 else 1]).ljust(8, b"\0"))
                 elif cs == 0x17:
-                    self._tx(LSS_RX, bytes([0x17, 0]).ljust(8, b"\0"))
+                    # jako starý FW: bez předchozího 0x13 by se uložil 1 Mbit/s → simulace to odmítne
+                    ok = m.get("bt") == (0, 2)
+                    self._tx(LSS_RX, bytes([0x17, 0 if ok else 2]).ljust(8, b"\0"))
 
     # --- vstupy
     def press(self, node, inp, down=True, uid=None):
