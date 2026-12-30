@@ -9,6 +9,7 @@
 #include "config.h"
 #include "hw.h"
 #include "pinout.h"
+#include "rate_scan.h"
 
 #define RX_FIFO0_WORD  44u
 #define TX_BUF_WORD    158u
@@ -26,6 +27,8 @@ static can_frame_t txq[TXQ_SIZE];
 static uint8_t tx_head, tx_tail;
 static uint32_t bus_off_since, bus_off_count;
 static bool in_bus_off;
+static volatile bool got_frame;
+static rate_scan_t scan;
 
 static bool wait_init(bool set)
 {
@@ -37,7 +40,7 @@ static bool wait_init(bool set)
     return false;
 }
 
-bool fdcan_init(uint8_t bitrate)
+static bool configure(uint8_t bitrate, bool listen_only)
 {
     /* 64 MHz PCLK, 16 tq na bit (1 + 13 + 2), vzorkování 87,5 % */
     uint32_t brp;
@@ -63,6 +66,9 @@ bool fdcan_init(uint8_t bitrate)
         return false;
     }
     FDCAN1->CCCR = FDCAN_CCCR_INIT | FDCAN_CCCR_CCE;    /* klasický CAN, autom. opakování */
+    if (listen_only) {
+        FDCAN1->CCCR |= FDCAN_CCCR_MON;
+    }
     FDCAN1->NBTP = ((brp - 1u) << FDCAN_NBTP_NBRP_Pos)
                  | (12u << FDCAN_NBTP_NTSEG1_Pos)
                  | (1u << FDCAN_NBTP_NTSEG2_Pos)
@@ -83,8 +89,20 @@ bool fdcan_init(uint8_t bitrate)
     in_bus_off = false;
     NVIC_SetPriority(TIM16_FDCAN_IT0_IRQn, 1);
     NVIC_EnableIRQ(TIM16_FDCAN_IT0_IRQn);
-    FDCAN1->CCCR = 0;
+    FDCAN1->CCCR &= ~FDCAN_CCCR_INIT;       /* CCE se vynuluje samo */
     return wait_init(false);
+}
+
+bool fdcan_init(uint8_t bitrate)
+{
+    got_frame = false;
+    rate_scan_init(&scan, bitrate, hw_now());
+    return configure(bitrate, false);
+}
+
+uint8_t fdcan_found_bitrate(void)
+{
+    return scan.locked ? scan.bitrate : 0xFFu;
 }
 
 void fdcan_isr(void)
@@ -110,6 +128,7 @@ void fdcan_isr(void)
             ++rx_overruns;
         }
         FDCAN1->RXF0A = idx;
+        got_frame = true;
     }
 }
 
@@ -147,7 +166,7 @@ static bool hw_tx(const can_frame_t *f)
 
 bool fdcan_send(uint16_t id, const uint8_t *data, uint8_t len)
 {
-    if (in_bus_off || len > 8) {
+    if (in_bus_off || scan.scanning || len > 8) {     /* při hledání rychlosti nevysílat */
         return false;
     }
     can_frame_t f = { id, len, { 0 } };
@@ -168,6 +187,10 @@ bool fdcan_send(uint16_t id, const uint8_t *data, uint8_t len)
 
 void fdcan_poll(uint32_t now)
 {
+    if (rate_scan_poll(&scan, got_frame, (FDCAN1->ECR & (FDCAN_ECR_REC | FDCAN_ECR_RP)) != 0u, now)) {
+        got_frame = false;
+        (void)configure(scan.bitrate, scan.listen_only);
+    }
     bool bo = (FDCAN1->PSR & FDCAN_PSR_BO) != 0;
     if (bo && !in_bus_off) {
         in_bus_off = true;

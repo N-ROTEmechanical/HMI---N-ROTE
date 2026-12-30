@@ -13,6 +13,7 @@ nr_config_t g_cfg;
 static uint32_t boot_ms;
 static uint32_t update_at;
 static bool update_requested;
+static bool rate_checked;
 
 /* Hlavička obrazu pro zavaděč. Velikost, build a CRC doplní tools/fw_image.py. */
 __attribute__((section(".fw_header"), used))
@@ -61,6 +62,14 @@ int main(void)
     for (;;) {
         now = hw_now();
         fdcan_poll(now);
+        uint8_t found = fdcan_found_bitrate();
+        if (!rate_checked && found != 0xFFu) {
+            rate_checked = true;
+            if (found != g_cfg.bitrate) {       /* uložená byla špatně: opravit i pro zavaděč */
+                g_cfg.bitrate = found;
+                (void)nvm_save(&g_cfg);
+            }
+        }
         can_frame_t f;
         for (unsigned i = 0; i < 8u && fdcan_receive(&f); ++i) {
             co_rx(f.id, f.data, f.len, now);

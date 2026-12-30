@@ -19,9 +19,9 @@ CFLAGS := -mcpu=cortex-m0plus -mthumb -std=gnu11 -Os -g3 -Wall -Wextra -Werror \
 LDBASE := -nostartfiles -Lld -Wl,--gc-sections -Wl,--print-memory-usage --specs=nano.specs
 LDFLAGS := $(LDBASE) -Tld/stm32g0b1xb.ld
 
-CORE := core/startup.c core/main.c core/hw.c core/fdcan.c core/canopen.c core/config.c \
+CORE := core/startup.c core/main.c core/hw.c core/fdcan.c core/rate_scan.c core/canopen.c core/config.c \
         core/crc.c core/nvm.c core/flash.c
-BOOT := core/startup.c core/hw.c core/fdcan.c core/config.c core/crc.c core/nvm.c core/flash.c \
+BOOT := core/startup.c core/hw.c core/fdcan.c core/rate_scan.c core/config.c core/crc.c core/nvm.c core/flash.c \
         boot/boot_main.c boot/boot_proto.c boot/image.c
 LED  := core/led_engine.c core/ws2812.c core/ws2812_encode.c
 
@@ -92,7 +92,7 @@ swd-%: build/nrote-%.hex
 
 TEST_SRC := tests/test_main.c core/canopen.c core/config.c core/crc.c core/led_engine.c \
             core/ws2812_encode.c apps/button/button_logic.c apps/touch/touch_logic.c \
-            apps/touch/cy8_config.c tests/test_boot.c boot/boot_proto.c boot/image.c client/nrote_fw_client.c
+            apps/touch/cy8_config.c tests/test_boot.c core/rate_scan.c boot/boot_proto.c boot/image.c client/nrote_fw_client.c
 test: $(TEST_SRC) $(HDRS) tests/test.h
 	@mkdir -p build
 	$(HOSTCC) -std=gnu11 -Wall -Wextra -Werror -g -fsanitize=address,undefined \

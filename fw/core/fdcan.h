@@ -10,6 +10,9 @@ typedef struct {
 } can_frame_t;
 
 bool fdcan_init(uint8_t bitrate);          /* klasický CAN 2.0A, BITRATE_* */
+/* Rychlost, na které přišel první platný rámec, jinak 0xFF. Špatně uloženou
+ * rychlost si řadič opraví sám (viz rate_scan.h). */
+uint8_t fdcan_found_bitrate(void);
 bool fdcan_send(uint16_t id, const uint8_t *data, uint8_t len);
 bool fdcan_receive(can_frame_t *f);         /* ze SW fronty plněné v přerušení */
 void fdcan_poll(uint32_t now);              /* vysílací fronta, obnova z bus-off */
