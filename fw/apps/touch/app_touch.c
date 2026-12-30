@@ -205,3 +205,6 @@ uint8_t app_preview_scene(void)
 {
     return led_preview();
 }
+
+uint8_t app_switch_state(void) { return 0; }
+bool app_switch_set(uint8_t mask, uint8_t values) { (void)mask; (void)values; return false; }

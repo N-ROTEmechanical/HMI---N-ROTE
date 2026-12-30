@@ -72,6 +72,10 @@ RPDO1, 4 B: `[scéna, jas 0–255, příznaky, rezerva]`, příznak bit0 = resta
 
 - TPDO1, 6 B, při změně a každých 100 ms: `[stav IN1–4 bit0–3, čítač stisků IN1, IN2, IN3, IN4, držení bit0–3]`. Čítače rolují 0–255, stisk = nová náběžná hrana po odrušení 20 ms. Tlačítko držené už při zapnutí se nepočítá jako stisk ani jako držení.
 - RPDO1, 4 B: režim kontrolky L1–L4: 0 vyp, 1 svítí, 2 bliká 1 Hz, 3 bliká 4 Hz, 4 dýchá.
+- Místní reakce (2200:05–08 pro IN1–4, ukládá se): 0 kontrolku řídí RPDO1, 1 tlačítko (kontrolka svítí po dobu stisku, jinak RPDO1), 2 vypínač (stisk přepne, zapnuto = kontrolka svítí, vypnuto = RPDO1). Reaguje přímo v modulu.
+- TPDO2 (0x280+id), 2 B, při změně a každých 100 ms: `[stav vypínačů bit0–3, které vstupy jsou vypínače bit0–3]`.
+- RPDO2 (0x300+id), 2 B: `[maska bit0–3, hodnoty bit0–3]` nastaví vypínače v masce (ostatní režimy ignoruje).
+- Po zapnutí jsou vypínače vypnuté. Výpadek komunikace (2200:09): 0 = vypnout a stisky ignorovat do obnovení (výchozí), 1 = držet stav a přepínat dál. Místní kontrolky (stisk, vypínač) svítí i bez komunikace, kontrolky z RPDO1 zhasnou.
 - TPS4H160 nemá zapojené diagnostické výstupy ST, proto FW přetížení kontrolky nehlásí.
 
 ### CAN-TOUCH
@@ -121,6 +125,9 @@ Hodnoty se mění v RAM a platí hned. Trvale se uloží zápisem `0x65766173` (
 
 Scény: 0 vyp, 1–10 stavy stroje, 11 bez komunikace, 12 identifikace, 13–31 volné pro vlastní efekty (13–15 jen ukázky). Zápisy SDO mění jen RAM; do flash se zapisuje až 1010:01 "save" (náhled flash neopotřebovává).
 | 2200:01–04 | | rw | button: odrušení ms, práh držení ms, strop jasu lamp %, perioda TPDO ms |
+| 2200:05–08 | u8 | rw | button: režim IN1–4: 0 dálkově, 1 tlačítko, 2 vypínač |
+| 2200:09 | u8 | rw | button: vypínače při výpadku komunikace 0 vypnout (výchozí), 1 držet |
+| 2210:01 | u8 | rw | button: stav vypínačů bit0–3 (jen RAM) |
 | 2300:01–08 | | rw | touch: práh dotyku, kroků na otáčku, zvýraznění LED pod prstem, LED proti směru hodin, index LED na 12 h, perioda TPDO, min. rozestup TPDO, max. délka ťuknutí |
 | 2F00:00 | u16 | wo | identifikace: modul N sekund bliká scénou 12 (tlačítka blikají kontrolkami) |
 

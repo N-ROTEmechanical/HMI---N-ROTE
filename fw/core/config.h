@@ -82,7 +82,9 @@ typedef struct {
     uint8_t max_brightness;     /* strop jasu 0..255 (proud pásku) */
     uint8_t lost_scene;         /* scéna při ztrátě komunikace */
     uint8_t lit_pixels;         /* maják: svítí jen horních N pixelů (0 = všechny) */
-    uint8_t reserved0[3];
+    uint8_t btn_modes;          /* CAN-button: režim IN1–4 po 2 bitech (BTN_MODE_*) */
+    uint8_t btn_toggle_keep;    /* CAN-button: 1 = vypínače drží stav i bez komunikace */
+    uint8_t reserved0;
     nr_scene_t scenes[NR_SCENES_LO];
 
     /* CAN-button */

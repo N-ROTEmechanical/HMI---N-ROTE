@@ -538,7 +538,10 @@ uint32_t od_read(uint16_t index, uint8_t sub, uint32_t *value, uint8_t *size)
     case 0x2200:
         if (co.product != PRODUCT_BUTTON) return SDO_ABORT_NO_OBJECT;
         switch (sub) {
-        case 0: return rd(value, size, 4, 1);
+        case 0: return rd(value, size, 9, 1);
+        case 5: case 6: case 7: case 8:
+            return rd(value, size, (c->btn_modes >> (2u * (sub - 5u))) & 3u, 1);
+        case 9: return rd(value, size, c->btn_toggle_keep, 1);
         case 1: return rd(value, size, c->debounce_ms, 1);
         case 2: return rd(value, size, c->hold_ms, 2);
         case 3: return rd(value, size, c->lamp_max_pct, 1);
@@ -574,7 +577,10 @@ uint32_t od_read(uint16_t index, uint8_t sub, uint32_t *value, uint8_t *size)
             default: return SDO_ABORT_NO_SUB;
             }
         }
-        if (index == 0x2001 || index == 0x2002 || index == 0x2F00 || index == 0x1F51 || index == 0x1F56) {
+        if (index == 0x2210 && co.product != PRODUCT_BUTTON) {
+            return SDO_ABORT_NO_OBJECT;
+        }
+        if (index == 0x2001 || index == 0x2002 || index == 0x2210 || index == 0x2F00 || index == 0x1F51 || index == 0x1F56) {
             return co_hook_od_read(index, sub, value, size);
         }
         return SDO_ABORT_NO_OBJECT;
@@ -632,6 +638,13 @@ static uint32_t od_write_inner(uint16_t index, uint8_t sub, uint32_t v, uint8_t 
         case 2: if ((abort = check_range(v, 100, 10000))) return abort; c->hold_ms = (uint16_t)v; return 0;
         case 3: if ((abort = check_range(v, 0, 100))) return abort; c->lamp_max_pct = (uint8_t)v; return 0;
         case 4: if ((abort = check_range(v, 20, 10000))) return abort; c->tpdo_period_ms = (uint16_t)v; return 0;
+        case 5: case 6: case 7: case 8: {
+            if ((abort = check_range(v, 0, 2))) return abort;
+            unsigned sh = 2u * (sub - 5u);
+            c->btn_modes = (uint8_t)((c->btn_modes & ~(3u << sh)) | (v << sh));
+            return 0;
+        }
+        case 9: if ((abort = check_range(v, 0, 1))) return abort; c->btn_toggle_keep = (uint8_t)v; return 0;
         default: return SDO_ABORT_READONLY;
         }
     case 0x2300:
@@ -658,7 +671,7 @@ static uint32_t od_write_inner(uint16_t index, uint8_t sub, uint32_t v, uint8_t 
             default: return SDO_ABORT_READONLY;
             }
         }
-        if (index == 0x2001 || index == 0x2002 || index == 0x2F00 || index == 0x1F51 || index == 0x1F56) {
+        if (index == 0x2001 || index == 0x2002 || index == 0x2210 || index == 0x2F00 || index == 0x1F51 || index == 0x1F56) {
             return co_hook_od_write(index, sub, v, size);
         }
         return SDO_ABORT_READONLY;

@@ -556,6 +556,47 @@ static void test_buttons(void)
     CHECK_EQ(lamp_duty(LAMP_ON, 0, 50), 500);
     CHECK_EQ(lamp_duty(LAMP_BLINK_SLOW, 600, 100), 0);
     CHECK_EQ(lamp_duty(LAMP_OFF, 0, 100), 0);
+
+    /* místní reakce: IN1 tlačítko, IN2 vypínač, IN3 vypínač, IN4 dálkově */
+    uint8_t modes = (BTN_MODE_MOMENTARY << 0) | (BTN_MODE_TOGGLE << 2) | (BTN_MODE_TOGGLE << 4);
+    CHECK_EQ(sw_mask(modes), 0x06);
+    btn_state_t k;
+    btn_init(&k, 0x02, 0);                         /* IN2 držen při startu: nepřepne */
+    sw_state_t sw;
+    sw_init(&sw, &k);
+    CHECK(!sw_update(&sw, &k, modes, true));
+    CHECK_EQ(sw.state, 0);                         /* po zapnutí vše vypnuto */
+    btn_update(&k, 0x00, 100, 20, 800);
+    btn_update(&k, 0x00, 120, 20, 800);
+    btn_update(&k, 0x03, 200, 20, 800);            /* stisk IN1 a IN2 */
+    btn_update(&k, 0x03, 220, 20, 800);
+    CHECK(sw_update(&sw, &k, modes, true));
+    CHECK_EQ(sw.state, 0x02);
+    CHECK_EQ(lamp_effective(modes, 0, &k, &sw, LAMP_OFF), LAMP_ON);   /* svítí při stisku */
+    CHECK_EQ(lamp_effective(modes, 1, &k, &sw, LAMP_OFF), LAMP_ON);   /* vypínač zapnut */
+    CHECK_EQ(lamp_effective(modes, 2, &k, &sw, LAMP_BLINK_SLOW), LAMP_BLINK_SLOW);
+    CHECK_EQ(lamp_effective(modes, 3, &k, &sw, LAMP_BREATHE), LAMP_BREATHE);
+    btn_update(&k, 0x00, 300, 20, 800);
+    btn_update(&k, 0x00, 320, 20, 800);
+    CHECK(!sw_update(&sw, &k, modes, true));
+    CHECK_EQ(lamp_effective(modes, 0, &k, &sw, LAMP_BLINK_FAST), LAMP_BLINK_FAST);  /* puštěno */
+    CHECK_EQ(sw.state, 0x02);                      /* vypínač drží */
+    btn_update(&k, 0x02, 400, 20, 800);            /* druhý stisk IN2 vypne */
+    btn_update(&k, 0x02, 420, 20, 800);
+    CHECK(sw_update(&sw, &k, modes, true));
+    CHECK_EQ(sw.state, 0);
+    btn_update(&k, 0x00, 500, 20, 800);
+    btn_update(&k, 0x00, 520, 20, 800);
+    btn_update(&k, 0x04, 600, 20, 800);            /* bez komunikace stisk jen spotřebovat */
+    btn_update(&k, 0x04, 620, 20, 800);
+    CHECK(!sw_update(&sw, &k, modes, false));
+    CHECK_EQ(sw.state, 0);
+    /* nastavení z RPDO2: jen vypínače v masce, IN1/IN4 ignorovat */
+    CHECK(sw_set(&sw, modes, 0x0F, 0x0F));
+    CHECK_EQ(sw.state, 0x06);
+    CHECK(sw_set(&sw, modes, 0x04, 0x00));
+    CHECK_EQ(sw.state, 0x02);
+    CHECK(!sw_set(&sw, modes, 0x01, 0x01));
 }
 
 static void test_touch(void)

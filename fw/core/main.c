@@ -156,6 +156,13 @@ uint32_t co_hook_od_read(uint16_t index, uint8_t sub, uint32_t *value, uint8_t *
     if (index == 0x2002) {
         return app_od_status(sub, value, size);
     }
+    if (index == 0x2210) {                      /* CAN-button: stav vypínačů */
+        if (sub == 0) { *size = 1; *value = 1; return 0; }
+        if (sub != 1) return SDO_ABORT_NO_SUB;
+        *size = 1;
+        *value = app_switch_state();
+        return 0;
+    }
     if (index == 0x2400) {                      /* editor efektů */
         *size = sub == 2 ? 2 : 1;
         *value = sub == 1 ? app_preview_scene() : sub == 2 ? preview_timeout_s : 0u;
@@ -185,6 +192,11 @@ uint32_t co_hook_od_write(uint16_t index, uint8_t sub, uint32_t value, uint8_t s
     (void)size;
     if (index == 0x2F00 && sub == 0) {
         app_identify((uint16_t)value, hw_now());
+        return 0;
+    }
+    if (index == 0x2210 && sub == 1) {
+        if (value > 0x0F) return SDO_ABORT_RANGE;
+        app_switch_set(0x0F, (uint8_t)value);
         return 0;
     }
     if (index == 0x2400) {

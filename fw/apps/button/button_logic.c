@@ -75,3 +75,56 @@ uint16_t lamp_duty(uint8_t mode, uint32_t now, uint8_t max_pct)
         return 0;
     }
 }
+
+uint8_t sw_mask(uint8_t modes)
+{
+    uint8_t m = 0;
+    for (unsigned i = 0; i < 4; ++i) {
+        if (btn_mode(modes, i) == BTN_MODE_TOGGLE) {
+            m |= (uint8_t)(1u << i);
+        }
+    }
+    return m;
+}
+
+void sw_init(sw_state_t *s, const btn_state_t *b)
+{
+    s->state = 0;                       /* po zapnutí vše vypnuto */
+    for (unsigned i = 0; i < 4; ++i) {
+        s->last_edges[i] = b->edges[i];
+    }
+}
+
+bool sw_update(sw_state_t *s, const btn_state_t *b, uint8_t modes, bool allow)
+{
+    uint8_t before = s->state;
+    for (unsigned i = 0; i < 4; ++i) {
+        uint8_t presses = (uint8_t)(b->edges[i] - s->last_edges[i]);
+        s->last_edges[i] = b->edges[i];
+        if (allow && btn_mode(modes, i) == BTN_MODE_TOGGLE && (presses & 1u)) {
+            s->state ^= (uint8_t)(1u << i);
+        }
+    }
+    s->state &= sw_mask(modes);
+    return s->state != before;
+}
+
+bool sw_set(sw_state_t *s, uint8_t modes, uint8_t mask, uint8_t values)
+{
+    uint8_t before = s->state;
+    mask &= sw_mask(modes);
+    s->state = (uint8_t)((s->state & ~mask) | (values & mask));
+    return s->state != before;
+}
+
+uint8_t lamp_effective(uint8_t modes, unsigned i, const btn_state_t *b, const sw_state_t *s, uint8_t remote)
+{
+    switch (btn_mode(modes, i)) {
+    case BTN_MODE_MOMENTARY:
+        return (b->stable >> i) & 1u ? LAMP_ON : remote;
+    case BTN_MODE_TOGGLE:
+        return (s->state >> i) & 1u ? LAMP_ON : remote;
+    default:
+        return remote;
+    }
+}

@@ -20,5 +20,8 @@ uint32_t app_od_status(uint8_t sub, uint32_t *value, uint8_t *size);
 /* 2400:01 náhled scény z editoru (0xFF = konec); moduly bez LED nic nedělají. */
 void app_preview(uint8_t scene, uint16_t timeout_s, uint32_t now);
 uint8_t app_preview_scene(void);
+/* CAN-button 2210:01: stav vypínačů (ostatní moduly 0 / nic) */
+uint8_t app_switch_state(void);
+bool app_switch_set(uint8_t mask, uint8_t values);
 
 #endif

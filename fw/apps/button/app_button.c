@@ -27,6 +27,8 @@ static uint8_t lamp_mode[4];
 static bool comm, rpdo_seen, identifying;
 static uint32_t identify_until, last_tpdo, last_sample;
 static bool tpdo_pending = true;
+static sw_state_t sw;
+static bool sw_pending = true;
 
 static uint8_t read_inputs(void)
 {
@@ -62,6 +64,7 @@ void app_init(nr_config_t *c, uint32_t now)
     TIM3->CR1 = TIM_CR1_ARPE | TIM_CR1_CEN;
     hw_delay_ms(cfg->debounce_ms);
     btn_init(&btn, read_inputs(), now);
+    sw_init(&sw, &btn);
 }
 
 void app_comm(bool ok, uint32_t now)
@@ -69,6 +72,10 @@ void app_comm(bool ok, uint32_t now)
     (void)now;
     comm = ok;
     rpdo_seen = false;          /* po obnově komunikace čekat na nový povel */
+    if (!ok && !cfg->btn_toggle_keep) {
+        sw.state = 0;           /* bezpečné: po výpadku vše vypnuto */
+    }
+    sw_pending = true;
     for (unsigned i = 0; i < 4; ++i) {
         lamp_mode[i] = LAMP_OFF;
     }
@@ -78,6 +85,12 @@ void app_comm(bool ok, uint32_t now)
 void app_rpdo(uint8_t n, const uint8_t *d, uint8_t len, uint32_t now)
 {
     (void)now;
+    if (n == 2 && len >= 2) {   /* [maska, hodnoty] stavu vypínačů */
+        if (sw_set(&sw, cfg->btn_modes, d[0], d[1])) {
+            sw_pending = true;
+        }
+        return;
+    }
     if (n != 1 || len < 4) {
         return;
     }
@@ -109,24 +122,46 @@ void app_poll(uint32_t now, bool comm_ok)
         if (btn_update(&btn, read_inputs(), now, cfg->debounce_ms, cfg->hold_ms)) {
             tpdo_pending = true;
         }
+        if (sw_update(&sw, &btn, cfg->btn_modes, comm || cfg->btn_toggle_keep)) {
+            sw_pending = true;
+        }
     }
     if (tpdo_pending || now - last_tpdo >= cfg->tpdo_period_ms) {
         uint8_t d[6];
         btn_tpdo(&btn, d);
-        if (co_tpdo(1, d, 6)) {
+        bool sent = co_tpdo(1, d, 6);
+        uint8_t d2[2] = { sw.state, sw_mask(cfg->btn_modes) };
+        if (sent && co_tpdo(2, d2, 2)) {
+            sw_pending = false;
+        }
+        if (sent) {
             tpdo_pending = false;
             last_tpdo = now;
         } else if (!comm) {
             last_tpdo = now;
         }
+    } else if (sw_pending) {
+        uint8_t d2[2] = { sw.state, sw_mask(cfg->btn_modes) };
+        if (co_tpdo(2, d2, 2)) {
+            sw_pending = false;
+        }
     }
 
-    bool armed = comm && (rpdo_seen || identifying);
+    /* Kontrolky z RPDO1 jen se živou komunikací; místní reakce (stisk, vypínač) vždy. */
+    bool remote_ok = comm && (rpdo_seen || identifying);
+    bool armed = remote_ok;
     volatile uint32_t *ccr[4] = { &TIM3->CCR1, &TIM3->CCR2, &TIM3->CCR3, &TIM3->CCR4 };
     for (unsigned i = 0; i < 4; ++i) {
-        uint8_t mode = identifying ? LAMP_BLINK_FAST : lamp_mode[i];
-        uint32_t duty = armed ? lamp_duty(mode, now, cfg->lamp_max_pct) : 0;
+        uint8_t remote = identifying ? LAMP_BLINK_FAST : remote_ok ? lamp_mode[i] : LAMP_OFF;
+        uint8_t mode = identifying ? remote : lamp_effective(cfg->btn_modes, i, &btn, &sw, remote);
+        if (mode != remote) {
+            armed = true;
+        }
+        uint32_t duty = lamp_duty(mode, now, cfg->lamp_max_pct);
         *ccr[i] = duty * PWM_TOP / 1000u;
+    }
+    if (!armed) {
+        *ccr[0] = *ccr[1] = *ccr[2] = *ccr[3] = 0;
     }
     set_armed(armed);
 }
@@ -140,11 +175,12 @@ uint32_t app_od_status(uint8_t sub, uint32_t *value, uint8_t *size)
 {
     *size = 1;
     switch (sub) {
-    case 0: *value = 3; return 0;
+    case 0: *value = 4; return 0;
     case 1: *value = btn.stable; return 0;
     case 2: *value = (uint32_t)lamp_mode[0] | (uint32_t)lamp_mode[1] << 8
                    | (uint32_t)lamp_mode[2] << 16 | (uint32_t)lamp_mode[3] << 24; *size = 4; return 0;
     case 3: *value = (GPIOC->ODR >> PIN_ARM) & 1u; return 0;
+    case 4: *value = sw.state; return 0;
     default: return SDO_ABORT_NO_SUB;
     }
 }
@@ -157,4 +193,14 @@ void app_preview(uint8_t scene, uint16_t timeout_s, uint32_t now)
 uint8_t app_preview_scene(void)
 {
     return 0xFF;
+}
+
+uint8_t app_switch_state(void) { return sw.state; }
+
+bool app_switch_set(uint8_t mask, uint8_t values)
+{
+    if (sw_set(&sw, cfg->btn_modes, mask, values)) {
+        sw_pending = true;
+    }
+    return true;
 }
