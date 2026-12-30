@@ -2,7 +2,7 @@
 
 Nový firmware jde do majáku, pásku, tlačítek i dotykového kolečka po CAN sběrnici, bez rozebírání stroje. Poslat ho může reTerminal, PC s převodníkem USB-CAN nebo panel Waveshare (ESP32).
 
-**Stav:** ověřeno testy na PC a v emulátoru se skutečnými přeloženými obrazy. Na skutečné desce zatím ne.
+**Stav:** nahrání po CAN ověřeno na skutečném majáku z panelu Waveshare (2026-12-30). Tlačítka, dotykové kolečko, výpadky napájení a hledání rychlosti jsou ověřené jen testy na PC a v emulátoru.
 
 ## Soubory
 
