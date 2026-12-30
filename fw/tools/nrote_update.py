@@ -115,7 +115,7 @@ def update(bus, node, img, progress=lambda done, total: None, force=False, retri
         if m.read(0x1F56, 1) == meta["crc"] and not force:
             return "same"
         m.control(0)
-        if not m.wait(False, 3):
+        if not m.wait(False, 8):
             raise UpdateError("modul nepřešel do zavaděče")
     for attempt in range(retries):
         try:

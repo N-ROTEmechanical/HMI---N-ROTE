@@ -44,6 +44,7 @@ class Board:
         self.flash_ops = 0
         self.power_fail_at = None
         self.resets = 0
+        self.bus_brp, self.lone = 8, True   # 500 kbit/s, na sběrnici jen master a tento modul
         self.optr = 0xDEFFFEAA          # nBOOT_SEL = 0, RDP úroveň 0
         self.start(0)
 
@@ -152,6 +153,8 @@ class Board:
             w = [self.regs.get(e + 4 * i, 0) for i in range(4)]
             n = w[1] >> 16 & 15
             self.tx.append((w[0] >> 18 & 0x7FF, struct.pack("<II", w[2], w[3])[:n]))
+        if a == 0x40006418 and not val & 1:
+            self.regs[0x40006440] = 0                       # start řadiče nuluje čítače chyb
         self.regs[a] = val & 0xFFFFFFFF
 
     def _op(self, kind, addr):
@@ -213,9 +216,19 @@ class Board:
             self.regs[e + 8], self.regs[e + 12] = struct.unpack("<II", d.ljust(8, b"\0"))
 
     def rx(self, cid, d):
+        """Vrací True, když modul rámec potvrdil (ACK)."""
+        if self.regs.get(0x40006418, 1) & 1:
+            return False                                    # řadič stojí (INIT)
+        if (self.regs.get(0x4000641C, 0) >> 16 & 0x1FF) + 1 != self.bus_brp:
+            self.regs[0x40006440] = 128 << 8                # jiná rychlost: jen chyby příjmu
+            return False
+        listen = bool(self.regs[0x40006418] & 0x20)
+        if self.lone and listen:
+            return False                                    # bez ACK master rámec nedokončí
         if self.regs.get(0xE000E100, 0) and len(self.fifo) < 3:
             self.fifo.append((cid, d))
             self._load_fifo()
+        return not listen
 
     def running(self):
         return "app" if self.regs.get(0xE000ED08, 0) == APP else "boot"
@@ -229,32 +242,38 @@ class Bus:
 
     def __init__(self, board, cut=None):
         self.b, self.cut = board, cut
+        self.out = deque()                  # vysílací fronta mastera, bez ACK se opakuje
         # jen v nástroji, ne v modulu time celého procesu
         nu.time = SimpleNamespace(monotonic=lambda: board.ms / 1000, sleep=lambda s: self.idle(int(s * 1000)))
 
+    def step(self):
+        while self.out and (self.b.rx(*self.out[0]) or not self.b.lone):
+            self.out.popleft()
+        self.b.step()
+
     def idle(self, ms):
         for _ in range(ms):
-            self.b.step()
+            self.step()
 
     def send(self, m):
         if self.cut is not None:
             self.cut -= 1
             if self.cut < 0:
                 raise nu.UpdateError("kabel odpojen")
-        self.b.rx(m.arbitration_id, bytes(m.data))
+        self.out.append((m.arbitration_id, bytes(m.data)))
 
     def recv(self, timeout=0):
         end = self.b.ms + math.ceil(timeout * 1000)
         while not self.b.tx and self.b.ms < end:
-            self.b.step()
+            self.step()
         if not self.b.tx:
             return None
         cid, d = self.b.tx.popleft()
         return can.Message(arbitration_id=cid, data=d, is_extended_id=False)
 
 
-def config_page(node, version=99, size=40, seq=7):
-    p = struct.pack("<IHHIBBH", 0x4E52434F, version, size, seq, node, 2, 250).ljust(size - 4, b"\0")
+def config_page(node, version=99, size=40, seq=7, rate=2):
+    p = struct.pack("<IHHIBBH", 0x4E52434F, version, size, seq, node, rate, 250).ljust(size - 4, b"\0")
     return p + struct.pack("<I", zlib.crc32(p))
 
 
@@ -271,11 +290,11 @@ def crash(raw):
     raw[pc - APP:pc - APP + 2] = b"\xfe\xe7"               # hned po startu zamrzne
 
 
-def board(name, node=10, img=None):
+def board(name, node=10, img=None, rate=2):
     full = open(os.path.join(ROOT, "build", f"nrote-{name}.bin"), "rb").read()
     if img:
         full = full[:0x4000] + img
-    b = Board(full.ljust(0x1F000, b"\xff") + config_page(node))
+    b = Board(full.ljust(0x1F000, b"\xff") + config_page(node, rate=rate))
     return b, Bus(b)
 
 
@@ -296,7 +315,7 @@ def case_update(name):
     old = nfw(name)
     new = rebuild(old, 0x11111111)
     b, bus = board(name)
-    bus.idle(400)
+    bus.idle(900)
     assert b.running() == "app"
     t = b.ms
     assert nu.update(bus, 10, new) == "updated"
@@ -376,7 +395,32 @@ def case_config():
     assert nu.scan(bus) == [42]
 
 
+def wrong_rate(img, lone):
+    """V modulu uložen 1 Mbit/s, sběrnice jede 500 kbit/s a master posílá SYNC."""
+    b, bus = board("light", img=img, rate=0)
+    b.lone = lone
+    for _ in range(90):
+        bus.out.append((0x080, b""))
+        bus.idle(100)
+    b.tx.clear()
+    return b, bus
+
+
+def case_rate():
+    for lone in (True, False):
+        b, bus = wrong_rate(None, lone)
+        assert b.running() == "app" and nu.scan(bus) == [10]
+        assert nu.update(bus, 10, rebuild(nfw("light"), 0x55555555)) == "updated"
+        b.power_cycle()                         # opravená rychlost je uložená, bez hledání
+        bus.idle(600)
+        assert nu.scan(bus) == [10]
+    b, bus = wrong_rate(nfw("light")[:2000], True)          # totéž v samotném zavaděči
+    assert b.running() == "boot" and nu.scan(bus) == [10]
+    assert nu.update(bus, 10, nfw("light")) == "updated"
+
+
 CASES = {
+    "spatna-rychlost": case_rate,
     "aktualizace-majak": lambda: case_update("light"),
     "aktualizace-tlacitka": lambda: case_update("button"),
     "aktualizace-touch": lambda: case_update("touch"),

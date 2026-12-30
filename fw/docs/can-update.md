@@ -33,6 +33,7 @@ fw/tools/nrote_update.py flash nrote-light.nfw --all   # všechny majáky a pás
 | Výpadek napájení při instalaci | Po zapnutí zavaděč instalaci dokončí z odkladiště. |
 | Poškozený soubor nebo FW pro jiný typ desky | Zavaděč ho odmítne, zůstane původní FW. |
 | Nový FW po startu zamrzne | Po 3 restartech watchdogem zůstane zavaděč na CANu a čeká na jiný FW. Po 30 s bez SDO zkusí aplikaci znovu. |
+| V modulu je uložená špatná rychlost CAN | Modul i zavaděč ji do několika sekund najdou samy podle provozu na sběrnici, aplikace ji i uloží. |
 | Modul bez adresy | Po CAN aktualizovat nejde, nejdřív přidělit adresu přes LSS. |
 | Cokoli jiného | USB: držet BOOT, stisknout RESET, nahrát `.bin`. Zavaděč v ROM čipu nejde smazat. |
 
@@ -61,7 +62,7 @@ Zavaděč posílá heartbeat `0x700+id` se stavem `7F` každých 250 ms. RPDO, S
 
 1. **Typ desky:** → `40 18 10 02 00 00 00 00`, ← `43 18 10 02 01 00 00 00` (1 = light). Musí souhlasit se souborem.
 2. **Má zavaděč?** → `40 51 1F 01 …`, ← `4F 51 1F 01 01` = běží aplikace. Odpověď `80` = starý FW, nejdřív USB.
-3. **Do zavaděče:** → `2F 51 1F 01 00 …`, ← `60 51 1F 01`. Pak každých 200 ms číst 1F51:01, dokud nevrátí 0 (nejvýš 3 s).
+3. **Do zavaděče:** → `2F 51 1F 01 00 …`, ← `60 51 1F 01`. Pak každých 200 ms číst 1F51:01, dokud nevrátí 0 (nejvýš 8 s).
 4. **Zahájit:** → `21 50 1F 01 <velikost u32>`, ← `60 50 1F 01`.
 5. **Segmenty po 7 bajtech:** → `[řídicí bajt][7 B dat]`, ← `20` nebo `30`.
    Řídicí bajt = `toggle << 4 | (7 − počet bajtů) << 1 | poslední`. Toggle začíná 0 a po každém segmentu se přepne. Odpověď je `0x20 | toggle << 4`. Poslední segment potvrdí zavaděč, až když souhlasí velikost, typ i CRC.

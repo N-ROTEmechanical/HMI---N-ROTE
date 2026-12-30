@@ -6,6 +6,7 @@
 #include "crc.h"
 #include "image.h"
 #include "nrote_fw_client.h"
+#include "rate_scan.h"
 #include "test.h"
 
 #define NODE 10u
@@ -152,9 +153,42 @@ static uint32_t raw_sdo(const uint8_t d[8])     /* 0 = OK, jinak abort */
     return resp[0] == 0x80 ? code : 0;
 }
 
+/* Sběrnice s rychlostí bus; lone = jediný master, bez ACK rámec nejde přijmout. */
+static uint8_t scan_run(uint8_t stored, int bus, bool lone, uint32_t ms, bool *active_elsewhere)
+{
+    rate_scan_t s;
+    rate_scan_init(&s, stored, 0);
+    for (uint32_t t = 0; t < ms; ++t) {
+        bool talk = bus >= 0 && t % 100u == 0;
+        bool ok = talk && s.bitrate == bus && !(lone && s.listen_only);
+        (void)rate_scan_poll(&s, ok, bus >= 0 && s.bitrate != bus, t);
+        if (s.scanning && !s.listen_only && s.bitrate != bus) {
+            *active_elsewhere = true;
+        }
+    }
+    return s.locked && !s.listen_only ? s.bitrate : 0xFF;
+}
+
+static void test_rate_scan(void)
+{
+    static const uint8_t all[4] = { BITRATE_1000K, BITRATE_500K, BITRATE_250K, BITRATE_125K };
+    for (unsigned a = 0; a < 4; ++a) {
+        for (unsigned b = 0; b < 4; ++b) {
+            bool noisy = false;
+            CHECK_EQ(scan_run(all[a], all[b], false, 5000, &noisy), all[b]);
+            CHECK(!noisy);                      /* živou sběrnici hledání neruší */
+            CHECK_EQ(scan_run(all[a], all[b], true, 6000, &noisy), all[b]);
+        }
+    }
+    bool noisy = false;
+    CHECK_EQ(scan_run(BITRATE_500K, -1, false, 60000, &noisy), 0xFF);   /* ticho: nic nehledat */
+    CHECK(!noisy);
+}
+
 void test_boot(void);
 void test_boot(void)
 {
+    test_rate_scan();
     /* běžná aktualizace */
     setup();
     CHECK_EQ(nrfw_update(&io, NODE, file, SIZE), NRFW_OK);

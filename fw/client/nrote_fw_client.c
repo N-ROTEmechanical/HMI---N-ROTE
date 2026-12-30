@@ -126,7 +126,7 @@ nrfw_result_t nrfw_update(const nrfw_io_t *io, uint8_t node, const uint8_t *imag
     if (!nrfw_sdo_read(io, node, 0x1F51, 1, &v, &abort)) {
         return abort ? NRFW_NO_BOOTLOADER : NRFW_NO_MODULE;
     }
-    if (v == 1u && (!control(io, node, 0) || !wait_state(io, node, 0, 15))) {
+    if (v == 1u && (!control(io, node, 0) || !wait_state(io, node, 0, 40))) {
         return NRFW_TRANSFER;
     }
     bool ok = false;
