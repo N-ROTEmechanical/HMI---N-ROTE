@@ -48,7 +48,7 @@ void config_defaults(nr_config_t *c, uint8_t product)
         c->role = ROLE_STRIP;
         c->pixel_type = PIXEL_RGBW;       /* McLED ML-129-007-90, WS2814F */
         c->pixel_count = 50;
-        c->color_order = 0x0123;          /* R,G,B,W – ověřit na 1 segmentu */
+        c->color_order = 0x3012;          /* W,R,G,B – ověřeno na WS2814F (McLED) 2026-12-30 */
         c->max_brightness = 160;          /* strop kvůli proudu 50 px na 24 V */
         break;
     case PRODUCT_TOUCH:
@@ -84,4 +84,12 @@ int config_valid(const nr_config_t *c)
 {
     return c->magic == NR_CONFIG_MAGIC && c->version == NR_CONFIG_VERSION
         && c->size == sizeof *c && c->crc == config_crc(c);
+}
+
+void config_upgrade(nr_config_t *c, uint8_t product)
+{
+    /* Původní neověřený výchozí R,G,B,W (0x0123) na WS2814F svítil špatně. */
+    if (product == PRODUCT_LIGHT && c->pixel_type == PIXEL_RGBW && c->color_order == 0x0123u) {
+        c->color_order = 0x3012u;
+    }
 }

@@ -97,7 +97,7 @@ Hodnoty se mění v RAM a platí hned. Trvale se uloží zápisem `0x65766173` (
 | 2000:01 | u8 | rw | role: 0 maják, 1 pásek, 2 prstenec |
 | 2000:02 | u16 | rw | počet pixelů 1–150 |
 | 2000:03 | u8 | rw | typ: 0 RGB, 1 RGBW |
-| 2000:04 | u16 | rw | pořadí barev na drátě, 4 nibbly od nejvyššího, 0=R 1=G 2=B 3=W (`0x0123` RGBW, `0x1023` GRB) |
+| 2000:04 | u16 | rw | pořadí barev na drátě, 4 nibbly od nejvyššího, 0=R 1=G 2=B 3=W (`0x3012` WRGB = WS2814F výchozí, `0x0123` RGBW, `0x1023` GRB) |
 | 2000:05 | u8 | rw | strop jasu 0–255 (proud pásku) |
 | 2000:06 | u8 | rw | scéna při ztrátě komunikace |
 | 2000:07 | u8 | rw | maják: počet svítících pixelů odshora, 0 = všechny (výchozí). Scéna i animace se kreslí jen do horních N pixelů (nejvyšší index = horní patro), zbytek zhasnutý. Pásek a prstenec ho ignorují. |

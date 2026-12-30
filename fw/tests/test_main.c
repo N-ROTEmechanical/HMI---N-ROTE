@@ -320,6 +320,28 @@ static void test_ws_encode(void)
     CHECK_EQ(slots[8], WS_ONE_TICKS);              /* R MSB */
 }
 
+static void test_color_order(void)
+{
+    nr_config_t c;
+    config_defaults(&c, PRODUCT_LIGHT);
+    CHECK_EQ(c.color_order, 0x3012);
+    /* W,R,G,B na drátě: fialová R160 B255 -> bajty W=0, R=160, G=0, B=255 */
+    px_t p = { 160, 0, 255, 0 };
+    uint8_t slots[32 * 4 + WS_RESET_SLOTS + 1];
+    ws_encode(slots, &p, 1, PIXEL_RGBW, c.color_order);
+    CHECK_EQ(slots[0], WS_ZERO_TICKS);          /* W bajt 0 */
+    CHECK_EQ(slots[8], WS_ONE_TICKS);           /* R 160 = 1010 0000 */
+    CHECK_EQ(slots[9], WS_ZERO_TICKS);
+    CHECK_EQ(slots[16], WS_ZERO_TICKS);         /* G 0 */
+    CHECK_EQ(slots[24], WS_ONE_TICKS);          /* B 255 */
+    c.color_order = 0x0123;
+    config_upgrade(&c, PRODUCT_LIGHT);
+    CHECK_EQ(c.color_order, 0x3012);
+    config_defaults(&c, PRODUCT_TOUCH);
+    config_upgrade(&c, PRODUCT_TOUCH);
+    CHECK_EQ(c.color_order, 0x1023);
+}
+
 static void test_buttons(void)
 {
     btn_state_t b;
@@ -427,6 +449,7 @@ int main(void)
     test_heartbeat_and_pdo();
     test_led_engine();
     test_ws_encode();
+    test_color_order();
     test_buttons();
     test_touch();
     test_cy8();

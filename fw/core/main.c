@@ -23,6 +23,7 @@ int main(void)
     if (!nvm_load(&g_cfg)) {
         config_defaults(&g_cfg, app_product);
     }
+    config_upgrade(&g_cfg, app_product);
     uint32_t now = hw_now();
     app_init(&g_cfg, now);
     hw_watchdog_start();

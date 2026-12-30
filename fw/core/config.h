@@ -92,4 +92,7 @@ void config_defaults(nr_config_t *c, uint8_t product);
 uint32_t config_crc(const nr_config_t *c);
 int config_valid(const nr_config_t *c);
 
+/* Oprava uložených hodnot ze starších verzí FW. */
+void config_upgrade(nr_config_t *c, uint8_t product);
+
 #endif
