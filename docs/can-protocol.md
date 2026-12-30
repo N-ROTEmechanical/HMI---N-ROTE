@@ -72,7 +72,7 @@ se do modulu nahrává přes SDO 0x2100+n a ukládá do flash.
 
 | Objekt | Obsah |
 |---|---|
-| 0x2000:01–06 | role světla u8 (0 maják, 1 pásek, 2 prstenec), počet pixelů u16, typ u8 (0 RGB, 1 RGBW), pořadí barev u16 (nibbly, 0x0123 = RGBW, 0x1023 = GRB), strop jasu u8, scéna při ztrátě komunikace u8 |
+| 0x2000:01–06 | role světla u8 (0 maják, 1 pásek, 2 prstenec), počet pixelů u16, typ u8 (0 RGB, 1 RGBW), pořadí barev u16 (nibbly, 0x0123 = RGBW, 0x1023 = GRB, 0x3012 = WRGB na drátě – výchozí pro WS2814F, ověřeno na pásku McLED), strop jasu u8, scéna při ztrátě komunikace u8 |
 | 0x2000:07 | maják: počet svítících pixelů odshora u8 (0 = všechny). Scéna i animace se kreslí jen do horních N pixelů, zbytek je zhasnutý. Výchozí z machine.yaml `lit_tiers` = polovina pater |
 | 0x2100+n:01–05 | scéna n (0–15): barva1 u32 0xRRGGBBWW, barva2 u32, animace u8 (0 vyp, 1 svítí, 2 dýchá, 3 bliká, 4 běžící světlo, 5 střídání polovin), perioda ms u16, parametr u8 (střída % / šířka px) |
 | 0x2200:01–04 | tlačítka: odrušení ms u8, práh držení ms u16, strop lamp % u8, perioda TPDO ms u16 |

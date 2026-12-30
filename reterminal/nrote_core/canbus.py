@@ -205,7 +205,7 @@ class CanMaster:
             if m["type"] == "light":
                 chip = str(m.get("chip", "")).upper()
                 rgbw = 1 if ("RGBW" in chip or chip.startswith("WS2814") or chip.startswith("SK6812")) else 0
-                order = int(str(m.get("color_order", "0x0123" if rgbw else "0x1023")), 0)
+                order = int(str(m.get("color_order", "0x3012" if rgbw else "0x1023")), 0)
                 writes += [(0x2000, 1, role, 1), (0x2000, 3, rgbw, 1), (0x2000, 4, order, 2)]
                 if m.get("pixels"):
                     writes.append((0x2000, 2, int(m["pixels"]), 2))
