@@ -11,6 +11,7 @@
 
 static uint8_t slots[WS_MAX_SLOTS];
 static bool running;
+ws_stats_t ws_stats;
 static uint32_t started;
 
 void ws_init(void)
@@ -38,6 +39,13 @@ bool ws_busy(void)
     }
     uint32_t isr = DMA1->ISR;
     if ((isr & (DMA_ISR_TCIF1 | DMA_ISR_TEIF1)) || hw_now() - started > 20u) {
+        if (isr & DMA_ISR_TEIF1) {
+            ++ws_stats.dma_errors;
+        } else if (isr & DMA_ISR_TCIF1) {
+            ++ws_stats.done;
+        } else {
+            ++ws_stats.timeouts;
+        }
         TIM2->DIER = 0;
         DMA1_Channel1->CCR = 0;
         DMA1->IFCR = DMA_IFCR_CGIF1;
@@ -65,6 +73,8 @@ bool ws_show(const px_t *px, uint16_t n, uint8_t pixel_type, uint16_t order)
     DMA1_Channel1->CCR = DMA_CCR_MINC | DMA_CCR_DIR | DMA_CCR_PSIZE_0 | DMA_CCR_PL_1 | DMA_CCR_EN;
     TIM2->DIER = TIM_DIER_UDE;
     running = true;
+    ++ws_stats.started;
+    ws_stats.last_slots = count;
     started = hw_now();
     return true;
 }

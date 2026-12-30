@@ -40,19 +40,8 @@ static void flash_wait(void)
     }
 }
 
-bool nvm_save(nr_config_t *c)
+bool nvm_write_page(unsigned page, const uint64_t *data, uint32_t len)
 {
-    int cur = newest();
-    unsigned page = cur == (int)PAGE_A ? PAGE_B : PAGE_A;
-    c->sequence = cur >= 0 ? page_cfg((unsigned)cur)->sequence + 1u : 1u;
-    c->magic = NR_CONFIG_MAGIC;
-    c->version = NR_CONFIG_VERSION;
-    c->size = (uint16_t)sizeof *c;
-    c->crc = config_crc(c);
-
-    uint64_t buf[(sizeof(nr_config_t) + 7u) / 8u];
-    memset(buf, 0xFF, sizeof buf);
-    memcpy(buf, c, sizeof *c);
 
     __disable_irq();
     hw_watchdog_kick();
@@ -70,9 +59,9 @@ bool nvm_save(nr_config_t *c)
     bool ok = (FLASH->SR & (FLASH_SR_PROGERR | FLASH_SR_WRPERR | FLASH_SR_PGAERR | FLASH_SR_PGSERR)) == 0;
 
     volatile uint32_t *dst = (volatile uint32_t *)PAGE_ADDR(page);
-    const uint32_t *src = (const uint32_t *)buf;
+    const uint32_t *src = (const uint32_t *)data;
     FLASH->CR = FLASH_CR_PG;
-    for (unsigned i = 0; ok && i < sizeof buf / 4u; i += 2u) {
+    for (unsigned i = 0; ok && i < len / 4u; i += 2u) {
         dst[i] = src[i];
         dst[i + 1u] = src[i + 1u];
         flash_wait();
@@ -83,5 +72,22 @@ bool nvm_save(nr_config_t *c)
     }
     FLASH->CR = FLASH_CR_LOCK;
     __enable_irq();
+    return ok;
+}
+
+bool nvm_save(nr_config_t *c)
+{
+    int cur = newest();
+    unsigned page = cur == (int)PAGE_A ? PAGE_B : PAGE_A;
+    c->sequence = cur >= 0 ? page_cfg((unsigned)cur)->sequence + 1u : 1u;
+    c->magic = NR_CONFIG_MAGIC;
+    c->version = NR_CONFIG_VERSION;
+    c->size = (uint16_t)sizeof *c;
+    c->crc = config_crc(c);
+
+    uint64_t buf[(sizeof(nr_config_t) + 7u) / 8u];
+    memset(buf, 0xFF, sizeof buf);
+    memcpy(buf, c, sizeof *c);
+    bool ok = nvm_write_page(page, buf, sizeof buf);
     return ok && config_valid(page_cfg(page));
 }

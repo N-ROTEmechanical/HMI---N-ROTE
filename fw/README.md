@@ -105,3 +105,13 @@ Viz `core/pinout.h`. Ověřeno z netlistu DPS `revize-bourns` (light, button) a 
 | Kontrolky 1–4 | PA6, PA7, PB0, PB1 TIM3_CH1–4 | button |
 | OUTPUT_ARM | PC6, aktivní v 1, pull-down 10k | button |
 | I2C SCL / SDA | PB6 / PB7 (AF6), pull-up 4k7 | touch |
+
+## Diagnostika majáku přes USB (bez CAN)
+
+`make diag` vytvoří `build/nrote-light-diag.bin` (jinak stejný FW majáku). Ten 3 s po startu
+zapíše stav do flash stránky 61: počet startů a důvod resetu, zdroj hodin, počet odeslaných
+LED snímků a chyb DMA, kolik času je pin PA0 v 1, stav CANopen a konfiguraci pásku.
+
+1. Nahrát `nrote-light-diag.bin` přes USB, odpojit USB, zapnout 24 V, počkat 5 s.
+2. Připojit USB, držet BOOT, stisknout RESET (deska je v zavaděči).
+3. `dfu-util -a 0 -s 0x0801E800:64 -U diag.bin && tools/diag_decode.py diag.bin`

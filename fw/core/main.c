@@ -4,12 +4,18 @@
 #include "fdcan.h"
 #include "hw.h"
 #include "nvm.h"
+#ifdef NR_DIAG
+#include "diag.h"
+#endif
 
 nr_config_t g_cfg;
 static uint32_t boot_ms;
 
 int main(void)
 {
+#ifdef NR_DIAG
+    diag_boot();
+#endif
 #ifndef NR_KEEP_BOOT_SEL
     hw_enable_boot_pin();
 #endif
@@ -35,6 +41,9 @@ int main(void)
         co_set_bus_state(fdcan_bus_off(), fdcan_error_passive(), now);
         co_poll(now);
         app_poll(now, co_comm_ok());
+#ifdef NR_DIAG
+        diag_poll(now);
+#endif
         hw_watchdog_kick();
         __WFI();      /* SysTick nebo CAN přerušení probudí do 1 ms */
     }

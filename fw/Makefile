@@ -28,7 +28,7 @@ SRC_touch  := $(CORE) $(LED) apps/touch/app_touch.c apps/touch/touch_logic.c \
 APPS := light button touch
 HDRS := $(wildcard core/*.h apps/*/*.h) Makefile ld/stm32g0b1xb.ld
 
-.PHONY: all clean test $(addprefix flash-,$(APPS)) $(addprefix swd-,$(APPS))
+.PHONY: all clean test diag $(addprefix flash-,$(APPS)) $(addprefix swd-,$(APPS))
 .SECONDEXPANSION:
 .SECONDARY:
 all: $(foreach a,$(APPS),build/nrote-$(a).hex build/nrote-$(a).bin)
@@ -37,6 +37,14 @@ build/nrote-%.elf: $(HDRS) $$(SRC_$$*)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -Iapps/$* $(SRC_$*) $(LDFLAGS) -Wl,-Map=build/nrote-$*.map -o $@
 	$(SIZE) $@
+
+# Diagnostická verze majáku: 3 s po startu zapíše stav do flash (viz core/diag.h)
+build/nrote-light-diag.elf: $(HDRS) $(SRC_light) core/diag.c
+	@mkdir -p build
+	$(CC) $(CFLAGS) -DNR_DIAG -Iapps/light $(SRC_light) core/diag.c $(LDFLAGS) -o $@
+	$(SIZE) $@
+
+diag: build/nrote-light-diag.bin
 
 build/%.hex: build/%.elf
 	$(OBJCOPY) -O ihex $< $@
