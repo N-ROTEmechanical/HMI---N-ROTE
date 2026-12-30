@@ -74,6 +74,25 @@ void app_poll(uint32_t now, bool comm_ok)
         identifying = false;
         update_override(now);
     }
+#ifdef NR_COLORTEST
+    /*
+     * Test pořadí barev: 4 kroky po 2 s, dokola. V kroku k (1..4) svítí
+     * prvních k segmentů jen k-tým bajtem pixelu na drátě. Barva v kroku k
+     * = barva, kterou pásek čte z k-tého bajtu.
+     */
+    if (now - last_frame >= FRAME_MS && !ws_busy()) {
+        unsigned k = (now / 2000u) % 4u;
+        uint16_t order = 0x1111u & (uint16_t)~(0xFu << (12u - 4u * k));
+        uint16_t n = cfg->pixel_count < LED_MAX_PIXELS ? cfg->pixel_count : LED_MAX_PIXELS;
+        for (uint16_t i = 0; i < n; ++i) {
+            frame[i] = (px_t){ i <= k ? 120u : 0u, 0, 0, 0 };
+        }
+        if (ws_show(frame, n, PIXEL_RGBW, order)) {
+            last_frame = now;
+        }
+    }
+    return;
+#endif
     if (now - last_frame >= FRAME_MS && !ws_busy()) {
         uint16_t n = led_render(frame, now);
         if (ws_show(frame, n, cfg->pixel_type, cfg->color_order)) {

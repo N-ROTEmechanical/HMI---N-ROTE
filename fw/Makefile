@@ -44,7 +44,13 @@ build/nrote-light-diag.elf: $(HDRS) $(SRC_light) core/diag.c
 	$(CC) $(CFLAGS) -DNR_DIAG -Iapps/light $(SRC_light) core/diag.c $(LDFLAGS) -o $@
 	$(SIZE) $@
 
-diag: build/nrote-light-diag.bin
+# Test pořadí barev pásku: 1..4 segmenty = 1..4. bajt pixelu, každý krok 2 s
+build/nrote-light-colortest.elf: $(HDRS) $(SRC_light)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -DNR_COLORTEST -Iapps/light $(SRC_light) $(LDFLAGS) -o $@
+	$(SIZE) $@
+
+diag: build/nrote-light-diag.bin build/nrote-light-colortest.bin
 
 build/%.hex: build/%.elf
 	$(OBJCOPY) -O ihex $< $@
