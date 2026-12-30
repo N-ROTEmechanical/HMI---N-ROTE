@@ -37,6 +37,7 @@ static struct {
     uint8_t lss_selective;    /* postup switch selective 0..4 */
     uint8_t fastscan_pos;
     uint8_t pending_bitrate;
+    bool bitrate_configured;  /* přišlo LSS 0x13, jen pak se rychlost ukládá */
     bool bitrate_switch_pending;
     uint32_t bitrate_switch_at;
 
@@ -91,6 +92,7 @@ void co_init(const co_init_t *init, uint32_t now)
     co.identity[2] = (FW_VERSION_MAJOR << 16) | FW_VERSION_MINOR;
     co.identity[3] = init->serial;
     co.pending_node_id = co.cfg->node_id;
+    co.pending_bitrate = co.cfg->bitrate;
     co.lss = LSS_WAITING;
     comm_reset(now);
 }
@@ -279,6 +281,7 @@ static void lss_rx(const uint8_t *d, uint8_t len, uint32_t now)
         if (d[1] == 0 && (d[2] == BITRATE_500K || d[2] == BITRATE_250K
                           || d[2] == BITRATE_125K || d[2] == BITRATE_1000K)) {
             co.pending_bitrate = d[2];
+            co.bitrate_configured = true;
             lss_reply2(cs, 0);
         } else {
             lss_reply2(cs, 1);
@@ -293,7 +296,8 @@ static void lss_rx(const uint8_t *d, uint8_t len, uint32_t now)
     case LSS_STORE: {
         uint8_t old_id = co.cfg->node_id, old_br = co.cfg->bitrate;
         co.cfg->node_id = co.pending_node_id;
-        if (co.bitrate_switch_pending || co.pending_bitrate != old_br) {
+        /* rychlost jen když ji master opravdu nastavil (LSS 0x13) */
+        if (co.bitrate_configured) {
             co.cfg->bitrate = co.pending_bitrate;
         }
         bool ok = co_hook_store();
@@ -390,7 +394,9 @@ void co_poll(uint32_t now)
 {
     if (co.bitrate_switch_pending && (int32_t)(now - co.bitrate_switch_at) >= 0) {
         co.bitrate_switch_pending = false;
-        co_hw_set_bitrate(co.pending_bitrate);
+        if (co.bitrate_configured) {    /* aktivace bez nastavení: zůstat na současné */
+            co_hw_set_bitrate(co.pending_bitrate);
+        }
     }
     if (!configured()) {
         if (co.comm_ok) {

@@ -86,6 +86,10 @@ int config_valid(const nr_config_t *c)
 
 void config_upgrade(nr_config_t *c, uint8_t product)
 {
+    if (c->bitrate != BITRATE_1000K && c->bitrate != BITRATE_500K
+        && c->bitrate != BITRATE_250K && c->bitrate != BITRATE_125K) {
+        c->bitrate = BITRATE_500K;
+    }
     /* Původní neověřený výchozí R,G,B,W (0x0123) na WS2814F svítil špatně. */
     if (product == PRODUCT_LIGHT && c->pixel_type == PIXEL_RGBW && c->color_order == 0x0123u) {
         c->color_order = 0x3012u;
