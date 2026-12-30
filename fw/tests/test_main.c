@@ -1,3 +1,4 @@
+#include <stdlib.h>
 /* Testy logiky firmware na PC: CANopen/LSS/SDO, LED engine, tlačítka, dotyk, CY8 konfigurace. */
 #include <string.h>
 #include "button_logic.h"
@@ -275,6 +276,22 @@ static void test_led_engine(void)
         CHECK(full >= 2);
     }
     CHECK_EQ(colors_seen, 7u);                     /* fialová, purpurová, levandulová */
+    /* plynulost: mezi snímky po 20 ms se žádný kanál nezmění skokem */
+    {
+        px_t prevf[LED_MAX_PIXELS];
+        int maxd = 0;
+        led_render(prevf, t0);
+        for (uint32_t dt = 20; dt < 40000; dt += 20) {
+            led_render(f, t0 + dt);
+            for (int i = 0; i < 9; ++i) {
+                int d[4] = { f[i].r - prevf[i].r, f[i].g - prevf[i].g, f[i].b - prevf[i].b, f[i].w - prevf[i].w };
+                for (int k = 0; k < 4; ++k) if (abs(d[k]) > maxd) maxd = abs(d[k]);
+                prevf[i] = f[i];
+            }
+        }
+        printf("max změna kanálu za 20 ms: %d\n", maxd);
+        CHECK(maxd <= 60);
+    }
     c.pixel_count = 10;
     led_set_override(0xFF, 2001);
     CHECK_EQ(led_current_scene(), SCENE_ESTOP);
