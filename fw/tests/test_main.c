@@ -1,3 +1,4 @@
+#include <stdlib.h>
 /* Testy logiky firmware na PC: CANopen/LSS/SDO, LED engine, tlačítka, dotyk, CY8 konfigurace. */
 #include <string.h>
 #include "button_logic.h"
@@ -30,7 +31,8 @@ bool co_hw_send(uint16_t id, const uint8_t *d, uint8_t len)
     }
     return true;
 }
-void co_hw_set_bitrate(uint8_t b) { (void)b; }
+static uint32_t bitrate_switches;
+void co_hw_set_bitrate(uint8_t b) { (void)b; ++bitrate_switches; }
 void co_hook_reset_node(void) {}
 bool co_hook_store(void) { stores++; return true; }
 void co_hook_restore_defaults(void) { config_defaults(&cfg, PRODUCT_LIGHT); }
@@ -98,6 +100,20 @@ static void test_lss_and_nmt(void)
     rx(COB_LSS_RX, store, 8, 5);
     CHECK_EQ(stores, 1);
     CHECK_EQ(cfg.node_id, 21);
+    CHECK_EQ(cfg.bitrate, BITRATE_500K);      /* bez LSS 0x13 rychlost zůstává */
+    /* aktivace rychlosti bez nastavení nic nepřepne */
+    uint8_t act[8] = { 0x15, 10, 0 };
+    rx(COB_LSS_RX, act, 8, 5);
+    uint32_t sw0 = bitrate_switches;
+    co_poll(100);
+    CHECK_EQ(bitrate_switches, sw0);
+    /* neplatná uložená rychlost -> 500k */
+    {
+        nr_config_t bad = cfg;
+        bad.bitrate = 7;
+        config_upgrade(&bad, PRODUCT_LIGHT);
+        CHECK_EQ(bad.bitrate, BITRATE_500K);
+    }
     uint8_t waiting[8] = { 0x04, 0 };
     rx(COB_LSS_RX, waiting, 8, 6);
     CHECK_EQ(co_node_id(), 21);
@@ -275,6 +291,22 @@ static void test_led_engine(void)
         CHECK(full >= 2);
     }
     CHECK_EQ(colors_seen, 7u);                     /* fialová, purpurová, levandulová */
+    /* plynulost: mezi snímky po 20 ms se žádný kanál nezmění skokem */
+    {
+        px_t prevf[LED_MAX_PIXELS];
+        int maxd = 0;
+        led_render(prevf, t0);
+        for (uint32_t dt = 20; dt < 40000; dt += 20) {
+            led_render(f, t0 + dt);
+            for (int i = 0; i < 9; ++i) {
+                int d[4] = { f[i].r - prevf[i].r, f[i].g - prevf[i].g, f[i].b - prevf[i].b, f[i].w - prevf[i].w };
+                for (int k = 0; k < 4; ++k) if (abs(d[k]) > maxd) maxd = abs(d[k]);
+                prevf[i] = f[i];
+            }
+        }
+        printf("max změna kanálu za 20 ms: %d\n", maxd);
+        CHECK(maxd <= 60);
+    }
     c.pixel_count = 10;
     led_set_override(0xFF, 2001);
     CHECK_EQ(led_current_scene(), SCENE_ESTOP);
