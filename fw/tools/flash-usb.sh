@@ -23,6 +23,7 @@ case "${1:-}" in
         BIN="$1" ;;
 esac
 [ -f "$BIN" ] || { echo "Soubor $BIN nenalezen (spusť nejdřív make, nebo dej .bin vedle skriptu)." >&2; exit 1; }
+case "$BIN" in *.nfw) echo "Soubor .nfw je pro nahrání po CAN. Přes USB patří .bin." >&2; exit 1 ;; esac
 command -v dfu-util >/dev/null || { echo "Chybí dfu-util: brew install dfu-util" >&2; exit 1; }
 
 echo "Čekám na desku v režimu USB DFU (0483:df11)..."

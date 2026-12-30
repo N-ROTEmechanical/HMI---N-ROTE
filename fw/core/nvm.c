@@ -1,5 +1,6 @@
 #include "nvm.h"
 #include <string.h>
+#include "flash.h"
 #include "hw.h"
 
 #define PAGE_SIZE   2048u
@@ -14,10 +15,12 @@ static const nr_config_t *page_cfg(unsigned page)
     return (const nr_config_t *)PAGE_ADDR(page);
 }
 
-static int newest(void)
+/* Nejnovější stránka; any = i konfigurace jiné verze FW (platí jen hlavička a adresa). */
+static int newest(bool any)
 {
     const nr_config_t *a = page_cfg(PAGE_A), *b = page_cfg(PAGE_B);
-    bool va = config_valid(a), vb = config_valid(b);
+    bool va = any ? config_raw_valid(a) : config_valid(a);
+    bool vb = any ? config_raw_valid(b) : config_valid(b);
     if (va && vb) {
         return (int32_t)(a->sequence - b->sequence) >= 0 ? (int)PAGE_A : (int)PAGE_B;
     }
@@ -26,7 +29,7 @@ static int newest(void)
 
 bool nvm_load(nr_config_t *c)
 {
-    int p = newest();
+    int p = newest(false);
     if (p < 0) {
         return false;
     }
@@ -34,50 +37,26 @@ bool nvm_load(nr_config_t *c)
     return true;
 }
 
-static void flash_wait(void)
+bool nvm_load_address(uint8_t *node_id, uint8_t *bitrate)
 {
-    while (FLASH->SR & FLASH_SR_BSY1) {
+    int p = newest(true);
+    if (p < 0) {
+        return false;
     }
+    *node_id = page_cfg((unsigned)p)->node_id;
+    *bitrate = page_cfg((unsigned)p)->bitrate;
+    return true;
 }
 
 bool nvm_write_page(unsigned page, const uint64_t *data, uint32_t len)
 {
-
-    __disable_irq();
-    hw_watchdog_kick();
-    flash_wait();
-    if (FLASH->CR & FLASH_CR_LOCK) {
-        FLASH->KEYR = 0x45670123u;
-        FLASH->KEYR = 0xCDEF89ABu;
-    }
-    FLASH->SR = FLASH_SR_OPERR | FLASH_SR_PROGERR | FLASH_SR_WRPERR | FLASH_SR_PGAERR
-              | FLASH_SR_SIZERR | FLASH_SR_PGSERR | FLASH_SR_MISERR | FLASH_SR_FASTERR | FLASH_SR_EOP;
-    FLASH->CR = FLASH_CR_PER | (page << FLASH_CR_PNB_Pos);
-    FLASH->CR |= FLASH_CR_STRT;
-    flash_wait();
-    FLASH->CR = 0;
-    bool ok = (FLASH->SR & (FLASH_SR_PROGERR | FLASH_SR_WRPERR | FLASH_SR_PGAERR | FLASH_SR_PGSERR)) == 0;
-
-    volatile uint32_t *dst = (volatile uint32_t *)PAGE_ADDR(page);
-    const uint32_t *src = (const uint32_t *)data;
-    FLASH->CR = FLASH_CR_PG;
-    for (unsigned i = 0; ok && i < len / 4u; i += 2u) {
-        dst[i] = src[i];
-        dst[i + 1u] = src[i + 1u];
-        flash_wait();
-        if (FLASH->SR & (FLASH_SR_PROGERR | FLASH_SR_WRPERR | FLASH_SR_PGAERR | FLASH_SR_SIZERR | FLASH_SR_PGSERR)) {
-            ok = false;
-        }
-        hw_watchdog_kick();
-    }
-    FLASH->CR = FLASH_CR_LOCK;
-    __enable_irq();
-    return ok;
+    uint32_t addr = PAGE_ADDR(page);
+    return flash_erase_page(addr) && flash_program(addr, data, len);
 }
 
 bool nvm_save(nr_config_t *c)
 {
-    int cur = newest();
+    int cur = newest(true);
     unsigned page = cur == (int)PAGE_A ? PAGE_B : PAGE_A;
     c->sequence = cur >= 0 ? page_cfg((unsigned)cur)->sequence + 1u : 1u;
     c->magic = NR_CONFIG_MAGIC;

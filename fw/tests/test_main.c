@@ -506,6 +506,8 @@ int main(void)
     test_buttons();
     test_touch();
     test_cy8();
+    extern void test_boot(void);
+    test_boot();
     printf("%d kontrol, %d selhalo\n", test_checks, test_failures);
     return test_failures ? 1 : 0;
 }

@@ -3,6 +3,7 @@
 #include "canopen.h"
 #include "fdcan.h"
 #include "hw.h"
+#include "image.h"
 #include "nvm.h"
 #ifdef NR_DIAG
 #include "diag.h"
@@ -10,23 +11,48 @@
 
 nr_config_t g_cfg;
 static uint32_t boot_ms;
+static uint32_t update_at;
+static bool update_requested;
+
+/* Hlavička obrazu pro zavaděč. Velikost, build a CRC doplní tools/fw_image.py. */
+__attribute__((section(".fw_header"), used))
+const image_header_t fw_header = {
+    .magic = IMAGE_MAGIC,
+    .size = 0xFFFFFFFFu,
+    .version = (FW_VERSION_MAJOR << 16) | FW_VERSION_MINOR,
+    .build = 0xFFFFFFFFu,
+    .header_version = IMAGE_HEADER_VERSION,
+    .reserved = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF },
+};
+
+/* Číst z flash, ne z fw_header: hodnoty doplněné po překladu by překladač nahradil původními. */
+static const image_header_t *installed(void)
+{
+    return image_header((const void *)IMAGE_APP_ADDR);
+}
+
+/* Předá řízení zavaděči, který přijme nový FW po CAN. */
+static void enter_bootloader(void)
+{
+    app_shutdown();
+    mailbox_set(MAILBOX_CMD_UPDATE, 0);
+    hw_reset();
+}
 
 int main(void)
 {
 #ifdef NR_DIAG
     diag_boot();
 #endif
-#ifndef NR_KEEP_BOOT_SEL
-    hw_enable_boot_pin();
-#endif
     hw_clock_init();
     if (!nvm_load(&g_cfg)) {
         config_defaults(&g_cfg, app_product);
     }
+    (void)nvm_load_address(&g_cfg.node_id, &g_cfg.bitrate);
     config_upgrade(&g_cfg, app_product);
     uint32_t now = hw_now();
     app_init(&g_cfg, now);
-    hw_watchdog_start();
+    hw_watchdog_start(1000);
     fdcan_init(g_cfg.bitrate);
     co_init_t init = { app_product, hw_serial(), &g_cfg };
     co_init(&init, now);
@@ -45,6 +71,12 @@ int main(void)
 #ifdef NR_DIAG
         diag_poll(now);
 #endif
+        if (update_requested && now - update_at >= 20u) {
+            enter_bootloader();         /* odpověď na SDO už odešla */
+        }
+        if (now - boot_ms >= IMAGE_HEALTHY_MS && MAILBOX->fails != 0u) {
+            mailbox_set(MAILBOX_CMD_NONE, 0);   /* FW běží v pořádku */
+        }
         hw_watchdog_kick();
         __WFI();      /* SysTick nebo CAN přerušení probudí do 1 ms */
     }
@@ -100,18 +132,29 @@ uint32_t co_hook_od_read(uint16_t index, uint8_t sub, uint32_t *value, uint8_t *
     if (index == 0x2001) {          /* diagnostika jádra */
         *size = 4;
         switch (sub) {
-        case 0: *value = 6; *size = 1; return 0;
+        case 0: *value = 7; *size = 1; return 0;
         case 1: *value = (hw_now() - boot_ms) / 1000u; return 0;
         case 2: *value = fdcan_tec(); *size = 1; return 0;
         case 3: *value = fdcan_rec(); *size = 1; return 0;
         case 4: *value = fdcan_bus_off_count(); return 0;
         case 5: *value = fdcan_rx_overruns(); return 0;
         case 6: *value = (FW_VERSION_MAJOR << 16) | FW_VERSION_MINOR; return 0;
+        case 7: *value = installed()->build; return 0;
         default: return SDO_ABORT_NO_SUB;
         }
     }
     if (index == 0x2002) {
         return app_od_status(sub, value, size);
+    }
+    if (index == 0x1F51 || index == 0x1F56) {   /* CiA 302: řízení programu, CRC programu */
+        *size = 1;
+        *value = 1;                             /* 1F51:01 = 1: běží aplikace */
+        if (sub > 1) return SDO_ABORT_NO_SUB;
+        if (sub == 1 && index == 0x1F56) {
+            *size = 4;
+            *value = image_crc(installed());
+        }
+        return 0;
     }
     if (index == 0x2F00) {
         if (sub != 0) return SDO_ABORT_NO_SUB;
@@ -127,6 +170,12 @@ uint32_t co_hook_od_write(uint16_t index, uint8_t sub, uint32_t value, uint8_t s
     (void)size;
     if (index == 0x2F00 && sub == 0) {
         app_identify((uint16_t)value, hw_now());
+        return 0;
+    }
+    if (index == 0x1F51 && sub == 1) {
+        if (value != 0) return SDO_ABORT_RANGE;
+        update_requested = true;                /* 0 = zastavit aplikaci, přejít do zavaděče */
+        update_at = hw_now();
         return 0;
     }
     return SDO_ABORT_READONLY;

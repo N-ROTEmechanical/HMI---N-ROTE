@@ -13,6 +13,8 @@ void app_rpdo(uint8_t n, const uint8_t *data, uint8_t len, uint32_t now);
 void app_sync(uint32_t now);
 void app_comm(bool ok, uint32_t now);
 void app_identify(uint16_t seconds, uint32_t now);
+/* Před přechodem do zavaděče: zhasnout LED, vypnout výstupy. */
+void app_shutdown(void);
 /* 0x2002: živý stav aplikace (jen čtení) */
 uint32_t app_od_status(uint8_t sub, uint32_t *value, uint8_t *size);
 

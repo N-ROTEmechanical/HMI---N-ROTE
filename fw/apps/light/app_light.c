@@ -101,6 +101,17 @@ void app_poll(uint32_t now, bool comm_ok)
     }
 }
 
+void app_shutdown(void)
+{
+    /* zhasnout, ať během nahrávání nezůstane svítit starý stav stroje */
+    static const px_t dark[LED_MAX_PIXELS];
+    while (ws_busy()) {
+    }
+    (void)ws_show(dark, LED_MAX_PIXELS, cfg->pixel_type, cfg->color_order);
+    while (ws_busy()) {
+    }
+}
+
 uint32_t app_od_status(uint8_t sub, uint32_t *value, uint8_t *size)
 {
     switch (sub) {

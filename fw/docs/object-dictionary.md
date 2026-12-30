@@ -94,6 +94,8 @@ Hodnoty se mění v RAM a platí hned. Trvale se uloží zápisem `0x65766173` (
 | 1016:01 | u32 | rw | heartbeat konzument `(node << 16) \| ms`, výchozí `0x000102EE` |
 | 1017:00 | u16 | rw | heartbeat producent ms (250) |
 | 1018:01–04 | u32 | ro | identita (viz výše) |
+| 1F51:01 | u8 | rw | 1 = běží aplikace; zápis 0 = přejít do zavaděče (viz [can-update.md](can-update.md)) |
+| 1F56:01 | u32 | ro | CRC běžícího FW |
 | 2000:01 | u8 | rw | role: 0 maják, 1 pásek, 2 prstenec |
 | 2000:02 | u16 | rw | počet pixelů 1–150 |
 | 2000:03 | u8 | rw | typ: 0 RGB, 1 RGBW |
@@ -101,7 +103,7 @@ Hodnoty se mění v RAM a platí hned. Trvale se uloží zápisem `0x65766173` (
 | 2000:05 | u8 | rw | strop jasu 0–255 (proud pásku) |
 | 2000:06 | u8 | rw | scéna při ztrátě komunikace |
 | 2000:07 | u8 | rw | maják: počet svítících pixelů odshora, 0 = všechny (výchozí). Scéna i animace se kreslí jen do horních N pixelů (nejvyšší index = horní patro), zbytek zhasnutý. Pásek a prstenec ho ignorují. |
-| 2001:01–06 | | ro | diagnostika: provoz s, TEC, REC, počet bus-off, přetečení RX fronty, verze FW |
+| 2001:01–07 | | ro | diagnostika: provoz s, TEC, REC, počet bus-off, přetečení RX fronty, verze FW, číslo sestavení |
 | 2002:xx | | ro | živý stav aplikace (light: scéna, jas; button: vstupy, režimy lamp, ARM; touch: úhel, příznaky, stav čipu, chyby I2C, surové čítače segmentů 5–12) |
 | 2100+n:01 | u32 | rw | scéna n: barva 1 `0xRRGGBBWW` |
 | 2100+n:02 | u32 | rw | scéna n: barva 2 (pozadí / druhá barva) |

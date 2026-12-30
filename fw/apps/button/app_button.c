@@ -131,6 +131,11 @@ void app_poll(uint32_t now, bool comm_ok)
     set_armed(armed);
 }
 
+void app_shutdown(void)
+{
+    set_armed(false);
+}
+
 uint32_t app_od_status(uint8_t sub, uint32_t *value, uint8_t *size)
 {
     *size = 1;

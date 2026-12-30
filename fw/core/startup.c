@@ -10,6 +10,7 @@ void Default_Handler(void);
 void SysTick_Handler(void);
 void HardFault_Handler(void) __attribute__((weak, alias("Default_Handler")));
 void fdcan_isr(void) __attribute__((weak, alias("Default_Handler")));
+extern void (*const vector_table[16 + 32])(void);
 
 void Reset_Handler(void)
 {
@@ -23,7 +24,7 @@ void Reset_Handler(void)
     if ((SYSCFG->CFGR1 & SYSCFG_CFGR1_MEM_MODE) != 0u) {
         NVIC_SystemReset();
     }
-    SCB->VTOR = 0x08000000u;
+    SCB->VTOR = (uint32_t)vector_table;    /* zavaděč 0x08000000, aplikace 0x08004000 */
     uint32_t *src = &_sidata;
     for (uint32_t *dst = &_sdata; dst < &_edata;) {
         *dst++ = *src++;

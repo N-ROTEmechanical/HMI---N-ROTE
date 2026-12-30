@@ -14,26 +14,31 @@ fw/
   apps/light/      CAN-light
   apps/button/     CAN-button
   apps/touch/      CAN-TOUCH (CY8CMBR3116, vyhodnocení úhlu)
-  docs/            CAN protokol a objektový slovník
+  boot/            zavaděč: příjem nového FW po CAN, instalace, spuštění aplikace
+  client/          knihovna v C pro nahrání FW z jiného zařízení (ESP32)
+  docs/            CAN protokol a objektový slovník, aktualizace po CAN
   tests/           testy logiky na PC
-  tools/           nrote_can.py – servisní nástroj (SocketCAN)
+  tools/           nrote_can.py – servisní nástroj (SocketCAN), nrote_update.py – FW po CAN
   vendor/          CMSIS hlavičky (Apache 2.0, ST/ARM)
 ```
 
-Bez HAL a bez RTOS, jen CMSIS registry. Velikost: light 8 kB, button 8 kB, touch 11 kB flash ze 124 kB. Poslední 4 kB flash drží konfiguraci ve dvou kopiích s CRC32.
+Bez HAL a bez RTOS, jen CMSIS registry. Velikost: light 8 kB, button 8 kB, touch 11 kB flash z 52 kB, zavaděč 5 kB z 16 kB. Poslední 4 kB flash drží konfiguraci ve dvou kopiích s CRC32.
 
 ## Sestavení
 
 ```sh
 sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi   # nebo Arm GNU Toolchain
 cd fw
-make          # build/nrote-light.hex, nrote-button.hex, nrote-touch.hex
+make          # build/nrote-<deska>.bin (USB), .hex (ST-Link), .nfw (CAN)
 make test     # testy na PC
+make emutest  # přeložené obrazy v emulátoru (pip install unicorn python-can)
 ```
 
 GitHub Actions sestaví HEX a spustí testy u každého pushe (`.github/workflows/fw.yml`), soubory jsou ke stažení jako artefakt běhu.
 
 ## Nahrání
+
+**Po CAN** (moduly, které už mají zavaděč): `tools/nrote_update.py flash nrote-light.nfw --node 10`. Postup, chování při výpadku a protokol jsou v [docs/can-update.md](docs/can-update.md).
 
 **Přes USB-C (výchozí)** – vestavěný zavaděč STM32 (USB DFU), bez programátoru. Deska se z USB napájí (VBUS → SS14 → LDO 3,3 V), 24 V není potřeba. Z USB ale nejede CAN ani 5V výstup LED, ty potřebují 24 V.
 
@@ -88,7 +93,7 @@ Animace běží v modulu, po CAN jde jen číslo scény. Barvy, animace a period
 
 ## Další kroky
 
-- Bootloader s nahráním FW přes CAN (SDO block) a USB DFU.
+- Aktualizace FW po CAN ze servisní stránky reTerminalu.
 - USB servisní konzole.
 - EDS soubory pro CANopen nástroje.
 - Diagnostika napájení (deska nemá dělič 24 V na ADC, šlo by měřit jen VDDA a teplotu čipu).

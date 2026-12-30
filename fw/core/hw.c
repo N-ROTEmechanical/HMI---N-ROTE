@@ -43,12 +43,12 @@ void hw_clock_init(void)
     (void)RCC->IOPENR;
 }
 
-void hw_watchdog_start(void)
+void hw_watchdog_start(uint16_t ms)
 {
     IWDG->KR = 0xCCCC;
     IWDG->KR = 0x5555;
     IWDG->PR = 3;          /* 32 kHz / 32 = 1 kHz */
-    IWDG->RLR = 1000;      /* ~1 s */
+    IWDG->RLR = ms;        /* nejvýš 4095 */
     while (IWDG->SR != 0) {
     }
     IWDG->KR = 0xAAAA;
