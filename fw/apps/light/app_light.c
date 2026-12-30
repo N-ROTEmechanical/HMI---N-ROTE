@@ -1,7 +1,7 @@
 /*
  * CAN-light: maják nebo LED pásek (stejná deska, role v 0x2000:01).
  * RPDO1 (0x200+id): [scéna, jas 0-255, příznaky (bit0 = restart animace), rezerva]
- * Při ztrátě komunikace přehraje lost_scene (výchozí 11 = bílá pomalu bliká).
+ * Při ztrátě komunikace přehraje lost_scene (výchozí 11 = fialová bliká 1 Hz).
  */
 #include "app.h"
 #include "canopen.h"

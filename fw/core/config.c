@@ -19,8 +19,9 @@ static const nr_scene_t default_scenes[NR_SCENES] = {
     [SCENE_ESTOP]     = { RGBW(255, 0, 0, 0), 0, 300, ANIM_BLINK, 50 },
     [SCENE_HOMING]    = { RGBW(0, 0, 0, 255), RGBW(0, 0, 0, 20), 1500, ANIM_CHASE, 3 },
     [SCENE_MANUAL]    = { RGBW(0, 0, 0, 180), 0, 1000, ANIM_SOLID, 0 },
-    [SCENE_NO_COMM]   = { RGBW(0, 0, 0, 120), 0, 2000, ANIM_BLINK, 15 },
-    [SCENE_IDENTIFY]  = { RGBW(255, 0, 255, 0), 0, 250, ANIM_BLINK, 50 },
+    /* Bez komunikace: fialová bliká 1 Hz – nepoplete se s barvami stavů stroje. */
+    [SCENE_NO_COMM]   = { RGBW(160, 0, 255, 0), 0, 1000, ANIM_BLINK, 50 },
+    [SCENE_IDENTIFY]  = { RGBW(255, 255, 255, 0), 0, 250, ANIM_BLINK, 50 },  /* RGB bílá, ať jde i na prstenci touch */
     [13]              = { RGBW(0, 255, 255, 0), 0, 1000, ANIM_SOLID, 0 },
     [14]              = { RGBW(255, 255, 255, 0), 0, 1000, ANIM_SOLID, 0 },
     [15]              = { RGBW(255, 0, 0, 0), RGBW(0, 0, 255, 0), 1000, ANIM_ALTERNATE, 0 },

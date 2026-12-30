@@ -255,6 +255,10 @@ static void test_led_engine(void)
     /* přepsání při ztrátě komunikace */
     led_set_override(SCENE_NO_COMM, 2000);
     CHECK_EQ(led_current_scene(), SCENE_NO_COMM);
+    led_render(f, 2100);                           /* fialová svítí první půl sekundy */
+    CHECK(f[0].r == 160 && f[0].b == 255 && f[0].g == 0 && f[0].w == 0);
+    led_render(f, 2600);
+    CHECK(f[0].r == 0 && f[0].b == 0);
     led_set_override(0xFF, 2001);
     CHECK_EQ(led_current_scene(), SCENE_ESTOP);
 

@@ -20,7 +20,7 @@ Modul po boot-upu sám přejde do Operational (samostatný start). Výstupy ale 
 
 Komunikace je „OK“, jen když platí současně: Operational, heartbeat `0x701` mladší než 750 ms a modul není v bus-off. Při ztrátě:
 
-- maják, pásek a prstenec touch přehrají scénu `lost_scene` (výchozí 11, bílá pomalu bliká),
+- maják, pásek a prstenec touch přehrají scénu `lost_scene` (výchozí 11, fialová bliká 1 Hz),
 - tlačítkový modul shodí `OUTPUT_ARM`, kontrolky zhasnou a znovu se rozsvítí až po novém RPDO1,
 - modul pošle EMCY `0x8130`, po návratu EMCY `0x0000`.
 
@@ -64,8 +64,8 @@ RPDO1, 4 B: `[scéna, jas 0–255, příznaky, rezerva]`, příznak bit0 = resta
 | 8 | nouzový stop | červená bliká rychle 0,3 s |
 | 9 | výchozí poloha | bílé běžící světlo 3 px |
 | 10 | ruční režim | bílá svítí |
-| 11 | bez komunikace | bílá krátce problikne každé 2 s |
-| 12 | identifikace | fialová bliká rychle |
+| 11 | bez komunikace | fialová bliká 1 Hz (0,5 s svítí, 0,5 s zhasnuto) |
+| 12 | identifikace | bílá bliká rychle (4 Hz) |
 | 13–15 | volné | tyrkysová, bílá RGB, červeno-modré střídání |
 
 ### CAN-button
