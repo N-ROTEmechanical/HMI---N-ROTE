@@ -1,6 +1,6 @@
 /*
  * TIM2 běží s periodou jednoho bitu, DMA při každém update přepíše CCR1
- * (preload) další hodnotou střídy. Bajtový buffer -> 16bit zápis do CCR1.
+ * (preload) další hodnotou střídy. Bajtový buffer -> 32bit zápis do CCR1.
  * Ocas z nul drží linku v nule (reset/latch).
  */
 #include "ws2812.h"
@@ -69,8 +69,12 @@ bool ws_show(const px_t *px, uint16_t n, uint8_t pixel_type, uint16_t order)
     DMA1_Channel1->CMAR = (uint32_t)(uintptr_t)slots;
     DMA1_Channel1->CNDTR = count;
     __DMB();
-    /* paměť 8 bit -> periferie 16 bit, paměť inkrementuje, směr do periferie */
-    DMA1_Channel1->CCR = DMA_CCR_MINC | DMA_CCR_DIR | DMA_CCR_PSIZE_0 | DMA_CCR_PL_1 | DMA_CCR_EN;
+    /*
+     * paměť 8 bit -> periferie 32 bit (DMA doplní nuly). Pozor: 16bit zápis
+     * do 32bit TIM2->CCR1 se na APB zrcadlí do horní půlky (0x00140014),
+     * výstup by pak byl celý snímek trvale v 1.
+     */
+    DMA1_Channel1->CCR = DMA_CCR_MINC | DMA_CCR_DIR | DMA_CCR_PSIZE_1 | DMA_CCR_PL_1 | DMA_CCR_EN;
     TIM2->DIER = TIM_DIER_UDE;
     running = true;
     ++ws_stats.started;
