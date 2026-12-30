@@ -20,7 +20,7 @@ Modul po boot-upu sám přejde do Operational (samostatný start). Výstupy ale 
 
 Komunikace je „OK“, jen když platí současně: Operational, heartbeat `0x701` mladší než 750 ms a modul není v bus-off. Při ztrátě:
 
-- maják, pásek a prstenec touch přehrají scénu `lost_scene` (výchozí 11, fialová bliká 1 Hz),
+- maják, pásek a prstenec touch přehrají scénu `lost_scene` (výchozí 11, fialové stoupající světlo),
 - tlačítkový modul shodí `OUTPUT_ARM`, kontrolky zhasnou a znovu se rozsvítí až po novém RPDO1,
 - modul pošle EMCY `0x8130`, po návratu EMCY `0x0000`.
 
@@ -64,7 +64,7 @@ RPDO1, 4 B: `[scéna, jas 0–255, příznaky, rezerva]`, příznak bit0 = resta
 | 8 | nouzový stop | červená bliká rychle 0,3 s |
 | 9 | výchozí poloha | bílé běžící světlo 3 px |
 | 10 | ruční režim | bílá svítí |
-| 11 | bez komunikace | fialová bliká 1 Hz (0,5 s svítí, 0,5 s zhasnuto) |
+| 11 | bez komunikace | fialové světlo s dozvukem stoupá po 9 patrech (1,2 s), pozadí slabě fialové. Běží přes celý maják bez ohledu na 2000:07 a i na prázdném modulu bez adresy. |
 | 12 | identifikace | bílá bliká rychle (4 Hz) |
 | 13–15 | volné | tyrkysová, bílá RGB, červeno-modré střídání |
 
@@ -105,7 +105,7 @@ Hodnoty se mění v RAM a platí hned. Trvale se uloží zápisem `0x65766173` (
 | 2002:xx | | ro | živý stav aplikace (light: scéna, jas; button: vstupy, režimy lamp, ARM; touch: úhel, příznaky, stav čipu, chyby I2C, surové čítače segmentů 5–12) |
 | 2100+n:01 | u32 | rw | scéna n: barva 1 `0xRRGGBBWW` |
 | 2100+n:02 | u32 | rw | scéna n: barva 2 (pozadí / druhá barva) |
-| 2100+n:03 | u8 | rw | animace: 0 vyp, 1 svítí, 2 dýchá, 3 bliká, 4 běžící světlo, 5 střídání polovin |
+| 2100+n:03 | u8 | rw | animace: 0 vyp, 1 svítí, 2 dýchá, 3 bliká, 4 běžící světlo, 5 střídání polovin, 6 stoupající vlna opakovaná po param px |
 | 2100+n:04 | u16 | rw | perioda ms (50–60000) |
 | 2100+n:05 | u8 | rw | parametr: střída % u blikání, šířka px u běžícího světla |
 | 2200:01–04 | | rw | button: odrušení ms, práh držení ms, strop jasu lamp %, perioda TPDO ms |

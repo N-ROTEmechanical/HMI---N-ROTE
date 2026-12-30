@@ -34,6 +34,8 @@ enum {
     ANIM_BLINK = 3,      /* color1 / color2, param = střída v % (0 = 50 %) */
     ANIM_CHASE = 4,      /* běžící světlo color1 na pozadí color2, param = šířka v px */
     ANIM_ALTERNATE = 5,  /* polovina color1, polovina color2, prohození po půl periody */
+    ANIM_WAVE = 6,       /* světlo s dozvukem stoupá vzhůru, opakuje se každých param px
+                            (výchozí 9 = jedno patro majáku), funguje na libovolné délce */
     ANIM_COUNT
 };
 

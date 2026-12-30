@@ -127,7 +127,8 @@ uint16_t led_render(px_t *out, uint32_t now)
 
     /* Maják: scéna jen v horních lit_pixels (nejvyšší index = horní patro), zbytek zhasnutý. */
     uint16_t total = n, base = 0;
-    if (c->role == ROLE_BEACON && c->lit_pixels && c->lit_pixels < n) {
+    /* Přepsání (bez komunikace, identifikace) běží vždy přes celý maják. */
+    if (led.override == 0xFF && c->role == ROLE_BEACON && c->lit_pixels && c->lit_pixels < n) {
         base = (uint16_t)(n - c->lit_pixels);
         n = c->lit_pixels;
     }
@@ -165,6 +166,14 @@ uint16_t led_render(px_t *out, uint32_t now)
             bool first_half = i < (n + 1u) / 2u;
             bool swap = phase * 2u >= period;
             p = (first_half != swap) ? c1 : c2;
+            break;
+        }
+        case ANIM_WAVE: {
+            uint32_t len = s->param ? s->param : 9u;
+            uint32_t pos = phase * len / period;
+            uint32_t d = (pos + len - (i % len)) % len;   /* vzdálenost za čelem vlny */
+            static const uint8_t tail[3] = { 255, 110, 40 };
+            p = d < 3u ? led_mix(c2, c1, tail[d]) : c2;
             break;
         }
         default:

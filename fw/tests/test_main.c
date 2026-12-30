@@ -255,11 +255,22 @@ static void test_led_engine(void)
     /* přepsání při ztrátě komunikace */
     led_set_override(SCENE_NO_COMM, 2000);
     CHECK_EQ(led_current_scene(), SCENE_NO_COMM);
-    led_render(f, 2100);                           /* fialová svítí první půl sekundy */
-    CHECK(f[0].r == 160 && f[0].b == 255 && f[0].g == 0 && f[0].w == 0);
-    led_render(f, 2200);                           /* SYNC už nechodí (>1 s) -> start */
-    led_render(f, 2800);                           /* 600 ms po startu = zhasnuto */
-    CHECK(f[0].r == 0 && f[0].b == 0);
+    /* vlna: na 9 patrech právě jedno plně svítí a stoupá vzhůru, i na 50 px dlouhém modulu */
+    c.pixel_count = 50;
+    led_render(f, 2000 + 1100);                    /* SYNC už nechodí -> start */
+    uint32_t t0 = 2000 + 1100;
+    int prev = -1;
+    for (uint32_t dt = 0; dt < 1200; dt += 134) {
+        led_render(f, t0 + dt);
+        int top = -1, full = 0;
+        for (int i = 0; i < 9; ++i) if (f[i].b == 255) { top = i; full++; }
+        CHECK_EQ(full, 1);
+        CHECK(f[top].r == 160 && f[top].g == 0);
+        CHECK(f[top + 9].b == 255);                /* opakuje se po 9 px */
+        CHECK(top > prev);
+        prev = top;
+    }
+    c.pixel_count = 10;
     led_set_override(0xFF, 2001);
     CHECK_EQ(led_current_scene(), SCENE_ESTOP);
 
@@ -282,6 +293,10 @@ static void test_led_engine(void)
         led_render(f, t);
         for (int i = 0; i < 4; ++i) CHECK_EQ(f[i].w, 0);
     }
+    led_set_override(SCENE_NO_COMM, 5700);        /* bez komunikace svítí všech 9 pater */
+    led_render(f, 5700);
+    for (int i = 0; i < 9; ++i) CHECK(f[i].b > 0);
+    led_set_override(0xFF, 5800);
     c.role = ROLE_STRIP;                          /* pásek parametr ignoruje */
     led_set_scene(SCENE_RUN, 255, false, 6000);
     led_render(f, 6000);
