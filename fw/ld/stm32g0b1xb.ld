@@ -1,37 +1,15 @@
-/* STM32G0B1CB: 128 kB flash, 144 kB RAM.
- * Poslední 4 kB flash (2 stránky po 2 kB) = konfigurace (dvě kopie). */
+/* Aplikace modulu.
+ * Rozdělení flash STM32G0B1CB (128 kB, stránky 2 kB) – musí sedět s core/image.h:
+ *   0x08000000  16 kB  zavaděč (mění se jen přes USB)
+ *   0x08004000  52 kB  aplikace
+ *   0x08011000  52 kB  odkladiště pro nový FW přes CAN (zároveň záloha)
+ *   0x0801E000   2 kB  volné,  0x0801E800 2 kB diagnostika
+ *   0x0801F000   4 kB  konfigurace (dvě kopie)
+ * Posledních 32 B RAM je schránka mezi aplikací a zavaděčem. */
 MEMORY
 {
-    FLASH (rx)  : ORIGIN = 0x08000000, LENGTH = 124K
-    CONFIG (r)  : ORIGIN = 0x0801F000, LENGTH = 4K
-    RAM (rwx)   : ORIGIN = 0x20000000, LENGTH = 144K
+    FLASH (rx)  : ORIGIN = 0x08004000, LENGTH = 52K - 4
+    RAM (rwx)   : ORIGIN = 0x20000000, LENGTH = 144K - 32
 }
 
-_estack = ORIGIN(RAM) + LENGTH(RAM);
-_config_start = ORIGIN(CONFIG);
-
-SECTIONS
-{
-    .isr_vector : { KEEP(*(.isr_vector)) } > FLASH
-    .text : {
-        *(.text*)
-        *(.rodata*)
-        . = ALIGN(4);
-    } > FLASH
-    .ARM.exidx : { *(.ARM.exidx*) } > FLASH
-    _sidata = LOADADDR(.data);
-    .data : {
-        _sdata = .;
-        *(.data*)
-        . = ALIGN(4);
-        _edata = .;
-    } > RAM AT > FLASH
-    .bss (NOLOAD) : {
-        _sbss = .;
-        *(.bss*)
-        *(COMMON)
-        . = ALIGN(4);
-        _ebss = .;
-    } > RAM
-    /DISCARD/ : { *(.ARM.attributes) }
-}
+INCLUDE sections.ld

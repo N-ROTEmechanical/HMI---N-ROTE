@@ -84,6 +84,22 @@ int config_valid(const nr_config_t *c)
         && c->size == sizeof *c && c->crc == config_crc(c);
 }
 
+_Static_assert(offsetof(nr_config_t, magic) == 0 && offsetof(nr_config_t, size) == 6
+               && offsetof(nr_config_t, sequence) == 8 && offsetof(nr_config_t, node_id) == 12
+               && offsetof(nr_config_t, bitrate) == 13
+               && offsetof(nr_config_t, crc) == sizeof(nr_config_t) - 4, "rozbitá smlouva se zavaděčem");
+
+int config_raw_valid(const void *p)
+{
+    const nr_config_t *c = p;
+    if (c->magic != NR_CONFIG_MAGIC || c->size < 20u || c->size > 2048u || (c->size & 3u)) {
+        return 0;
+    }
+    uint32_t crc;
+    memcpy(&crc, (const uint8_t *)p + c->size - 4u, 4);
+    return crc == crc32(p, c->size - 4u);
+}
+
 void config_upgrade(nr_config_t *c, uint8_t product)
 {
     /* Původní neověřený výchozí R,G,B,W (0x0123) na WS2814F svítil špatně. */

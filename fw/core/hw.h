@@ -10,7 +10,7 @@
 extern volatile uint32_t hw_ms;
 
 void hw_clock_init(void);           /* HSI16 -> PLL 64 MHz, SysTick 1 ms */
-void hw_watchdog_start(void);       /* IWDG ~1 s */
+void hw_watchdog_start(uint16_t ms); /* IWDG, jde zavolat znovu s jiným časem */
 static inline void hw_watchdog_kick(void) { IWDG->KR = 0xAAAA; }
 static inline uint32_t hw_now(void) { return hw_ms; }
 uint32_t hw_serial(void);           /* CRC32 z 96bit UID */

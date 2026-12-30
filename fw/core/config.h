@@ -50,6 +50,11 @@ typedef struct {
     uint8_t param;
 } nr_scene_t;
 
+/*
+ * Pevná smlouva se zavaděčem, který se přes CAN nemění: magic, size, sequence,
+ * node_id a bitrate zůstávají na stejném místě a CRC32 je vždy poslední 4 bajty.
+ * Zbytek struktury lze měnit (zvýšit NR_CONFIG_VERSION).
+ */
 typedef struct {
     uint32_t magic;
     uint16_t version;
@@ -94,6 +99,8 @@ typedef struct {
 void config_defaults(nr_config_t *c, uint8_t product);
 uint32_t config_crc(const nr_config_t *c);
 int config_valid(const nr_config_t *c);
+/* Platná konfigurace libovolné verze (čte až 2 kB od adresy c). */
+int config_raw_valid(const void *c);
 
 /* Oprava uložených hodnot ze starších verzí FW. */
 void config_upgrade(nr_config_t *c, uint8_t product);

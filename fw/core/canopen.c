@@ -534,7 +534,7 @@ uint32_t od_read(uint16_t index, uint8_t sub, uint32_t *value, uint8_t *size)
         if (index >= 0x2100 && index < 0x2100 + NR_SCENES) {
             return has_leds() ? scene_read((uint8_t)(index - 0x2100), sub, value, size) : SDO_ABORT_NO_OBJECT;
         }
-        if (index == 0x2001 || index == 0x2002 || index == 0x2F00) {
+        if (index == 0x2001 || index == 0x2002 || index == 0x2F00 || index == 0x1F51 || index == 0x1F56) {
             return co_hook_od_read(index, sub, value, size);
         }
         return SDO_ABORT_NO_OBJECT;
@@ -610,7 +610,7 @@ uint32_t od_write(uint16_t index, uint8_t sub, uint32_t v, uint8_t size)
         if (index >= 0x2100 && index < 0x2100 + NR_SCENES) {
             return scene_write((uint8_t)(index - 0x2100), sub, v);
         }
-        if (index == 0x2001 || index == 0x2002 || index == 0x2F00) {
+        if (index == 0x2001 || index == 0x2002 || index == 0x2F00 || index == 0x1F51 || index == 0x1F56) {
             return co_hook_od_write(index, sub, v, size);
         }
         return SDO_ABORT_READONLY;

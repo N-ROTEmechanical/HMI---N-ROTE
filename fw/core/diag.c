@@ -2,6 +2,7 @@
 #include "app.h"
 #include "canopen.h"
 #include "hw.h"
+#include "image.h"
 #include "led_engine.h"
 #include "nvm.h"
 #include "ws2812.h"
@@ -12,7 +13,7 @@ static uint8_t written;
 
 void diag_boot(void)
 {
-    reset_flags = RCC->CSR;
+    reset_flags = MAILBOX->reset_flags;    /* příznaky přečetl a smazal zavaděč */
 }
 
 void diag_poll(uint32_t now)
