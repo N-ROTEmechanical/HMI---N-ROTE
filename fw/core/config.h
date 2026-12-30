@@ -8,6 +8,7 @@
 #define FW_VERSION_MINOR    1u
 #define NR_CONFIG_MAGIC     0x4E52434Fu   /* "NRCO" */
 #define NR_CONFIG_VERSION   2u
+#define RGBW(r, g, b, w) (((uint32_t)(r) << 24) | ((uint32_t)(g) << 16) | ((uint32_t)(b) << 8) | (uint32_t)(w))
 
 enum { PRODUCT_LIGHT = 1, PRODUCT_BUTTON = 2, PRODUCT_TOUCH = 3 };
 enum { ROLE_BEACON = 0, ROLE_STRIP = 1, ROLE_RING = 2 };
@@ -36,6 +37,8 @@ enum {
     ANIM_ALTERNATE = 5,  /* polovina color1, polovina color2, prohození po půl periody */
     ANIM_WAVE = 6,       /* světlo s dozvukem stoupá vzhůru, opakuje se každých param px
                             (výchozí 9 = jedno patro majáku), funguje na libovolné délce */
+    ANIM_SHOW = 7,       /* bez komunikace: střídá efekty a barvy (fialová, purpurová,
+                            levandulová) po 6 s, vždy aspoň 2 patra na plný jas; param = patra */
     ANIM_COUNT
 };
 

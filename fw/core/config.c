@@ -3,7 +3,6 @@
 #include <string.h>
 #include "crc.h"
 
-#define RGBW(r, g, b, w) (((uint32_t)(r) << 24) | ((uint32_t)(g) << 16) | ((uint32_t)(b) << 8) | (uint32_t)(w))
 
 /* Výchozí scény. Barvy podle konvence N-ROTE: zelená chod, modrá materiál,
  * žlutá neblokační chyba, červená blokační chyba. Vše jde přepsat přes SDO 0x21nn. */
@@ -21,7 +20,7 @@ static const nr_scene_t default_scenes[NR_SCENES] = {
     [SCENE_MANUAL]    = { RGBW(0, 0, 0, 180), 0, 1000, ANIM_SOLID, 0 },
     /* Bez komunikace: fialové světlo stoupá po patrech přes slabě fialové pozadí.
      * Fialová se nepoplete s barvami stavů stroje. */
-    [SCENE_NO_COMM]   = { RGBW(160, 0, 255, 0), RGBW(16, 0, 26, 0), 1200, ANIM_WAVE, 9 },
+    [SCENE_NO_COMM]   = { RGBW(150, 0, 255, 0), 0, 6000, ANIM_SHOW, 9 },
     [SCENE_IDENTIFY]  = { RGBW(255, 255, 255, 0), 0, 250, ANIM_BLINK, 50 },  /* RGB bílá, ať jde i na prstenci touch */
     [13]              = { RGBW(0, 255, 255, 0), 0, 1000, ANIM_SOLID, 0 },
     [14]              = { RGBW(255, 255, 255, 0), 0, 1000, ANIM_SOLID, 0 },
@@ -49,7 +48,6 @@ void config_defaults(nr_config_t *c, uint8_t product)
         c->pixel_type = PIXEL_RGBW;       /* McLED ML-129-007-90, WS2814F */
         c->pixel_count = 50;
         c->color_order = 0x3012;          /* W,R,G,B – ověřeno na WS2814F (McLED) 2026-12-30 */
-        c->max_brightness = 160;          /* strop kvůli proudu 50 px na 24 V */
         break;
     case PRODUCT_TOUCH:
         c->role = ROLE_RING;

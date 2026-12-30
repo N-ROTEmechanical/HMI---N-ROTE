@@ -255,21 +255,26 @@ static void test_led_engine(void)
     /* přepsání při ztrátě komunikace */
     led_set_override(SCENE_NO_COMM, 2000);
     CHECK_EQ(led_current_scene(), SCENE_NO_COMM);
-    /* vlna: na 9 patrech právě jedno plně svítí a stoupá vzhůru, i na 50 px dlouhém modulu */
+    /* bez komunikace: vždy aspoň 2 patra na plno, střídají se efekty i barvy,
+     * nikdy zelená ani žlutá (G = 0), i na 50 px dlouhém modulu */
     c.pixel_count = 50;
     led_render(f, 2000 + 1100);                    /* SYNC už nechodí -> start */
     uint32_t t0 = 2000 + 1100;
-    int prev = -1;
-    for (uint32_t dt = 0; dt < 1200; dt += 134) {
+    uint32_t colors_seen = 0;
+    for (uint32_t dt = 0; dt < 40000; dt += 37) {
         led_render(f, t0 + dt);
-        int top = -1, full = 0;
-        for (int i = 0; i < 9; ++i) if (f[i].b == 255) { top = i; full++; }
-        CHECK_EQ(full, 1);
-        CHECK(f[top].r == 160 && f[top].g == 0);
-        CHECK(f[top + 9].b == 255);                /* opakuje se po 9 px */
-        CHECK(top > prev);
-        prev = top;
+        int full = 0;
+        for (int i = 0; i < 9; ++i) {
+            uint8_t mx = f[i].r > f[i].b ? f[i].r : f[i].b;
+            full += mx == 255;
+            CHECK_EQ(f[i].g, 0);
+            CHECK(f[i].b > 0);                     /* podklad svítí na všech patrech */
+            CHECK_EQ(f[i + 9].b, f[i].b);          /* opakuje se po 9 px */
+            if (mx == 255) colors_seen |= 1u << (f[i].w ? 2 : f[i].r == 255 ? 1 : 0);
+        }
+        CHECK(full >= 2);
     }
+    CHECK_EQ(colors_seen, 7u);                     /* fialová, purpurová, levandulová */
     c.pixel_count = 10;
     led_set_override(0xFF, 2001);
     CHECK_EQ(led_current_scene(), SCENE_ESTOP);
@@ -296,11 +301,27 @@ static void test_led_engine(void)
     led_set_override(SCENE_NO_COMM, 5700);        /* bez komunikace svítí všech 9 pater */
     led_render(f, 5700);
     for (int i = 0; i < 9; ++i) CHECK(f[i].b > 0);
+    int fullb = 0;
+    for (int i = 0; i < 9; ++i) fullb += f[i].b == 255;
+    CHECK(fullb >= 2);                            /* maják bez stropu jasu */
     led_set_override(0xFF, 5800);
     c.role = ROLE_STRIP;                          /* pásek parametr ignoruje */
     led_set_scene(SCENE_RUN, 255, false, 6000);
     led_render(f, 6000);
     CHECK_EQ(f[0].g, 255);
+
+    /* proudový strop: 50 px RGB bílé se ztlumí pod rozpočet, 9 px ne */
+    c.pixel_count = 50;
+    c.max_brightness = 255;
+    led_set_scene(14, 255, false, 7000);
+    led_render(f, 7000);
+    uint32_t sum = 0;
+    for (int i = 0; i < 50; ++i) sum += f[i].r + f[i].g + f[i].b + f[i].w;
+    CHECK(sum <= LED_POWER_BUDGET);
+    CHECK(f[0].r > 200);
+    c.pixel_count = 9;
+    led_render(f, 7020);
+    CHECK_EQ(f[0].r, 255);
 }
 
 static void test_ws_encode(void)

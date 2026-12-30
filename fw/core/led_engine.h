@@ -6,6 +6,12 @@
 #include "config.h"
 
 #define LED_MAX_PIXELS 150u
+/*
+ * Proudový strop snímku: součet všech kanálů (0..255) přes všechny pixely.
+ * Nad ním se celý snímek úměrně ztlumí. 32000 = 50 px plné RGBW bílé na 63 %
+ * (dřívější strop 160), krátký maják (9 pater) tak svítí vždy na plno.
+ */
+#define LED_POWER_BUDGET 32000u
 
 typedef struct { uint8_t r, g, b, w; } px_t;
 

@@ -101,6 +101,67 @@ uint8_t led_current_scene(void)
     return led.override != 0xFF ? led.override : led.scene;
 }
 
+/* Bez komunikace: 3 efekty x 3 barvy, střídání po period_ms (výchozí 6 s). */
+static px_t show_pixel(uint16_t i, uint32_t len, uint32_t t, uint32_t slot)
+{
+    static const uint32_t palette[3] = {
+        RGBW(150, 0, 255, 0),     /* fialová */
+        RGBW(255, 0, 170, 0),     /* purpurová */
+        RGBW(110, 0, 255, 110),   /* levandulová */
+    };
+    if (len < 3u) {
+        len = 3u;
+    }
+    uint32_t cycle = t / slot, tt = t % slot;
+    unsigned effect = cycle % 3u;
+    px_t col = led_color(palette[(cycle + cycle / 3u) % 3u]);
+    uint32_t seg = i % len;
+    uint8_t lvl = 14;                                   /* podklad ~5 % */
+    if (effect == 0) {
+        /* stoupající vlna, čelo 2 patra */
+        uint32_t pos = (tt * len / 1500u) % len;
+        uint32_t d = (pos + len - seg) % len;
+        static const uint8_t tail[4] = { 255, 255, 90, 35 };
+        if (d < 4u) {
+            lvl = tail[d];
+        }
+    } else if (effect == 1) {
+        /* dvojice pater jezdí nahoru a dolů */
+        uint32_t span = len - 2u;
+        uint32_t step = (tt * 2u * span / 2000u) % (2u * span);
+        uint32_t p0 = step <= span ? step : 2u * span - step;
+        if (seg == p0 || seg == p0 + 1u) {
+            lvl = 255;
+        } else if (seg + 1u == p0 || seg == p0 + 2u) {
+            lvl = 50;
+        }
+    } else {
+        /* plnění zdola nahoru a zpět, vždy aspoň 2 patra */
+        uint32_t m = len - 2u;
+        uint32_t st = (tt * 2u * m / 3000u) % (2u * m);
+        uint32_t cnt = 2u + (st <= m ? st : 2u * m - st);
+        if (seg < cnt) {
+            lvl = 255;
+        }
+    }
+    return led_scale(col, lvl);
+}
+
+static void power_limit(px_t *out, uint16_t n)
+{
+    uint32_t sum = 0;
+    for (uint16_t i = 0; i < n; ++i) {
+        sum += (uint32_t)out[i].r + out[i].g + out[i].b + out[i].w;
+    }
+    if (sum <= LED_POWER_BUDGET) {
+        return;
+    }
+    uint8_t k = (uint8_t)(LED_POWER_BUDGET * 255u / sum);
+    for (uint16_t i = 0; i < n; ++i) {
+        out[i] = led_scale(out[i], k);
+    }
+}
+
 uint16_t led_render(px_t *out, uint32_t now)
 {
     const nr_config_t *c = led.cfg;
@@ -176,10 +237,14 @@ uint16_t led_render(px_t *out, uint32_t now)
             p = d < 3u ? led_mix(c2, c1, tail[d]) : c2;
             break;
         }
+        case ANIM_SHOW:
+            p = show_pixel(i, s->param ? s->param : 9u, t, period);
+            break;
         default:
             break;
         }
         out[i] = led_scale(p, k);
     }
+    power_limit(out - base, total);
     return total;
 }
