@@ -14,6 +14,13 @@ void hw_clock_init(void)
     FLASH->ACR = (FLASH->ACR & ~FLASH_ACR_LATENCY) | FLASH_ACR_LATENCY_1 | FLASH_ACR_PRFTEN | FLASH_ACR_ICEN;
     while ((FLASH->ACR & FLASH_ACR_LATENCY) != FLASH_ACR_LATENCY_1) {
     }
+    /* nejdřív zpět na HSI16: PLL nejde vypnout, dokud z něj běží jádro */
+    RCC->CR |= RCC_CR_HSION;
+    while (!(RCC->CR & RCC_CR_HSIRDY)) {
+    }
+    RCC->CFGR &= ~RCC_CFGR_SW;
+    while ((RCC->CFGR & RCC_CFGR_SWS) != 0u) {
+    }
     /* PLL: HSI16 /1 *8 = 128 MHz VCO, R /2 = 64 MHz */
     RCC->CR &= ~RCC_CR_PLLON;
     while (RCC->CR & RCC_CR_PLLRDY) {
@@ -111,6 +118,10 @@ void hw_enable_boot_pin(void)
     }
     if ((optr & FLASH_OPTR_RDP) != 0xAAu) {
         return;                 /* při aktivní ochraně čtení nic neměnit */
+    }
+    if (RCC->CSR & RCC_CSR_OBLRSTF) {
+        RCC->CSR |= RCC_CSR_RMVF;
+        return;                 /* zápis už proběhl a nevzal se: nezacyklit resety */
     }
     __disable_irq();
     while (FLASH->SR & FLASH_SR_BSY1) {

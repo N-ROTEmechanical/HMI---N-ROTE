@@ -13,6 +13,17 @@ void fdcan_isr(void) __attribute__((weak, alias("Default_Handler")));
 
 void Reset_Handler(void)
 {
+    /*
+     * Spuštěno skokem ze zavaděče (dfu-util :leave) místo resetu: na adrese 0
+     * zůstává namapovaná systémová paměť (přerušení by šla do ROM) a hodiny
+     * nastavené zavaděčem. Udělat čistý reset, po něm se startuje z flash.
+     */
+    RCC->APBENR2 |= RCC_APBENR2_SYSCFGEN;
+    (void)RCC->APBENR2;
+    if ((SYSCFG->CFGR1 & SYSCFG_CFGR1_MEM_MODE) != 0u) {
+        NVIC_SystemReset();
+    }
+    SCB->VTOR = 0x08000000u;
     uint32_t *src = &_sidata;
     for (uint32_t *dst = &_sdata; dst < &_edata;) {
         *dst++ = *src++;
