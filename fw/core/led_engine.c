@@ -112,7 +112,12 @@ uint16_t led_render(px_t *out, uint32_t now)
     const nr_scene_t *s = &c->scenes[scene < NR_SCENES ? scene : 0];
     px_t c1 = led_color(s->color1), c2 = led_color(s->color2);
     uint32_t period = s->period_ms ? s->period_ms : 1000u;
-    /* Před prvním SYNCem po změně scény drží animace svou počáteční fázi. */
+    /* Před prvním SYNCem po změně scény drží animace svou počáteční fázi.
+     * Když SYNC přestane chodit (výpadek reTerminalu), začne hned. */
+    if (led.start_on_sync && !sync_fresh(now)) {
+        led.start_on_sync = false;
+        led.start = now;
+    }
     uint32_t t = led.start_on_sync ? 0 : now - led.start;
     uint32_t phase = t % period;
 

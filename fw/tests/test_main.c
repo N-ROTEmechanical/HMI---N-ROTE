@@ -257,7 +257,8 @@ static void test_led_engine(void)
     CHECK_EQ(led_current_scene(), SCENE_NO_COMM);
     led_render(f, 2100);                           /* fialová svítí první půl sekundy */
     CHECK(f[0].r == 160 && f[0].b == 255 && f[0].g == 0 && f[0].w == 0);
-    led_render(f, 2600);
+    led_render(f, 2200);                           /* SYNC už nechodí (>1 s) -> start */
+    led_render(f, 2800);                           /* 600 ms po startu = zhasnuto */
     CHECK(f[0].r == 0 && f[0].b == 0);
     led_set_override(0xFF, 2001);
     CHECK_EQ(led_current_scene(), SCENE_ESTOP);
