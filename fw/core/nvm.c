@@ -29,11 +29,18 @@ static int newest(bool any)
 
 bool nvm_load(nr_config_t *c)
 {
-    int p = newest(false);
+    int p = newest(true);
     if (p < 0) {
         return false;
     }
-    memcpy(c, page_cfg((unsigned)p), sizeof *c);
+    const nr_config_t *f = page_cfg((unsigned)p);
+    /* verze 2 se převede (config_upgrade), jiné neznámé verze ne */
+    if (!(f->version == NR_CONFIG_VERSION && f->size == sizeof *c)
+        && !(f->version == 2u && f->size < sizeof *c)) {
+        return false;
+    }
+    memset(c, 0, sizeof *c);
+    memcpy(c, f, f->size);
     return true;
 }
 

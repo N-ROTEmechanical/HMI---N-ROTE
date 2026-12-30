@@ -22,6 +22,10 @@ void led_set_scene(uint8_t scene, uint8_t brightness, bool restart, uint32_t now
 void led_set_override(uint8_t scene, uint32_t now);
 void led_on_sync(uint32_t now);
 uint8_t led_current_scene(void);
+/* Náhled scény z editoru přes vše kromě identifikace, 0xFF = konec. Po timeout_s
+ * od posledního nastavení sám skončí (0 = bez limitu). */
+void led_set_preview(uint8_t scene, uint16_t timeout_s, uint32_t now);
+uint8_t led_preview(void);
 /* Spočítá snímek do out[0..n-1], vrací počet pixelů. */
 uint16_t led_render(px_t *out, uint32_t now);
 

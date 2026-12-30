@@ -121,3 +121,13 @@ uint32_t app_od_status(uint8_t sub, uint32_t *value, uint8_t *size)
     default: return SDO_ABORT_NO_SUB;
     }
 }
+
+void app_preview(uint8_t scene, uint16_t timeout_s, uint32_t now)
+{
+    led_set_preview(scene, timeout_s, now);
+}
+
+uint8_t app_preview_scene(void)
+{
+    return led_preview();
+}

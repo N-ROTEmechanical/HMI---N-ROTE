@@ -11,6 +11,7 @@
 
 nr_config_t g_cfg;
 static uint32_t boot_ms;
+static uint16_t preview_timeout_s = 120;
 static uint32_t update_at;
 static bool update_requested;
 static bool rate_checked;
@@ -155,6 +156,11 @@ uint32_t co_hook_od_read(uint16_t index, uint8_t sub, uint32_t *value, uint8_t *
     if (index == 0x2002) {
         return app_od_status(sub, value, size);
     }
+    if (index == 0x2400) {                      /* editor efektů */
+        *size = sub == 2 ? 2 : 1;
+        *value = sub == 1 ? app_preview_scene() : sub == 2 ? preview_timeout_s : 0u;
+        return 0;
+    }
     if (index == 0x1F51 || index == 0x1F56) {   /* CiA 302: řízení programu, CRC programu */
         *size = 1;
         *value = 1;                             /* 1F51:01 = 1: běží aplikace */
@@ -180,6 +186,33 @@ uint32_t co_hook_od_write(uint16_t index, uint8_t sub, uint32_t value, uint8_t s
     if (index == 0x2F00 && sub == 0) {
         app_identify((uint16_t)value, hw_now());
         return 0;
+    }
+    if (index == 0x2400) {
+        uint32_t now = hw_now();
+        switch (sub) {
+        case 1:
+            if (value >= NR_SCENES && value != 0xFF) return SDO_ABORT_RANGE;
+            app_preview((uint8_t)value, preview_timeout_s, now);
+            return 0;
+        case 2:
+            preview_timeout_s = (uint16_t)value;
+            if (app_preview_scene() != 0xFF) {
+                app_preview(app_preview_scene(), preview_timeout_s, now);
+            }
+            return 0;
+        case 3: {
+            if (value != 1) return SDO_ABORT_RANGE;
+            uint8_t node = g_cfg.node_id, br = g_cfg.bitrate;   /* adresa a rychlost zůstávají */
+            if (!nvm_load(&g_cfg)) {
+                config_defaults(&g_cfg, app_product);
+            }
+            g_cfg.node_id = node;
+            g_cfg.bitrate = br;
+            config_upgrade(&g_cfg, app_product);
+            return 0;
+        }
+        default: return SDO_ABORT_READONLY;
+        }
     }
     if (index == 0x1F51 && sub == 1) {
         if (value != 0) return SDO_ABORT_RANGE;

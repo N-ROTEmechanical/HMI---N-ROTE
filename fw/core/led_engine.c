@@ -12,6 +12,10 @@ static struct {
     bool start_on_sync;       /* čeká na SYNC, aby všechny moduly běžely ve fázi */
     uint32_t last_sync;
     bool sync_seen;
+    uint8_t preview;          /* náhled z editoru, 0xFF = žádný */
+    uint16_t preview_timeout; /* s, 0 = bez limitu */
+    uint32_t preview_start;
+    uint32_t preview_last;    /* poslední zápis náhledu (limit běží od něj) */
 } led;
 
 px_t led_color(uint32_t c)
@@ -44,6 +48,7 @@ void led_init(const nr_config_t *cfg, uint32_t now)
     led.scene = SCENE_OFF;
     led.brightness = 255;
     led.override = 0xFF;
+    led.preview = 0xFF;
     led.start = now;
     led.start_on_sync = false;
     led.sync_seen = false;
@@ -228,36 +233,23 @@ static void power_limit(px_t *out, uint16_t n)
     }
 }
 
-uint16_t led_render(px_t *out, uint32_t now)
+/* Jedna scéna do out[0..n-1], bez jasu z RPDO a stropu. */
+static void render_scene(unsigned scene, px_t *out, uint16_t n, uint32_t t)
 {
     const nr_config_t *c = led.cfg;
-    uint16_t n = c->pixel_count;
-    if (n > LED_MAX_PIXELS) {
-        n = LED_MAX_PIXELS;
-    }
-    uint8_t scene = led_current_scene();
-    const nr_scene_t *s = &c->scenes[scene < NR_SCENES ? scene : 0];
+    const nr_scene_t *s = config_scene_c(c, scene < NR_SCENES ? scene : 0u);
     px_t c1 = led_color(s->color1), c2 = led_color(s->color2);
     uint32_t period = s->period_ms ? s->period_ms : 1000u;
-    /* Před prvním SYNCem po změně scény drží animace svou počáteční fázi.
-     * Když SYNC přestane chodit (výpadek reTerminalu), začne hned. */
-    if (led.start_on_sync && !sync_fresh(now)) {
-        led.start_on_sync = false;
-        led.start = now;
-    }
-    uint32_t t = led.start_on_sync ? 0 : now - led.start;
     uint32_t phase = t % period;
 
-    /* jas: z RPDO (jen pro normální scénu) a strop z konfigurace */
-    uint8_t bright = led.override != 0xFF ? 255 : led.brightness;
-    uint8_t k = (uint8_t)((bright * c->max_brightness + 127u) / 255u);
-
-    /* Maják: scéna jen v horních lit_pixels (nejvyšší index = horní patro), zbytek zhasnutý. */
-    uint16_t total = n, base = 0;
-    /* Přepsání (bez komunikace, identifikace) běží vždy přes celý maják. */
-    if (led.override == 0xFF && c->role == ROLE_BEACON && c->lit_pixels && c->lit_pixels < n) {
-        base = (uint16_t)(n - c->lit_pixels);
-        n = c->lit_pixels;
+    if (s->anim == ANIM_FX) {
+        uint32_t buf[LED_MAX_PIXELS];
+        uint8_t m = (uint8_t)(n > 255u ? 255u : n);
+        fx_render(&c->fx[scene < NR_SCENES ? scene : 0u], t, m, buf);
+        for (uint16_t i = 0; i < n; ++i) {
+            out[i] = i < m ? led_color(buf[i]) : (px_t){ 0, 0, 0, 0 };
+        }
+        return;
     }
     uint8_t show_lv[SHOW_MAX_LEN];
     uint32_t show_len = s->param ? s->param : 9u;
@@ -266,12 +258,6 @@ uint16_t led_render(px_t *out, uint32_t now)
     if (s->anim == ANIM_SHOW) {
         show_col = show_frame(show_lv, show_len, t, period);
     }
-    px_t off = { 0, 0, 0, 0 };
-    for (uint16_t i = 0; i < base; ++i) {
-        out[i] = off;
-    }
-    out += base;
-
     for (uint16_t i = 0; i < n; ++i) {
         px_t p = { 0, 0, 0, 0 };
         switch (s->anim) {
@@ -316,8 +302,107 @@ uint16_t led_render(px_t *out, uint32_t now)
         default:
             break;
         }
-        out[i] = led_scale(p, k);
+        out[i] = p;
     }
-    power_limit(out - base, total);
+}
+
+/* Bez komunikace s maskou: scény z masky se střídají po show_slot_ms s prolnutím. */
+static void render_rotation(px_t *out, uint16_t n, uint32_t t)
+{
+    const nr_config_t *c = led.cfg;
+    uint8_t list[NR_SCENES];
+    unsigned cnt = 0;
+    for (unsigned i = 0; i < NR_SCENES; ++i) {
+        if (c->show_mask & (1u << i)) {
+            list[cnt++] = (uint8_t)i;
+        }
+    }
+    uint32_t slot = c->show_slot_ms < 500u ? 500u : c->show_slot_ms;
+    uint32_t k = t / slot, tt = t % slot;
+    render_scene(list[k % cnt], out, n, tt);
+    uint32_t xf = slot > SHOW_XFADE ? SHOW_XFADE : slot / 2u;
+    if (cnt > 1u && tt > slot - xf) {
+        static px_t next[LED_MAX_PIXELS];
+        uint32_t into = tt - (slot - xf);
+        render_scene(list[(k + 1u) % cnt], next, n, into);   /* další začíná od své fáze 0 */
+        uint8_t a = (uint8_t)(smooth256(into * 256u / xf) > 255u ? 255u : smooth256(into * 256u / xf));
+        for (uint16_t i = 0; i < n; ++i) {
+            out[i] = led_mix(out[i], next[i], a);
+        }
+    }
+}
+
+void led_set_preview(uint8_t scene, uint16_t timeout_s, uint32_t now)
+{
+    if (scene >= NR_SCENES) {
+        led.preview = 0xFF;
+        return;
+    }
+    if (scene != led.preview) {
+        led.preview_start = now;
+    }
+    led.preview = scene;
+    led.preview_timeout = timeout_s;
+    led.preview_last = now;
+}
+
+uint8_t led_preview(void)
+{
+    return led.preview;
+}
+
+uint16_t led_render(px_t *out, uint32_t now)
+{
+    const nr_config_t *c = led.cfg;
+    uint16_t n = c->pixel_count;
+    if (n > LED_MAX_PIXELS) {
+        n = LED_MAX_PIXELS;
+    }
+    /* Před prvním SYNCem po změně scény drží animace svou počáteční fázi.
+     * Když SYNC přestane chodit (výpadek reTerminalu), začne hned. */
+    if (led.start_on_sync && !sync_fresh(now)) {
+        led.start_on_sync = false;
+        led.start = now;
+    }
+    uint32_t t = led.start_on_sync ? 0 : now - led.start;
+
+    if (led.preview != 0xFF && led.preview_timeout
+        && now - led.preview_last >= (uint32_t)led.preview_timeout * 1000u) {
+        led.preview = 0xFF;
+    }
+    /* priorita: identifikace > náhled z editoru > bez komunikace > stav stroje */
+    bool identify = led.override == SCENE_IDENTIFY;
+    bool preview = !identify && led.preview != 0xFF;
+    uint8_t scene = preview ? led.preview : led_current_scene();
+    bool lost = !preview && led.override != 0xFF && !identify;
+    bool full_height = identify || lost
+        || (preview && (led.preview == c->lost_scene || (c->show_mask >> led.preview) & 1u));
+    if (preview) {
+        t = now - led.preview_start;
+    }
+
+    /* jas: z RPDO jen pro normální scénu, strop z konfigurace */
+    uint8_t bright = (led.override != 0xFF || preview) ? 255 : led.brightness;
+    uint8_t k = (uint8_t)((bright * c->max_brightness + 127u) / 255u);
+
+    /* Maják: stav stroje jen v horních lit_pixels (nejvyšší index = horní patro). */
+    uint16_t total = n, base = 0;
+    if (!full_height && c->role == ROLE_BEACON && c->lit_pixels && c->lit_pixels < n) {
+        base = (uint16_t)(n - c->lit_pixels);
+        n = c->lit_pixels;
+    }
+    px_t off = { 0, 0, 0, 0 };
+    for (uint16_t i = 0; i < base; ++i) {
+        out[i] = off;
+    }
+    if (lost && scene == c->lost_scene && c->show_mask) {
+        render_rotation(out + base, n, t);
+    } else {
+        render_scene(scene, out + base, n, t);
+    }
+    for (uint16_t i = 0; i < n; ++i) {
+        out[base + i] = led_scale(out[base + i], k);
+    }
+    power_limit(out, total);
     return total;
 }

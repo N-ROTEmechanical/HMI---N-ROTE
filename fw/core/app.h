@@ -17,5 +17,8 @@ void app_identify(uint16_t seconds, uint32_t now);
 void app_shutdown(void);
 /* 0x2002: živý stav aplikace (jen čtení) */
 uint32_t app_od_status(uint8_t sub, uint32_t *value, uint8_t *size);
+/* 2400:01 náhled scény z editoru (0xFF = konec); moduly bez LED nic nedělají. */
+void app_preview(uint8_t scene, uint16_t timeout_s, uint32_t now);
+uint8_t app_preview_scene(void);
 
 #endif

@@ -23,7 +23,7 @@ CORE := core/startup.c core/main.c core/hw.c core/fdcan.c core/rate_scan.c core/
         core/crc.c core/nvm.c core/flash.c
 BOOT := core/startup.c core/hw.c core/fdcan.c core/rate_scan.c core/config.c core/crc.c core/nvm.c core/flash.c \
         boot/boot_main.c boot/boot_proto.c boot/image.c
-LED  := core/led_engine.c core/ws2812.c core/ws2812_encode.c
+LED  := core/fx.c core/led_engine.c core/ws2812.c core/ws2812_encode.c
 
 SRC_light  := $(CORE) $(LED) apps/light/app_light.c
 SRC_button := $(CORE) apps/button/app_button.c apps/button/button_logic.c
@@ -90,7 +90,7 @@ flash-%: build/nrote-%.bin
 swd-%: build/nrote-%.hex
 	$(PROGRAMMER) -c port=SWD -w $< -v -rst
 
-TEST_SRC := tests/test_main.c core/canopen.c core/config.c core/crc.c core/led_engine.c \
+TEST_SRC := tests/test_main.c core/canopen.c core/config.c core/crc.c core/led_engine.c core/fx.c \
             core/ws2812_encode.c apps/button/button_logic.c apps/touch/touch_logic.c \
             apps/touch/cy8_config.c tests/test_boot.c core/rate_scan.c boot/boot_proto.c boot/image.c client/nrote_fw_client.c
 test: $(TEST_SRC) $(HDRS) tests/test.h

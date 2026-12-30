@@ -25,7 +25,35 @@ static const nr_scene_t default_scenes[NR_SCENES] = {
     [13]              = { RGBW(0, 255, 255, 0), 0, 1000, ANIM_SOLID, 0 },
     [14]              = { RGBW(255, 255, 255, 0), 0, 1000, ANIM_SOLID, 0 },
     [15]              = { RGBW(255, 0, 0, 0), RGBW(0, 0, 255, 0), 1000, ANIM_ALTERNATE, 0 },
+    /* 16–31: volné pro vlastní efekty, výchozí fialová vlna */
+    [16 ... 31]       = { RGBW(150, 0, 255, 0), RGBW(15, 0, 25, 0), 1500, ANIM_WAVE, 9 },
 };
+
+/* výchozí popis efektu z editoru: fialová vlna, 2 patra naplno */
+static const nr_fx_t default_fx = {
+    .type = FX_RUN, .dir = 0, .width = 2, .smooth = 60, .bright = 100, .base = 5, .colors = 1,
+    .period = 1500, .uses = 0, .color = { RGBW(150, 0, 255, 0), 0, 0 },
+};
+
+static void default_scenes_hi(nr_config_t *c)
+{
+    memcpy(c->scenes_hi, &default_scenes[NR_SCENES_LO], sizeof c->scenes_hi);
+    for (unsigned i = 0; i < NR_SCENES; ++i) {
+        c->fx[i] = default_fx;
+    }
+    c->show_mask = 0;
+    c->show_slot_ms = 6000;
+}
+
+void config_default_scene(nr_config_t *c, uint8_t product, unsigned n)
+{
+    (void)product;
+    if (n >= NR_SCENES) {
+        return;
+    }
+    *config_scene(c, n) = default_scenes[n];
+    c->fx[n] = default_fx;
+}
 
 void config_defaults(nr_config_t *c, uint8_t product)
 {
@@ -38,7 +66,8 @@ void config_defaults(nr_config_t *c, uint8_t product)
     c->hb_producer_ms = 250;
     c->hb_consumer = (1u << 16) | 750u;   /* reTerminal = node 1, timeout 750 ms */
 
-    memcpy(c->scenes, default_scenes, sizeof default_scenes);
+    memcpy(c->scenes, default_scenes, sizeof c->scenes);
+    default_scenes_hi(c);
     c->lost_scene = SCENE_NO_COMM;
     c->max_brightness = 255;
 
@@ -102,6 +131,12 @@ int config_raw_valid(const void *p)
 
 void config_upgrade(nr_config_t *c, uint8_t product)
 {
+    if (c->version == 2u) {
+        /* v2 končila parametry touch + CRC; nové položky jsou za nimi */
+        default_scenes_hi(c);
+        c->version = NR_CONFIG_VERSION;
+        c->size = (uint16_t)sizeof *c;
+    }
     if (c->bitrate != BITRATE_1000K && c->bitrate != BITRATE_500K
         && c->bitrate != BITRATE_250K && c->bitrate != BITRATE_125K) {
         c->bitrate = BITRATE_500K;

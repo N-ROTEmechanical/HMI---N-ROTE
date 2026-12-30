@@ -2,12 +2,13 @@
 #ifndef NR_CONFIG_H
 #define NR_CONFIG_H
 #include <stdint.h>
+#include "fx.h"
 
 #define NR_VENDOR_ID        0x4E524F54u   /* "NROT" */
 #define FW_VERSION_MAJOR    0u
 #define FW_VERSION_MINOR    1u
 #define NR_CONFIG_MAGIC     0x4E52434Fu   /* "NRCO" */
-#define NR_CONFIG_VERSION   2u
+#define NR_CONFIG_VERSION   3u   /* 3: 32 scén, popis efektu z editoru, střídání bez komunikace */
 #define RGBW(r, g, b, w) (((uint32_t)(r) << 24) | ((uint32_t)(g) << 16) | ((uint32_t)(b) << 8) | (uint32_t)(w))
 
 enum { PRODUCT_LIGHT = 1, PRODUCT_BUTTON = 2, PRODUCT_TOUCH = 3 };
@@ -18,7 +19,8 @@ enum { PIXEL_RGB = 0, PIXEL_RGBW = 1 };
 enum { BITRATE_1000K = 0, BITRATE_800K = 1, BITRATE_500K = 2, BITRATE_250K = 3, BITRATE_125K = 4 };
 
 #define NODE_ID_UNCONFIGURED 0xFFu
-#define NR_SCENES           16u
+#define NR_SCENES           32u
+#define NR_SCENES_LO        16u   /* scény 0–15 na původním místě (v2) */
 
 /* Světelné scény podle stavu stroje (kontrakt s reTerminalem). */
 enum {
@@ -39,8 +41,13 @@ enum {
                             (výchozí 9 = jedno patro majáku), funguje na libovolné délce */
     ANIM_SHOW = 7,       /* bez komunikace: střídá efekty a barvy (fialová, purpurová,
                             levandulová) po 6 s, vždy aspoň 2 patra na plný jas; param = patra */
-    ANIM_COUNT
+    ANIM_COUNT,
+    ANIM_FX = 10,        /* efekt z editoru, popis v cfg->fx[n] (fx.c) */
 };
+
+/* Popis efektu z editoru (24 B, little endian), společný s panelem: fx.h / fx.c. */
+typedef fx_t nr_fx_t;
+_Static_assert(sizeof(nr_fx_t) == 24, "nr_fx_t musí mít 24 B");
 
 typedef struct {
     uint32_t color1;     /* 0xRRGGBBWW */
@@ -76,7 +83,7 @@ typedef struct {
     uint8_t lost_scene;         /* scéna při ztrátě komunikace */
     uint8_t lit_pixels;         /* maják: svítí jen horních N pixelů (0 = všechny) */
     uint8_t reserved0[3];
-    nr_scene_t scenes[NR_SCENES];
+    nr_scene_t scenes[NR_SCENES_LO];
 
     /* CAN-button */
     uint8_t debounce_ms;
@@ -93,10 +100,28 @@ typedef struct {
     uint8_t led_offset;         /* index LED na 12 h */
     uint16_t tap_max_ms;        /* max. délka ťuknutí na střed */
 
+    /* od verze 3 */
+    nr_scene_t scenes_hi[NR_SCENES - NR_SCENES_LO];   /* scény 16–31 */
+    nr_fx_t fx[NR_SCENES];      /* popis efektu pro scény s anim = ANIM_FX */
+    uint32_t show_mask;         /* 2400:05 střídání scén bez komunikace (0 = lost_scene) */
+    uint16_t show_slot_ms;      /* 2400:06 doba jednoho efektu */
+    uint16_t reserved1;
+
     uint32_t crc;               /* CRC32 všech předchozích bajtů */
 } nr_config_t;
 
+static inline nr_scene_t *config_scene(nr_config_t *c, unsigned n)
+{
+    return n < NR_SCENES_LO ? &c->scenes[n] : &c->scenes_hi[(n - NR_SCENES_LO) % (NR_SCENES - NR_SCENES_LO)];
+}
+static inline const nr_scene_t *config_scene_c(const nr_config_t *c, unsigned n)
+{
+    return n < NR_SCENES_LO ? &c->scenes[n] : &c->scenes_hi[(n - NR_SCENES_LO) % (NR_SCENES - NR_SCENES_LO)];
+}
+
 void config_defaults(nr_config_t *c, uint8_t product);
+/* Vrátí scénu n (i popis efektu) na výchozí. */
+void config_default_scene(nr_config_t *c, uint8_t product, unsigned n);
 uint32_t config_crc(const nr_config_t *c);
 int config_valid(const nr_config_t *c);
 /* Platná konfigurace libovolné verze (čte až 2 kB od adresy c). */

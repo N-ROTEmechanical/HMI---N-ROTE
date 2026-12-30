@@ -71,6 +71,7 @@ uint8_t co_node_id(void);
 uint8_t co_nmt_state(void);
 uint8_t co_lss_state(void);
 bool co_master_alive(void);
+bool co_config_dirty(void);           /* 2400:04 */
 bool co_comm_ok(void);            /* operational + heartbeat reTerminalu + sběrnice OK */
 uint32_t co_sync_count(void);
 uint8_t co_error_register(void);

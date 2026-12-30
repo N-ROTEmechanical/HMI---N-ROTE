@@ -105,11 +105,21 @@ Hodnoty se mění v RAM a platí hned. Trvale se uloží zápisem `0x65766173` (
 | 2000:07 | u8 | rw | maják: počet svítících pixelů odshora, 0 = všechny (výchozí). Scéna i animace se kreslí jen do horních N pixelů (nejvyšší index = horní patro), zbytek zhasnutý. Pásek a prstenec ho ignorují. |
 | 2001:01–07 | | ro | diagnostika: provoz s, TEC, REC, počet bus-off, přetečení RX fronty, verze FW, číslo sestavení |
 | 2002:xx | | ro | živý stav aplikace (light: scéna, jas; button: vstupy, režimy lamp, ARM; touch: úhel, příznaky, stav čipu, chyby I2C, surové čítače segmentů 5–12) |
-| 2100+n:01 | u32 | rw | scéna n: barva 1 `0xRRGGBBWW` |
+| 2100+n:01 | u32 | rw | scéna n (0–31): barva 1 `0xRRGGBBWW` |
 | 2100+n:02 | u32 | rw | scéna n: barva 2 (pozadí / druhá barva) |
-| 2100+n:03 | u8 | rw | animace: 0 vyp, 1 svítí, 2 dýchá, 3 bliká, 4 běžící světlo, 5 střídání polovin, 6 stoupající vlna opakovaná po param px |
+| 2100+n:03 | u8 | rw | animace: 0 vyp, 1 svítí, 2 dýchá, 3 bliká, 4 běžící světlo, 5 střídání polovin, 6 stoupající vlna opakovaná po param px, 7 přehlídka (bez komunikace), 10 efekt z editoru (popis v :10–:15) |
 | 2100+n:04 | u16 | rw | perioda ms (50–60000) |
-| 2100+n:05 | u8 | rw | parametr: střída % u blikání, šířka px u běžícího světla |
+| 2100+n:05 | u8 | rw | parametr: střída % u blikání, šířka px u běžícího světla, opakování u vlny |
+| 2100+n:06 | u8 | wo | 1 = vrátit scénu n (i popis efektu) na výchozí, v RAM |
+| 2100+n:10–15 | u32 | rw | popis efektu z editoru, 24 B little endian ve 6 slovech (`fx_t` v core/fx.h: typ, směr, šířka, plynulost %, jas %, podklad %, počet barev, rezerva, perioda ms, uses, barva[3]). Zápis :15 převezme celý popis najednou a nastaví :03 = 10. Výpočet `fx_render` je společný s panelem. |
+| 2400:01 | u8 | rw | editor: náhled scény 0–31 přes vše kromě identifikace, 0xFF = konec |
+| 2400:02 | u16 | rw | limit náhledu v s od posledního zápisu :01 (výchozí 120, 0 = bez limitu) |
+| 2400:03 | u8 | wo | 1 = zahodit neuložené změny (načíst z flash, adresa a rychlost zůstanou) |
+| 2400:04 | u8 | ro | 1 = neuložené změny konfigurace |
+| 2400:05 | u32 | rw | maska scén 0–31 střídaných bez komunikace (0 = platí 2000:06) |
+| 2400:06 | u16 | rw | doba jednoho efektu při střídání ms (500–60000, výchozí 6000), prolnutí 1,5 s |
+
+Scény: 0 vyp, 1–10 stavy stroje, 11 bez komunikace, 12 identifikace, 13–31 volné pro vlastní efekty (13–15 jen ukázky). Zápisy SDO mění jen RAM; do flash se zapisuje až 1010:01 "save" (náhled flash neopotřebovává).
 | 2200:01–04 | | rw | button: odrušení ms, práh držení ms, strop jasu lamp %, perioda TPDO ms |
 | 2300:01–08 | | rw | touch: práh dotyku, kroků na otáčku, zvýraznění LED pod prstem, LED proti směru hodin, index LED na 12 h, perioda TPDO, min. rozestup TPDO, max. délka ťuknutí |
 | 2F00:00 | u16 | wo | identifikace: modul N sekund bliká scénou 12 (tlačítka blikají kontrolkami) |

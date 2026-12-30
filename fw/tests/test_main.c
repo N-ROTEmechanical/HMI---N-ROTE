@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include <stdlib.h>
 /* Testy logiky firmware na PC: CANopen/LSS/SDO, LED engine, tlačítka, dotyk, CY8 konfigurace. */
 #include <string.h>
@@ -189,6 +190,138 @@ static void test_sdo(void)
 
     sdo(0x40, 0x2200, 1, 0, 308);              /* objekt tlačítek na majáku neexistuje */
     CHECK_EQ(resp_u32(), SDO_ABORT_NO_OBJECT);
+
+    /* editor: po uložení nic neuloženého, zápis scény = neuložená změna */
+    sdo(0x40, 0x2400, 4, 0, 309);
+    CHECK_EQ(sent[0].d[4], 0);
+    /* popis efektu scény 20 (24 B v šesti u32, :15 převezme najednou) */
+    nr_fx_t f = { FX_BOUNCE, 1, 3, 40, 80, 10, 2, 0, 2000, 0x1234, { 0x11223344u, 0x55667788u, 0 } };
+    uint32_t w[6];
+    memcpy(w, &f, sizeof f);
+    for (int i = 0; i < 5; ++i) {
+        sdo(0x23, 0x2114, (uint8_t)(0x10 + i), w[i], 310);
+        CHECK_EQ(sent[0].d[0], 0x60);
+    }
+    CHECK(config_scene(&cfg, 20)->anim != ANIM_FX);   /* zatím nepřevzato */
+    sdo(0x23, 0x2114, 0x15, w[5], 311);
+    CHECK_EQ(sent[0].d[0], 0x60);
+    CHECK_EQ(config_scene(&cfg, 20)->anim, ANIM_FX);
+    CHECK(memcmp(&cfg.fx[20], &f, sizeof f) == 0);
+    sdo(0x40, 0x2114, 0x13, 0, 312);
+    CHECK_EQ(resp_u32(), w[3]);
+    sdo(0x40, 0x2400, 4, 0, 313);
+    CHECK_EQ(sent[0].d[4], 1);
+    /* neplatný typ efektu */
+    w[0] = (w[0] & ~0xFFu) | 99u;
+    sdo(0x23, 0x2114, 0x10, w[0], 314);
+    sdo(0x23, 0x2114, 0x15, w[5], 315);
+    CHECK_EQ(resp_u32(), SDO_ABORT_RANGE);
+    /* střídání bez komunikace */
+    sdo(0x23, 0x2400, 5, (1u << 11) | (1u << 20), 316);
+    CHECK_EQ(cfg.show_mask, (1u << 11) | (1u << 20));
+    sdo(0x2B, 0x2400, 6, 100, 317);
+    CHECK_EQ(resp_u32(), SDO_ABORT_RANGE);
+    sdo(0x2B, 0x2400, 6, 4000, 318);
+    CHECK_EQ(cfg.show_slot_ms, 4000);
+    /* scéna 31 existuje, 32 ne; obnova výchozí scény */
+    sdo(0x23, 0x211F, 1, 0xABCDEF00u, 319);
+    CHECK_EQ(config_scene(&cfg, 31)->color1, 0xABCDEF00u);
+    sdo(0x2F, 0x211F, 6, 1, 320);
+    CHECK(config_scene(&cfg, 31)->color1 != 0xABCDEF00u);
+    sdo(0x40, 0x2120, 1, 0, 321);
+    CHECK_EQ(resp_u32(), SDO_ABORT_NO_OBJECT);
+    sdo(0x23, 0x1010, 1, 0x65766173u, 322);
+    sdo(0x40, 0x2400, 4, 0, 323);
+    CHECK_EQ(sent[0].d[4], 0);
+    cfg.show_mask = 0;
+}
+
+static void test_config_v2_upgrade(void)
+{
+    /* konfigurace verze 2 (16 scén, bez editoru) se převede a adresa zůstane */
+    static uint8_t img[2048];
+    nr_config_t d;
+    config_defaults(&d, PRODUCT_LIGHT);
+    d.node_id = 10;
+    d.bitrate = BITRATE_500K;
+    d.scenes[3].color1 = 0x01020304u;
+    uint32_t v2size = (uint32_t)offsetof(nr_config_t, scenes_hi) + 4u;
+    d.version = 2;
+    d.size = (uint16_t)v2size;
+    memset(img, 0xFF, sizeof img);
+    memcpy(img, &d, v2size - 4u);
+    uint32_t crc = crc32(img, v2size - 4u);
+    memcpy(img + v2size - 4u, &crc, 4);
+    CHECK(config_raw_valid(img));
+    nr_config_t c;
+    memset(&c, 0, sizeof c);
+    memcpy(&c, img, v2size);
+    CHECK(!config_valid(&c));
+    config_upgrade(&c, PRODUCT_LIGHT);
+    CHECK_EQ(c.version, NR_CONFIG_VERSION);
+    CHECK_EQ(c.size, sizeof c);
+    CHECK_EQ(c.node_id, 10);
+    CHECK_EQ(c.scenes[3].color1, 0x01020304u);
+    CHECK_EQ(config_scene(&c, 20)->anim, ANIM_WAVE);
+    CHECK_EQ(c.fx[5].type, FX_RUN);
+    CHECK_EQ(c.show_slot_ms, 6000);
+    c.crc = config_crc(&c);
+    CHECK(config_valid(&c));
+}
+
+static void test_editor_render(void)
+{
+    nr_config_t c;
+    config_defaults(&c, PRODUCT_LIGHT);
+    c.role = ROLE_BEACON;
+    c.pixel_count = 9;
+    c.lit_pixels = 0;
+    led_init(&c, 0);
+    px_t f[LED_MAX_PIXELS];
+    /* efekt z editoru = přesně fx_render (náhled na panelu) */
+    fx_t fx = { FX_FILL, 0, 2, 50, 100, 5, 2, 0, 1600, 0, { RGBW(255, 0, 100, 0), RGBW(0, 0, 0, 255), 0 } };
+    c.fx[17] = fx;
+    config_scene(&c, 17)->anim = ANIM_FX;
+    led_set_preview(17, 0, 1000);
+    for (uint32_t t = 0; t < 8000; t += 53) {
+        led_render(f, 1000 + t);
+        uint32_t ref[9];
+        fx_render(&fx, t, 9, ref);
+        for (int i = 0; i < 9; ++i) {
+            px_t r = led_color(ref[i]);
+            CHECK(f[i].r == r.r && f[i].g == r.g && f[i].b == r.b && f[i].w == r.w);
+        }
+    }
+    /* náhled je nad stavem stroje i nad „bez komunikace“, identifikace je nad ním */
+    led_set_scene(SCENE_RUN, 255, false, 9000);
+    led_set_override(SCENE_NO_COMM, 9000);
+    CHECK_EQ(led_preview(), 17);
+    led_set_override(SCENE_IDENTIFY, 9001);
+    led_render(f, 9001);
+    CHECK(f[0].r == 255 && f[0].g == 255);
+    led_set_override(0xFF, 9002);
+    c.lit_pixels = 5;
+    /* náhled stavové scény respektuje lit_pixels, limit náhledu */
+    led_set_preview(SCENE_RUN, 2, 10000);
+    led_render(f, 10000);
+    CHECK(f[0].g == 0 && f[8].g == 255);
+    led_render(f, 11999);
+    CHECK_EQ(led_preview(), SCENE_RUN);
+    led_render(f, 12001);
+    CHECK_EQ(led_preview(), 0xFF);
+
+    /* bez komunikace s maskou: střídání scén s prolnutím */
+    c.show_mask = (1u << SCENE_RUN) | (1u << SCENE_MATERIAL);
+    c.show_slot_ms = 3000;
+    led_set_override(SCENE_NO_COMM, 20000);
+    led_render(f, 20000 + 100);
+    CHECK(f[0].g == 255 && f[0].b == 0);                /* zelená přes celý maják */
+    led_render(f, 20000 + 2400);                        /* prolínání */
+    CHECK(f[0].g > 0 && f[0].g < 255);
+    led_render(f, 20000 + 3100);
+    CHECK(f[4].g == 0 && f[4].b > 0);                   /* modrá dýchá */
+    led_render(f, 20000 + 6100);
+    CHECK_EQ(f[0].g, 255);                              /* zase první */
 }
 
 static void test_heartbeat_and_pdo(void)
@@ -502,6 +635,8 @@ int main(void)
     test_heartbeat_and_pdo();
     test_led_engine();
     test_ws_encode();
+    test_config_v2_upgrade();
+    test_editor_render();
     test_color_order();
     test_buttons();
     test_touch();

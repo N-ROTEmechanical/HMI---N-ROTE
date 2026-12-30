@@ -54,6 +54,8 @@ static struct {
     uint8_t error_register;
     uint32_t sync_count;
     bool boot_pending;
+    bool dirty;               /* neuložené změny konfigurace (2400:04) */
+    uint32_t fx_stage[6];     /* 2100+n:10–14 čekají na :15 */
 } co;
 
 static void put_u32(uint8_t *p, uint32_t v)
@@ -452,27 +454,48 @@ static uint32_t rd(uint32_t *value, uint8_t *size, uint32_t v, uint8_t s)
 
 static uint32_t scene_read(uint8_t n, uint8_t sub, uint32_t *value, uint8_t *size)
 {
-    const nr_scene_t *s = &co.cfg->scenes[n];
+    const nr_scene_t *s = config_scene_c(co.cfg, n);
+    const uint32_t *fx = (const uint32_t *)(const void *)&co.cfg->fx[n];
     switch (sub) {
-    case 0: return rd(value, size, 5, 1);
+    case 0: return rd(value, size, 0x15, 1);
     case 1: return rd(value, size, s->color1, 4);
     case 2: return rd(value, size, s->color2, 4);
     case 3: return rd(value, size, s->anim, 1);
     case 4: return rd(value, size, s->period_ms, 2);
     case 5: return rd(value, size, s->param, 1);
+    case 6: return rd(value, size, 0, 1);
+    case 0x10: case 0x11: case 0x12: case 0x13: case 0x14: case 0x15:
+        return rd(value, size, fx[sub - 0x10], 4);
     default: return SDO_ABORT_NO_SUB;
     }
 }
 
 static uint32_t scene_write(uint8_t n, uint8_t sub, uint32_t v)
 {
-    nr_scene_t *s = &co.cfg->scenes[n];
+    nr_scene_t *s = config_scene(co.cfg, n);
     switch (sub) {
     case 1: s->color1 = v; return 0;
     case 2: s->color2 = v; return 0;
-    case 3: if (v >= ANIM_COUNT) return SDO_ABORT_RANGE; s->anim = (uint8_t)v; return 0;
+    case 3: if (v >= ANIM_COUNT && v != ANIM_FX) return SDO_ABORT_RANGE; s->anim = (uint8_t)v; return 0;
     case 4: if (v < 50 || v > 60000) return SDO_ABORT_RANGE; s->period_ms = (uint16_t)v; return 0;
     case 5: if (v > 255) return SDO_ABORT_RANGE; s->param = (uint8_t)v; return 0;
+    case 6:
+        if (v != 1) return SDO_ABORT_RANGE;
+        config_default_scene(co.cfg, co.product, n);
+        return 0;
+    case 0x10: case 0x11: case 0x12: case 0x13: case 0x14:
+        co.fx_stage[sub - 0x10] = v;
+        return 0;
+    case 0x15: {
+        /* poslední slovo: převzít celý popis najednou a přepnout scénu na efekt z editoru */
+        co.fx_stage[5] = v;
+        nr_fx_t f;
+        memcpy(&f, co.fx_stage, sizeof f);
+        if (f.type >= FX_TYPES) return SDO_ABORT_RANGE;
+        co.cfg->fx[n] = f;
+        s->anim = ANIM_FX;
+        return 0;
+    }
     case 0: return SDO_ABORT_READONLY;
     default: return SDO_ABORT_NO_SUB;
     }
@@ -540,6 +563,17 @@ uint32_t od_read(uint16_t index, uint8_t sub, uint32_t *value, uint8_t *size)
         if (index >= 0x2100 && index < 0x2100 + NR_SCENES) {
             return has_leds() ? scene_read((uint8_t)(index - 0x2100), sub, value, size) : SDO_ABORT_NO_OBJECT;
         }
+        if (index == 0x2400) {
+            if (!has_leds()) return SDO_ABORT_NO_OBJECT;
+            switch (sub) {
+            case 0: return rd(value, size, 6, 1);
+            case 4: return rd(value, size, co.dirty ? 1u : 0u, 1);
+            case 5: return rd(value, size, c->show_mask, 4);
+            case 6: return rd(value, size, c->show_slot_ms, 2);
+            case 1: case 2: case 3: return co_hook_od_read(index, sub, value, size);
+            default: return SDO_ABORT_NO_SUB;
+            }
+        }
         if (index == 0x2001 || index == 0x2002 || index == 0x2F00 || index == 0x1F51 || index == 0x1F56) {
             return co_hook_od_read(index, sub, value, size);
         }
@@ -552,7 +586,7 @@ static uint32_t check_range(uint32_t v, uint32_t lo, uint32_t hi)
     return (v < lo || v > hi) ? SDO_ABORT_RANGE : 0;
 }
 
-uint32_t od_write(uint16_t index, uint8_t sub, uint32_t v, uint8_t size)
+static uint32_t od_write_inner(uint16_t index, uint8_t sub, uint32_t v, uint8_t size)
 {
     nr_config_t *c = co.cfg;
     uint32_t cur = 0;
@@ -616,9 +650,45 @@ uint32_t od_write(uint16_t index, uint8_t sub, uint32_t v, uint8_t size)
         if (index >= 0x2100 && index < 0x2100 + NR_SCENES) {
             return scene_write((uint8_t)(index - 0x2100), sub, v);
         }
+        if (index == 0x2400) {
+            switch (sub) {
+            case 5: c->show_mask = v; return 0;
+            case 6: if ((abort = check_range(v, 500, 60000))) return abort; c->show_slot_ms = (uint16_t)v; return 0;
+            case 1: case 2: case 3: return co_hook_od_write(index, sub, v, size);
+            default: return SDO_ABORT_READONLY;
+            }
+        }
         if (index == 0x2001 || index == 0x2002 || index == 0x2F00 || index == 0x1F51 || index == 0x1F56) {
             return co_hook_od_write(index, sub, v, size);
         }
         return SDO_ABORT_READONLY;
     }
 }
+
+static bool is_config_object(uint16_t index, uint8_t sub)
+{
+    if (index == 0x1016 || index == 0x1017 || index == 0x2000 || index == 0x2200 || index == 0x2300) {
+        return true;
+    }
+    if (index >= 0x2100 && index < 0x2100 + NR_SCENES) {
+        return sub != 0x10 && sub != 0x11 && sub != 0x12 && sub != 0x13 && sub != 0x14;
+    }
+    return index == 0x2400 && (sub == 5 || sub == 6);
+}
+
+uint32_t od_write(uint16_t index, uint8_t sub, uint32_t v, uint8_t size)
+{
+    uint32_t abort = od_write_inner(index, sub, v, size);
+    if (abort == 0) {
+        if (is_config_object(index, sub)) {
+            co.dirty = true;
+        } else if ((index == 0x1010 && sub == 1) || (index == 0x2400 && sub == 3)) {
+            co.dirty = false;            /* uloženo / zahozeno */
+        } else if (index == 0x1011 && sub == 1) {
+            co.dirty = true;             /* výchozí hodnoty v RAM, ještě neuložené */
+        }
+    }
+    return abort;
+}
+
+bool co_config_dirty(void) { return co.dirty; }
