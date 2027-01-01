@@ -12,7 +12,9 @@ import asyncio
 import logging
 import os
 import signal
+import socket
 import sys
+import time
 
 from . import config as C
 from .canbus import CanMaster, SimModules
@@ -20,12 +22,25 @@ from .dblayout import IF_VERSION, build, gen_scl, offsets_table
 from .esp import EspAdapter, NoPanel
 from .logic import Logic
 from .plc import PlcAdapter, SimPlc
-from .rfid import RfidReader, Users
+from .rfid import RfidReader, Users, card_forms
 from .tags import TagDB
 from .web import Web
 
 log = logging.getLogger("nrote.core")
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+
+
+def sd_notify(msg: str):
+    """Zpráva pro systemd (Type=notify). Mimo systemd nic nedělá."""
+    addr = os.environ.get("NOTIFY_SOCKET")
+    if not addr:
+        return
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
+            s.connect("\0" + addr[1:] if addr[0] == "@" else addr)
+            s.send(msg.encode())
+    except OSError as e:
+        log.warning("sd_notify: %s", e)
 
 
 class Core:
@@ -50,14 +65,16 @@ class Core:
             else:
                 self.can = CanMaster(cfg, self.tags)
         self.logic = Logic(cfg, self.tags, self.plc, self.can, self.esp)
+        self.failed = False
         self.data_dir = self._data_dir(cfg["hmi"]["data_dir"])
-        self.users = Users(self.data_dir, cfg.get("users"))
+        self.users = Users(self.data_dir, cfg.get("users"), demo=bool(sim))
         self.logic.users = self.users
         self.rfid = RfidReader(cfg, self.logic.rfid_card) if rfid else None
         self.esp.on_button = self.logic.panel_button
         if self.can:
             self.can.on_input = self.logic.can_input
             self.can.on_touch = self.logic.can_touch
+            self.can.on_link = self.logic.can_link
         self.tags.update({"core.sim": bool(sim), "machine": cfg.get("machine", {})})
 
     def _sim_dirty(self):
@@ -132,6 +149,14 @@ class Core:
         elif a == "panel_button":
             self.logic.panel_button(m["name"], bool(m.get("down", True)))
 
+    async def _watchdog(self):
+        """Hlásí systemd, že služba žije. Jen dokud běží i smyčka logiky, ne samotný proces."""
+        sd_notify("READY=1")
+        while True:
+            if time.monotonic() - self.logic.beat < 3:
+                sd_notify("WATCHDOG=1")
+            await asyncio.sleep(1)
+
     async def run(self):
         tasks = []
         if self.sim:
@@ -156,7 +181,14 @@ class Core:
                 loop.add_signal_handler(s, stop.set)
             except NotImplementedError:
                 pass
-        await stop.wait()
+        beat = asyncio.create_task(self._watchdog())
+        done, _ = await asyncio.wait([asyncio.create_task(stop.wait()), *tasks], return_when=asyncio.FIRST_COMPLETED)
+        self.failed = not stop.is_set()
+        if self.failed:             # některá část skončila: raději celý restart než služba bez funkce
+            for t in done:
+                log.critical("část služby skončila: %s", t.get_coro().__qualname__,
+                             exc_info=t.exception() if not t.cancelled() else None)
+        beat.cancel()
         log.info("ukončuji")
         self.plc.stop()
         self.esp.stop()
@@ -226,6 +258,29 @@ Vygenerováno z `machine.yaml` příkazem `python -m nrote_core gen-plc`. Neupra
     print(f"SCL pro TIA zapsáno do {out} (DB {lay.size} B, LayoutHash {lay.hash})")
 
 
+ROLES = {"Obsluha": 1, "Seřizovač": 2, "Údržba": 3}
+
+
+def cmd_add_user(cfg, name, card, role):
+    d = cfg["hmi"]["data_dir"]
+    os.makedirs(d, exist_ok=True)
+    users = Users(d, cfg.get("users"))
+    if not card_forms(card):
+        print(f"neplatné číslo karty: {card}", file=sys.stderr)
+        return 2
+    other = users.by_card(card)
+    if other:
+        print(f"karta už patří uživateli {other['name']}", file=sys.stderr)
+        return 2
+    users.save(users.users + [{"id": f"u{int(time.time() * 1000):x}", "name": name, "role": role,
+                               "lvl": ROLES[role], "card": card}])
+    st = os.stat(d)
+    if os.geteuid() == 0:
+        os.chown(users.path, st.st_uid, st.st_gid)      # služba běží pod uživatelem nrote
+    print(f"Uživatel {name} ({role}) založen. Teď: sudo systemctl restart nrote-core")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="nrote_core", description="Služba reTerminalu N-ROTE")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -243,6 +298,11 @@ def main(argv=None):
     g = sub.add_parser("gen-plc", help="vygenerovat SCL zdroje pro TIA Portal")
     g.add_argument("config")
     g.add_argument("-o", "--out", help="výstupní složka (výchozí plc/generated/<typ>)")
+    u = sub.add_parser("add-user", help="založit uživatele s kartou (první údržba na novém terminálu)")
+    u.add_argument("config")
+    u.add_argument("--name", required=True)
+    u.add_argument("--card", required=True, help="číslo karty, jak ho ukáže displej po přiložení")
+    u.add_argument("--role", choices=list(ROLES), default="Údržba")
     a = ap.parse_args(argv)
 
     try:
@@ -258,6 +318,8 @@ def main(argv=None):
     if a.cmd == "gen-plc":
         cmd_gen_plc(cfg, a.out or os.path.join(REPO, "plc", "generated", str(cfg["machine"]["type"])))
         return 0
+    if a.cmd == "add-user":
+        return cmd_add_user(cfg, a.name, a.card, a.role)
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
     for noisy in ("snap7", "can", "aiohttp.access"):
@@ -269,7 +331,7 @@ def main(argv=None):
         cfg["hmi"]["bind"] = a.bind
     core = Core(cfg, sim=a.sim, panel=not a.no_panel, hmi_path=a.hmi, rfid=not a.no_rfid)
     asyncio.run(core.run())
-    return 0
+    return 1 if core.failed else 0
 
 
 if __name__ == "__main__":

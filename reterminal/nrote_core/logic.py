@@ -8,6 +8,8 @@ import time
 log = logging.getLogger("nrote.logic")
 
 # režimy kontrolek CAN-button: 0 vyp, 1 svítí, 2 bliká pomalu, 3 bliká rychle, 4 dýchá
+# Bez přihlášení jde vždy jen zastavit a kvitovat; vše ostatní může způsobit pohyb.
+NO_LOGIN = ("stop", "tstop", "ack")
 PLC_LAMP = {0: 0, 1: 0, 2: 1, 3: 2, 4: 3, 5: 4}
 
 
@@ -29,6 +31,7 @@ class Logic:
         self.can = can_master
         self.esp = esp
         self.user = None
+        self.beat = time.monotonic()       # živost smyčky run() pro watchdog
         self.events: list[dict] = []
         self.listeners: list = []          # fn(event dict) – web posílá grafice
         self.users = None                  # rfid.Users
@@ -41,20 +44,34 @@ class Logic:
         """Jednotné místo pro příkazy z tlačítek, panelu i grafiky."""
         if not self.tags.get("plc.alive"):
             return self._event("warn", f"{name.upper()} nelze – PLC nekomunikuje", source)
-        if name == "start" and self.cfg["hmi"]["require_login"] and not self.user:
-            return self._event("login", "Stroj nelze spustit bez přihlášení. Přiložte kartu ke čtečce RFID.", source)
+        if name not in NO_LOGIN and not self.allowed(1):
+            text = ("Stroj nelze spustit bez přihlášení." if name == "start" else
+                    f"{name.upper()} nelze bez přihlášení.") + " Přiložte kartu ke čtečce RFID."
+            return self._event("login", text, source)
+        who = (self.user or {}).get("name", "nepřihlášen")
+        log.info("povel %s (%s, %s)", name, source, who)
         fut = self.plc.command(name, arg)
         fut.add_done_callback(lambda f: self._result(name, source, f.result()))
         return None
 
+    def allowed(self, level: int) -> bool:
+        """Má přihlášený uživatel aspoň danou úroveň? (1 obsluha, 2 seřizovač, 3 údržba)"""
+        if not self.cfg["hmi"]["require_login"]:
+            return True
+        return bool(self.user) and int(self.user.get("level") or 0) >= level
+
     def _result(self, name, source, res):
         status, code = res
+        log.info("povel %s: %s %s", name, status, "" if code is None else code)
         if status == "ok":
             self._event("cmd", f"{name}", source, ok=True)
         elif status == "rejected":
             self._event("warn", f"PLC odmítlo {name.upper()} (kód {code})", source, code=code)
         else:
-            self._event("warn", f"{name.upper()}: PLC nepotvrdilo ({status})", source)
+            why = {"expired": "neprovedeno, PLC včas nepřevzalo příkaz – stiskněte znovu",
+                   "offline": "neprovedeno, PLC nekomunikuje", "cancelled": "zrušeno povelem STOP",
+                   "timeout": "PLC příkaz nepotvrdilo"}.get(status, status)
+            self._event("warn", f"{name.upper()}: {why}", source)
 
     def _event(self, kind, text, source, **kw):
         ev = {"kind": kind, "text": text, "source": source, "t": time.time(), **kw}
@@ -86,6 +103,8 @@ class Logic:
         return self._event("rfid", f"Přihlášen: {u['name']} ({u.get('role', '')})", "rfid", action="login", user_id=u["id"])
 
     def set_user(self, user: dict | None):
+        if (user or {}).get("id") != (self.user or {}).get("id"):
+            log.info("přihlášen: %s", user.get("name") if user else "nikdo")
         self.user = user or None
         self.tags.update({"hmi.user": self.user})
         if self.user:
@@ -108,6 +127,15 @@ class Logic:
                 self.command(m["cmd"], f"can.{mod['role']}")
             if not edge and "plc_input" in m:
                 self.plc.set_input(m["plc_input"], bool(state))
+
+    def can_link(self, mod, ok: bool):
+        """Modul začal posílat data (ok) nebo přestal / restartoval: jeho vstupy v PLC vypnout a zneplatnit."""
+        idx = [m["plc_input"] for m in mod.get("inputs", []) or [] if "plc_input" in m]
+        idx += [a["plc_input"] for a in (mod.get("gestures") or {}).values() if isinstance(a, dict) and "plc_input" in a]
+        for i in idx:
+            self.plc.set_input_ok(int(i), ok)
+        if not ok:
+            self.touch_state.pop(mod["role"], None)      # ťuknutí a kroky z doby výpadku se nepočítají
 
     # ------------------------------------------------------------------ CAN-TOUCH: gesta
     def can_touch(self, mod, t):
@@ -210,6 +238,7 @@ class Logic:
     async def run(self):
         """Každých 100 ms přepočítá scény a kontrolky a pošle je modulům (posílají se jen změny)."""
         while True:
+            self.beat = time.monotonic()
             if self.can:
                 sc = self.scene()
                 br = self.cfg["lights"]["brightness"]

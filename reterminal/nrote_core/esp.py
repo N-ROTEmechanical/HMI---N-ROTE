@@ -24,6 +24,8 @@ class EspAdapter:
         self.on_button = on_button      # fn(name, pressed: bool)
         self.panel = None
         self.loop = None
+        self.di_cnt: list | None = None     # čítače stisků z desky (kontrola ztracených událostí)
+        self.di_early: dict[int, int] = {}  # stisk provedený podle čítače dřív, než přišla událost
         self.listeners: list[asyncio.Queue] = []   # SSE klienti (kompatibilita s panel_bridge)
         self.port = ""
         self._stop = False
@@ -35,12 +37,18 @@ class EspAdapter:
         while not self._stop:
             try:
                 await asyncio.to_thread(self._open)
-                last_ping = 0.0
+                last_ping, missed = 0.0, 0
                 while not self._stop:
                     await asyncio.sleep(0.2)
                     if time.monotonic() - last_ping > 1.0:
                         last_ping = time.monotonic()
-                        await asyncio.to_thread(self.panel.ping)
+                        try:
+                            await asyncio.to_thread(self.panel.ping)
+                            missed = 0
+                        except NP.PanelError:       # jedna ztracená odpověď ještě není odpojení
+                            missed += 1
+                            if missed >= 3:
+                                raise
             except Exception as e:  # noqa: BLE001
                 if self.tags.get("panel.connected"):
                     log.warning("panel odpojen: %s", e)
@@ -51,6 +59,7 @@ class EspAdapter:
 
     def _open(self):
         port = None if self.cfg.get("port", "auto") == "auto" else self.cfg["port"]
+        self.di_cnt, self.di_early = None, {}
         self.panel = NP.Panel(port, stream=self.stream_factory() if self.stream_factory else None)
         self.port = getattr(self.panel.io, "port", "") or ""
         info = self.panel.hello()
@@ -90,6 +99,7 @@ class EspAdapter:
         self._threadsafe(self._send_hr_all)
 
     def _on_telem(self, t):
+        self._missed_presses(t.get("di_count"))
         st = int(t.get("status") or 0)
         self.tags.update({"panel.wheel.mode": t.get("mode_actual"), "panel.wheel.value": t.get("value"),
                           "panel.status": st, "panel.di": t.get("di"), "panel.totalStop": bool(st & 1)})
@@ -98,12 +108,33 @@ class EspAdapter:
              "a": t.get("angle"), "tq": t.get("torque")}
         self._broadcast("J" + json.dumps(j, separators=(",", ":")))
 
+    def _missed_presses(self, cnt):
+        """Událost stisku se může na USB ztratit; čítače v telemetrii ji prozradí."""
+        if not isinstance(cnt, (list, tuple)):
+            return
+        names = self.cfg.get("buttons", [])
+        for i, name in enumerate(names[:len(cnt)] if self.di_cnt and len(self.di_cnt) == len(cnt) else []):
+            if name and 0 < cnt[i] - self.di_cnt[i] < 5:     # jinak restart desky
+                log.warning("panel: stisk %s doplněn podle čítače", name)
+                self.di_early[i] = cnt[i]
+                if self.on_button:
+                    self.on_button(name, True)
+                    self.on_button(name, False)
+        self.di_cnt = list(cnt)
+
     def _on_di(self, d):
+        cnt = d.get("di_count")
+        cnt = cnt if isinstance(cnt, (list, tuple)) else []
         pressed, released = int(d.get("pressed") or 0), int(d.get("released") or 0)
         names = self.cfg.get("buttons", [])
         for i, name in enumerate(names):
             if not name:
                 continue
+            if pressed >> i & 1 and i < len(cnt):
+                if self.di_early.pop(i, None) == cnt[i]:
+                    continue                                # už provedeno podle čítače
+                if self.di_cnt and i < len(self.di_cnt):
+                    self.di_cnt[i] = cnt[i]
             if pressed >> i & 1 and self.on_button:
                 self.on_button(name, True)
             if released >> i & 1 and self.on_button:

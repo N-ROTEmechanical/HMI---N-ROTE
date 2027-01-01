@@ -17,6 +17,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import struct
 import time
 
@@ -50,27 +51,69 @@ def card_forms(raw: str) -> set[str]:
         b = v.to_bytes(n, "big")
         forms |= {str(v), str(int.from_bytes(b[::-1], "big"))}
         forms.add(f"w:{v & 0xFFFFFF}")
+        if v <= 0xFFFFFF:
+            forms.add(f"s:{v}")
     return forms
 
 
 def same_card(a: str, b: str) -> bool:
     fa, fb = card_forms(a), card_forms(b)
-    return bool(fa and fb and fa & fb)
+    if {f for f in fa & fb if f[1] != ":"}:
+        return True
+    # shoda jen ve spodních 3 bajtech platí, když jedno z čísel delší není (čtečka 125 kHz víc nepošle)
+    low = lambda a, b: any("w:" + f[2:] in b for f in a if f.startswith("s:"))  # noqa: E731
+    return low(fa, fb) or low(fb, fa)
+
+
+# Ukázkoví uživatelé z náhledu (index.html). Jen pro simulaci – na stroji se nikdy nesmí přihlásit.
+DEMO_USERS = [
+    {"id": "op", "name": "Jana Horáková", "role": "Obsluha", "lvl": 1, "card": "04:A3:7F:21"},
+    {"id": "se", "name": "Tomáš Beneš", "role": "Seřizovač", "lvl": 2, "card": "04:9C:11:E8"},
+    {"id": "mt", "name": "Servisní technik", "role": "Údržba", "lvl": 3, "card": "04:55:B0:3D"},
+    {"id": "ps", "name": "Petr Svoboda", "role": "Obsluha", "lvl": 1, "card": "04:2E:6A:C9"},
+    {"id": "lk", "name": "Lucie Králová", "role": "Obsluha", "lvl": 1, "card": "04:D1:08:5B"},
+    {"id": "md", "name": "Martin Dvořák", "role": "Obsluha", "lvl": 1, "card": "04:77:F4:90"},
+]
+_DEMO = {(u["name"], u["card"]) for u in DEMO_USERS}
 
 
 class Users:
-    def __init__(self, data_dir: str, seed: list | None = None):
+    def __init__(self, data_dir: str, seed: list | None = None, demo: bool = False):
         self.path = os.path.join(data_dir, "users.json")
         self.users: list[dict] = []
         try:
             os.makedirs(data_dir, exist_ok=True)
-            with open(self.path, encoding="utf-8") as f:
-                self.users = json.load(f)
+            self.users = self._read(self.path)
         except FileNotFoundError:
             self.users = list(seed or [])
         except Exception as e:  # noqa: BLE001
-            log.warning("users.json nelze načíst: %s", e)
-            self.users = list(seed or [])
+            log.error("users.json nelze načíst (%s), poškozený soubor uložen jako users.json.bad", e)
+            try:
+                os.replace(self.path, self.path + ".bad")
+            except OSError:
+                pass
+            try:
+                self.users = self._read(self.path + ".bak")
+                log.warning("uživatelé obnoveni ze zálohy users.json.bak")
+            except Exception:  # noqa: BLE001
+                self.users = list(seed or [])
+        if demo:
+            self.users = self.users or [dict(u) for u in DEMO_USERS]
+        else:
+            n = len(self.users)
+            self.users = [u for u in self.users if (u.get("name"), u.get("card")) not in _DEMO]
+            if len(self.users) != n:
+                log.warning("vynecháno %d ukázkových uživatelů z náhledu", n - len(self.users))
+            if not self.users:
+                log.warning("není založen žádný uživatel: python -m nrote_core add-user machine.yaml --name … --card …")
+
+    @staticmethod
+    def _read(path):
+        with open(path, encoding="utf-8") as f:
+            u = json.load(f)
+        if not isinstance(u, list) or not all(isinstance(x, dict) for x in u):
+            raise ValueError("soubor neobsahuje seznam uživatelů")
+        return u
 
     def save(self, users: list[dict]):
         clean = []
@@ -81,10 +124,24 @@ class Users:
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(clean, f, ensure_ascii=False, indent=1)
+            f.flush()
+            os.fsync(f.fileno())            # bez toho může po výpadku napájení zůstat prázdný soubor
         os.replace(tmp, self.path)
+        try:
+            shutil.copyfile(self.path, self.path + ".bak.tmp")
+            os.replace(self.path + ".bak.tmp", self.path + ".bak")
+            d = os.open(os.path.dirname(self.path) or ".", os.O_RDONLY)
+            os.fsync(d)
+            os.close(d)
+        except OSError as e:
+            log.warning("záloha users.json: %s", e)
 
     def by_card(self, card: str):
-        return next((u for u in self.users if u.get("card") and same_card(u["card"], card)), None)
+        found = [u for u in self.users if u.get("card") and same_card(u["card"], card)]
+        if len(found) > 1:
+            log.warning("karta odpovídá více uživatelům (%s), nikdo se nepřihlásí", ", ".join(u["name"] for u in found))
+            return None
+        return found[0] if found else None
 
 
 class RfidReader:

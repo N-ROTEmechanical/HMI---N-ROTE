@@ -35,8 +35,10 @@ class TagDB:
         for q in list(self._queues):
             try:
                 q.put_nowait(diff)
-            except asyncio.QueueFull:
-                pass
+            except asyncio.QueueFull:       # pomalý klient: místo ztracených změn dostane celý aktuální stav
+                while not q.empty():
+                    q.get_nowait()
+                q.put_nowait(dict(self.values))
         return True
 
     def subscribe(self, fn: Callable[[dict], None]):

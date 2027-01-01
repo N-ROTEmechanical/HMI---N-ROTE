@@ -80,6 +80,30 @@ Skript nainstaluje balíčky, zkopíruje repozitář do `/opt/nrote`, konfigurac
 - Kontrola CAN: `candump can0`
 - Změna konfigurace: upravit v gitu, `sudo install -m644 machines/…/machine.yaml /etc/nrote/machine.yaml && sudo systemctl restart nrote-core`
 
+## První uživatel
+
+Nový terminál nemá žádné uživatele. Přiložte kartu ke čtečce, displej ukáže její číslo, a založte údržbu:
+
+```bash
+cd /opt/nrote/reterminal
+sudo /opt/nrote/venv/bin/python -m nrote_core add-user /etc/nrote/machine.yaml --name 'Jméno' --card 04A37F21
+sudo systemctl restart nrote-core
+```
+
+Další uživatele pak přidá údržba na obrazovce Uživatelé. Ukázkoví uživatelé z náhledu fungují jen se `--sim`.
+
+## Výpadky a restarty
+
+- Po startu PLC a po výpadku HMI delším než `LifeTimeout` blok `NR_HmiInterface` první příkaz jen převezme a neprovede (`CmdResult` −2). `Armed` nesmí být Retain.
+- Příkaz, který čeká na odeslání déle než 0,5 s, se zahodí. Bez spojení s PLC se nezařadí vůbec. STOP a TSTOP zruší čekající příkazy.
+- Vstup z CAN modulu, který neodpovídá, je v PLC vypnutý a `Hmi.InputOk[n]` je FALSE. Program stroje má `InputOk` vyhodnotit u vstupů, kde vypnutý stav není bezpečný.
+- Receptura s číslem 0 se nepřevezme. Po restartu HMI se receptura načte z PLC.
+- Bez přihlášení jde jen STOP, TSTOP a KVITACE. Ruční pohyby potřebují úroveň 2, správa uživatelů a nastavení CAN modulů úroveň 3. Přihlásit se jde jen kartou, prohlížeč uživatele jen odhlásí.
+- Když skončí kterákoli část služby nebo se zasekne její smyčka, systemd službu restartuje (`WatchdogSec=10`). Zaseknutý systém restartuje hardwarový watchdog.
+- Uživatelé se ukládají i do `users.json.bak` a při poškození se z něj obnoví.
+- Návrat na verzi před poslední instalací: `sudo /opt/nrote/reterminal/deploy/rollback.sh`.
+- Bez spojení se službou displej zakryje celá obrazovka s hláškou, simulace se nespustí.
+
 ## WebSocket `/ws`
 
 Server → grafika: `{"t":"hello","config":…,"tags":…,"sim":bool}`, pak `{"t":"tags","tags":{změny}}` a `{"t":"event","event":{kind,text,source}}`.

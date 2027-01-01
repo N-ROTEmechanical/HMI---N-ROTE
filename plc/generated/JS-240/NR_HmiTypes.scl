@@ -1,5 +1,5 @@
 ﻿// Vygenerováno z machine.yaml stroje JS-240 2026-001 – NEUPRAVOVAT RUČNĚ
-// IfVersion 1, LayoutHash 1148927152 (16#447B3CB0), velikost DB 270 B
+// IfVersion 2, LayoutHash 1472740255 (16#57C83B9F), velikost DB 274 B
 
 TYPE "NR_Actuator"
 VERSION : 0.1
@@ -18,8 +18,8 @@ TYPE "NR_HmiIf"
 VERSION : 0.1
    STRUCT
       Header : Struct
-         IfVersion : Int := 1;   // verze rozhraní NR_HMI (nepřepisovat)
-         LayoutHash : DInt := 1148927152;   // kontrolní součet rozložení (nepřepisovat)
+         IfVersion : Int := 2;   // verze rozhraní NR_HMI (nepřepisovat)
+         LayoutHash : DInt := 1472740255;   // kontrolní součet rozložení (nepřepisovat)
          PlcLife : Int;   // čítač života PLC, zvyšuje NR_HmiInterface
       END_STRUCT;
       Plc : Struct
@@ -57,6 +57,7 @@ VERSION : 0.1
          RecipeSeq : Int;   // změna = PLC má převzít RecipeParam
          RecipeParam : Array[0..15] of Real;   // parametry receptury podle recipes.params
          Input : Array[0..31] of Bool;   // vstupy z CAN modulů a panelu (plc_input v machine.yaml)
+         InputOk : Array[0..31] of Bool;   // TRUE = modul, ze kterého vstup je, komunikuje; FALSE = Input je vypnutý a neplatný
       END_STRUCT;
    END_STRUCT;
 END_TYPE

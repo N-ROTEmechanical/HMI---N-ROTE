@@ -402,7 +402,7 @@ function potSet(v){v=Math.max(0,Math.min(100,v));if(isHz())S.hz=Math.round(v/2);
 function wTarget(){const m=curMode();
  if(m==='pot')return isHz()?['Frekvence M1',S.hz+' Hz']:['Rychlost (override)',S.speed+' %'];
  if(m==='zero')return['Ruční posuv X1',fmt(S.ax,.1)+' mm'];
- return({main:['Kolečko','ukazuje stav stroje'],servis:({PN:['Výběr válce',CY[S.selCy].id],R1:['Natočení R1 po 1°',fmt(((S.rtgt%360)+360)%360,1)+'°'],M1:['Frekvence M1 po 1 Hz',S.hz+' Hz'],X1:['Jemný posuv X1 po 0,5 mm',fmt(S.ax,.1)+' mm'],IO:['Výběr čidla',AN[S.anSel][1]]})[S.drv],stat:['Období',{shift:'Směna',day:'Den',week:'Týden'}[S.period]],recept:[PAR[S.selPar][0],fmt(S.edit[S.selRec][S.selPar],PAR[S.selPar][4])+' '+PAR[S.selPar][1]],alarm:['Výběr hlášení',(S.selAl+1)+'.'],users:['Výběr uživatele',(USERS[S.selU]||USERS[0]).name],maint:['Výběr úkolu',(S.selM+1)+'/'+S.mt.length],set:S.setTab==='led'?['Stav LED',LEDS[S.selL][1]]:['Výběr uživatele',(USERS[S.selU]||USERS[0]).name]})[S.screen]}
+ return({main:['Kolečko','ukazuje stav stroje'],servis:({PN:['Výběr válce',CY[S.selCy].id],R1:['Natočení R1 po 1°',fmt(((S.rtgt%360)+360)%360,1)+'°'],M1:['Frekvence M1 po 1 Hz',S.hz+' Hz'],X1:['Jemný posuv X1 po 0,5 mm',fmt(S.ax,.1)+' mm'],IO:['Výběr čidla',AN[S.anSel][1]]})[S.drv],stat:['Období',{shift:'Směna',day:'Den',week:'Týden'}[S.period]],recept:[PAR[S.selPar][0],fmt(S.edit[S.selRec][S.selPar],PAR[S.selPar][4])+' '+PAR[S.selPar][1]],alarm:['Výběr hlášení',(S.selAl+1)+'.'],users:['Výběr uživatele',(USERS[S.selU]||USERS[0]||{name:"—"}).name],maint:['Výběr úkolu',(S.selM+1)+'/'+S.mt.length],set:S.setTab==='led'?['Stav LED',LEDS[S.selL][1]]:['Výběr uživatele',(USERS[S.selU]||USERS[0]||{name:"—"}).name]})[S.screen]}
 function header(){
  const n=S.alarms.length,err=S.alarms.some(a=>AL[a.c][0]==='e'),mat=!err&&S.alarms.some(a=>AL[a.c][0]==='m');
  const st=S.estop||S.state==='estop'?'estop':(!S.user&&S.state!=='error'?'off':S.state==='run'&&S.alarms.some(a=>AL[a.c][0]==='m')?'material':S.state==='run'&&S.stopReq?'stopping':S.state);
@@ -703,7 +703,7 @@ function vAl(){const act=S.alTab==='act',rows=act?S.alarms:S.hist.slice().revers
 const RIGHTS=[['run','Spuštění a zastavení stroje'],['prog','Výběr programu'],['ack','Kvitace poruch'],['recipe','Úprava receptur'],['manual','Ruční ovládání pohonů'],['stat','Export statistik'],['users','Správa uživatelů a práv']];
 const ROLES=['Obsluha','Seřizovač','Údržba'];
 const PERM={Obsluha:{run:1,prog:1,ack:1},Seřizovač:{run:1,prog:1,ack:1,recipe:1,manual:1,stat:1},Údržba:{run:1,prog:1,ack:1,recipe:1,manual:1,stat:1,users:1}};
-function vUsers(){const cu=can('users'),u=USERS[S.selU]||USERS[0];
+function vUsers(){const cu=can('users'),u=USERS[S.selU]||USERS[0]||{name:'Žádný uživatel',role:'',card:'',off:true};
  return `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:12px;height:100%">
  <div class="card2" style="display:flex;flex-direction:column"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><p class="h2" style="margin:0">Uživatelé (${USERS.length})</p><button class="tbtn sm" data-act="uadd" ${cu?'':'disabled'}>+ Přidat uživatele</button></div>
   <table class="t"><thead><tr><th>Jméno</th><th>Role</th><th>Karta RFID</th><th>Poslední přihlášení</th></tr></thead><tbody>

@@ -18,7 +18,7 @@ import struct
 import zlib
 from dataclasses import dataclass
 
-IF_VERSION = 1
+IF_VERSION = 2      # 2: Hmi.InputOk, NR_HmiInterface po startu a výpadku neprovede starý příkaz
 
 SIZES = {"Bool": 0, "Byte": 1, "USInt": 1, "SInt": 1, "Char": 1,
          "Int": 2, "UInt": 2, "Word": 2, "DInt": 4, "UDInt": 4, "DWord": 4, "Real": 4}
@@ -202,6 +202,7 @@ def build(cfg: dict):
         F("RecipeSeq", "Int", "změna = PLC má převzít RecipeParam"),
         F("RecipeParam", Arr(itf["recipe_params"], "Real"), "parametry receptury podle recipes.params"),
         F("Input", Arr(itf["inputs"], "Bool"), "vstupy z CAN modulů a panelu (plc_input v machine.yaml)"),
+        F("InputOk", Arr(itf["inputs"], "Bool"), "TRUE = modul, ze kterého vstup je, komunikuje; FALSE = Input je vypnutý a neplatný"),
     ]
     root = [F("Header", header), F("Plc", plc), F("Hmi", hmi)]
     lay = Layout(root)
@@ -286,6 +287,8 @@ VERSION : 0.1
       LastLife : Int;
       LastSeq : Int;
       LastRecipeSeq : Int;
+      Armed : Bool;      // NESMÍ být Retain: po startu PLC se první příkaz jen převezme
+      ArmCount : Int;
       LifeTimer : TON_TIME;
    END_VAR
    VAR_TEMP
@@ -303,8 +306,26 @@ BEGIN
 	// hlídání čítače života HMI
 	#LifeTimer(IN := #Hmi.Hmi.HmiLife = #LastLife,
 	           PT := #LifeTimeout);
-	#LastLife := #Hmi.Hmi.HmiLife;
 	#HmiOk := NOT #LifeTimer.Q;
+
+	// Po startu PLC a po výpadku HMI se pořadové číslo příkazu jen převezme a příkaz se NEPROVEDE.
+	// Čeká se na dvě změny čítače života, aby byl jistě zapsaný celý blok dat z HMI.
+	IF NOT #HmiOk THEN
+	    #Armed := FALSE;
+	    #ArmCount := 0;
+	END_IF;
+	IF NOT #Armed THEN
+	    IF #HmiOk AND #Hmi.Hmi.HmiLife <> #LastLife THEN
+	        #ArmCount := #ArmCount + 1;
+	    END_IF;
+	    IF #LastSeq <> #Hmi.Hmi.CmdSeq THEN
+	        #LastSeq := #Hmi.Hmi.CmdSeq;
+	        #Hmi.Plc.CmdResult := -2;      // zahozeno
+	        #Hmi.Plc.CmdAckSeq := #LastSeq;
+	    END_IF;
+	    #Armed := #ArmCount >= 2;
+	END_IF;
+	#LastLife := #Hmi.Hmi.HmiLife;
 
 	// impulzní výstupy
 	#CmdStart := FALSE;
@@ -320,7 +341,7 @@ BEGIN
 	    #CmdF[#i] := FALSE;
 	END_FOR;
 
-	IF #HmiOk AND #Hmi.Hmi.CmdSeq <> #LastSeq THEN
+	IF #Armed AND #Hmi.Hmi.CmdSeq <> #LastSeq THEN
 	    #LastSeq := #Hmi.Hmi.CmdSeq;
 	    #CmdArg := #Hmi.Hmi.CmdArg;
 	    #Hmi.Plc.CmdResult := 0;
@@ -338,17 +359,16 @@ BEGIN
 	        #Hmi.Plc.CmdResult := -1;
 	    END_CASE;
 	    #Hmi.Plc.CmdAckSeq := #LastSeq;
-	ELSIF NOT #HmiOk THEN
-	    // příkazy z doby výpadku se zahodí
-	    #LastSeq := #Hmi.Hmi.CmdSeq;
-	    #Hmi.Plc.CmdAckSeq := #LastSeq;
 	END_IF;
 
-	// převzetí parametrů receptury (program je zkopíruje z Hmi.Hmi.RecipeParam v cyklu s RecipeNew)
-	IF #HmiOk AND #Hmi.Hmi.RecipeSeq <> #LastRecipeSeq THEN
+	// převzetí parametrů receptury (program je zkopíruje z Hmi.Hmi.RecipeParam v cyklu s RecipeNew).
+	// Po restartu PLC se platná receptura předá znovu. Číslo 0 = HMI žádnou recepturu nemá, nepřevezme se.
+	IF #Armed AND #Hmi.Hmi.RecipeSeq <> #LastRecipeSeq THEN
 	    #LastRecipeSeq := #Hmi.Hmi.RecipeSeq;
-	    #RecipeNew := TRUE;
-	    #Hmi.Plc.RecipeAckSeq := #LastRecipeSeq;
+	    IF #Hmi.Hmi.RecipeNumber > 0 THEN
+	        #RecipeNew := TRUE;
+	        #Hmi.Plc.RecipeAckSeq := #LastRecipeSeq;
+	    END_IF;
 	END_IF;
 END_FUNCTION_BLOCK
 '''
