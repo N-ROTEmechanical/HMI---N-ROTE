@@ -16,7 +16,13 @@ from . import config as C
 from .dblayout import IF_VERSION, build
 
 log = logging.getLogger("nrote.plc")
+CMD_MAX_AGE = 0.5   # s – příkaz, který tak dlouho čeká na odeslání, se zahodí (obsluha ho stiskne znovu)
 CHUNK = 200  # bajtů na jeden požadavek (PDU S7-1200 = 240 B)
+
+
+def real(v, nd=3):
+    """Zaokrouhlené reálné číslo z PLC; NaN a nekonečno (vadné čidlo, dělení nulou) → None."""
+    return round(v, nd) if math.isfinite(v) else None
 
 
 class PlcAdapter:
@@ -47,11 +53,17 @@ class PlcAdapter:
 
     # ---------------------------------------------------------------- API pro logiku
     def command(self, name: str, arg: int = 0) -> asyncio.Future:
-        """Zařadí příkaz (start, stop, ack, ...). TSTOP předbíhá frontu."""
+        """Zařadí příkaz (start, stop, ack, ...).
+
+        STOP a TSTOP předbíhají frontu a zruší čekající příkazy, aby se po nich už nic nerozběhlo."""
         fut = asyncio.get_event_loop().create_future()
-        item = (C.COMMANDS[name], int(arg), fut, name)
-        if name == "tstop":
-            self.cmdq.appendleft(item)
+        item = (C.COMMANDS[name], int(arg), fut, name, time.monotonic())
+        if name in ("stop", "tstop"):
+            keep = [i for i in self.cmdq if i[3] in ("stop", "tstop")]
+            for i in self.cmdq:
+                if i not in keep and not i[2].done():
+                    i[2].set_result(("cancelled", None))
+            self.cmdq = deque([item] + keep if name == "tstop" else keep + [item])
         else:
             if len(self.cmdq) > 20:
                 fut.set_result(("dropped", None))
@@ -70,11 +82,24 @@ class PlcAdapter:
         if 0 <= idx < self.cfg["interface"]["inputs"]:
             self._hset(f"Hmi.Input[{idx}]", bool(val))
 
+    def set_input_ok(self, idx: int, ok: bool):
+        """Platnost vstupu. Neplatný vstup (modul neodpovídá) se zároveň vypne."""
+        if 0 <= idx < self.cfg["interface"]["inputs"]:
+            self._hset(f"Hmi.InputOk[{idx}]", bool(ok))
+            if not ok:
+                self._hset(f"Hmi.Input[{idx}]", False)
+
     def manual_cmd(self, index: int, cmd: int, speed: float = 0.0, target: float = 0.0, hold_ms: int = 400):
         """Ruční pohyb – platí jen hold_ms, grafika ho musí obnovovat (mrtvý muž)."""
         self.manual = (int(index), int(cmd), float(speed), float(target), time.monotonic() + hold_ms / 1000)
 
     def recipe(self, number: int, params: list) -> None:
+        if not 1 <= int(number) <= 32767:
+            raise ValueError("číslo receptury musí být 1 až 32767")
+        if not params or not all(math.isfinite(float(p)) for p in params):
+            raise ValueError("receptura nemá platné parametry")
+        if not self.tags.get("plc.alive"):
+            raise ValueError("recepturu nelze předat – PLC nekomunikuje")
         self._hset("Hmi.RecipeNumber", number)
         for i in range(self.cfg["interface"]["recipe_params"]):
             self._hset(f"Hmi.RecipeParam[{i}]", float(params[i]) if i < len(params) else 0.0)
@@ -86,6 +111,25 @@ class PlcAdapter:
 
     # ---------------------------------------------------------------- smyčka
     async def run(self):
+        fresh = asyncio.create_task(self._freshness())
+        try:
+            await self._run()
+        finally:
+            fresh.cancel()
+
+    async def _freshness(self):
+        """Hlídá stáří dat nezávisle na čtení: to může při výpadku sítě čekat i 5 s na odpověď."""
+        while True:
+            if self.tags.get("plc.alive") and not self._life_ok():
+                log.warning("PLC %s: data jsou starší než %d ms", self.host, self.pc["life_timeout_ms"])
+                self.tags.update({"plc.alive": False})
+                self._fail_pending("offline")
+            await asyncio.sleep(0.05)
+
+    def _life_ok(self):
+        return time.monotonic() - self.last_life_change < self.pc["life_timeout_ms"] / 1000
+
+    async def _run(self):
         backoff = 1
         while not self._stop:
             try:
@@ -122,6 +166,11 @@ class PlcAdapter:
         self.rseq = self.lay.get(cur, "Hmi.RecipeSeq", base=self.wa[0])
         self._hset("Hmi.CmdSeq", self.seq)
         self._hset("Hmi.RecipeSeq", self.rseq)
+        # po restartu HMI převzít i recepturu, jinak by se v PLC přepsala nulami
+        mine = self.lay.get(self.hmi, "Hmi.RecipeNumber", base=self.wa[0])
+        if mine == 0:
+            for p in ["Hmi.RecipeNumber"] + [f"Hmi.RecipeParam[{i}]" for i in range(self.cfg["interface"]["recipe_params"])]:
+                self._hset(p, self.lay.get(cur, p, base=self.wa[0]))
         self.last_life_change = time.monotonic()
         self.tags.update({"plc.connected": True, "plc.error": ""})
         log.info("PLC připojeno %s:%s DB%s (%d B)", self.host, self.port, self.pc["db"], self.lay.size)
@@ -171,6 +220,9 @@ class PlcAdapter:
     def _commands(self, buf):
         g = lambda p: self.lay.get(buf, p)  # noqa: E731
         now = time.monotonic()
+        if not self.tags.get("plc.alive"):
+            self._fail_pending("offline")      # nic neodkládat na dobu, až se PLC rozběhne
+            return
         if self.pending:
             code, arg, seq, t0, fut, name = self.pending
             if g("Plc.CmdAckSeq") == seq:
@@ -178,28 +230,37 @@ class PlcAdapter:
                 if not fut.done():
                     fut.set_result(("ok" if res >= 0 else "rejected", res))
                 self.tags.update({"plc.lastCmd": f"{name}:{'ok' if res >= 0 else res}"})
-                self.pending = None
+                self._clear_cmd()
             elif now - t0 > 2.0:
                 if not fut.done():
                     fut.set_result(("timeout", None))
                 self.tags.update({"plc.lastCmd": f"{name}:timeout"})
-                self.pending = None
-        if not self.pending and self.cmdq and self.tags.get("plc.alive"):
-            code, arg, fut, name = self.cmdq.popleft()
+                self._clear_cmd()
+        while not self.pending and self.cmdq:
+            code, arg, fut, name, t_in = self.cmdq.popleft()
+            if now - t_in > CMD_MAX_AGE and name not in ("stop", "tstop"):   # opožděné zastavení je v pořádku
+                if not fut.done():
+                    fut.set_result(("expired", None))
+                continue
             self.seq = (self.seq % 30000) + 1
             self._hset("Hmi.CmdCode", code)
             self._hset("Hmi.CmdArg", arg)
             self._hset("Hmi.CmdSeq", self.seq)
             self.pending = (code, arg, self.seq, now, fut, name)
 
+    def _clear_cmd(self):
+        """Vyřízený příkaz nenechávat v DB: druhá pojistka proti zopakování po restartu PLC."""
+        self.pending = None
+        self._hset("Hmi.CmdCode", 0)
+        self._hset("Hmi.CmdArg", 0)
+
     def _fail_pending(self, why):
-        items = list(self.cmdq)
+        futs = [it[2] for it in self.cmdq]
         self.cmdq.clear()
         if self.pending:
-            items.append(self.pending[:0] + (None, None, self.pending[4], None))
-            self.pending = None
-        for it in items:
-            fut = it[2]
+            futs.append(self.pending[4])
+        self._clear_cmd()
+        for fut in futs:
             if fut and not fut.done():
                 fut.set_result((why, None))
 
@@ -210,7 +271,7 @@ class PlcAdapter:
         if life != self.last_plc_life:
             self.last_plc_life = life
             self.last_life_change = now
-        alive = now - self.last_life_change < self.pc["life_timeout_ms"] / 1000
+        alive = self._life_ok()
         itf = self.cfg["interface"]
         st = g("Plc.State")
         t = {
@@ -222,7 +283,7 @@ class PlcAdapter:
             "plc.ActiveRecipe": g("Plc.ActiveRecipe"),
             "plc.GoodParts": g("Plc.GoodParts"),
             "plc.BadParts": g("Plc.BadParts"),
-            "plc.CycleTime": round(g("Plc.CycleTime"), 3),
+            "plc.CycleTime": real(g("Plc.CycleTime")),
             "plc.StopRequested": g("Plc.StopRequested"),
             "plc.TotalStop": g("Plc.TotalStop"),
             "plc.Homed": g("Plc.Homed"),
@@ -234,10 +295,17 @@ class PlcAdapter:
         for a in self.cfg["actuators"]:
             p = f"Plc.Actuator[{a['index']}]."
             t[f"plc.act.{a['id']}"] = {
-                "status": g(p + "Status"), "pos": round(g(p + "Pos"), 3), "speed": round(g(p + "Speed"), 3),
+                "status": g(p + "Status"), "pos": real(g(p + "Pos")), "speed": real(g(p + "Speed")),
                 "ready": g(p + "Ready"), "error": g(p + "Error"), "manual": g(p + "Manual"),
                 "sensors": [g(f"{p}Sensor[{i}]") for i in range(len(a["sensors"]))],
             }
+        bad = [a["id"] for a in self.cfg["actuators"]
+               if None in (t[f"plc.act.{a['id']}"]["pos"], t[f"plc.act.{a['id']}"]["speed"])]
+        if t["plc.CycleTime"] is None:
+            bad.append("doba cyklu")
+        t["plc.invalid"] = bad
+        if bad and bad != self.tags.get("plc.invalid"):
+            log.warning("PLC posílá neplatné číslo (NaN): %s", ", ".join(bad))
         self.tags.update(t)
 
 
@@ -271,7 +339,9 @@ class SimPlc:
         self.single = False
         self.total_stop = False
         self.random_faults = True
-        self.last_seq = self.g("Hmi.CmdSeq")
+        self.last_seq = 0
+        self.armed = False
+        self.arm_count = 0
         self.last_rseq = 0
         self.last_life = None
         self.life_t = time.monotonic()
@@ -330,7 +400,8 @@ class SimPlc:
     def cycle(self, dt):
         now = time.monotonic()
         life = self.g("Hmi.HmiLife")
-        if life != self.last_life:
+        life_new = life != self.last_life
+        if life_new:
             self.last_life, self.life_t = life, now
         ok = now - self.life_t < 1.0
         if self.hmi_ok and not ok and self.state in ("run", "stopping", "homing"):
@@ -340,17 +411,25 @@ class SimPlc:
         pl = self.g("Header.PlcLife")
         self.s("Header.PlcLife", 0 if pl >= 30000 else pl + 1)
 
+        # stejně jako NR_HmiInterface: po startu a po výpadku se příkaz jen převezme
         seq = self.g("Hmi.CmdSeq")
+        armed = self.armed and ok
+        if not ok:
+            self.armed, self.arm_count = False, 0
+        elif not self.armed:
+            self.arm_count += life_new
+            self.armed = self.arm_count >= 2
         if seq != self.last_seq:
             self.last_seq = seq
-            res = self.command(self.g("Hmi.CmdCode"), self.g("Hmi.CmdArg")) if ok else -2
+            res = self.command(self.g("Hmi.CmdCode"), self.g("Hmi.CmdArg")) if armed else -2
             self.s("Plc.CmdResult", res)
             self.s("Plc.CmdAckSeq", seq)
         rs = self.g("Hmi.RecipeSeq")
-        if rs != self.last_rseq:
+        if armed and rs != self.last_rseq:
             self.last_rseq = rs
-            self.s("Plc.ActiveRecipe", self.g("Hmi.RecipeNumber"))
-            self.s("Plc.RecipeAckSeq", rs)
+            if self.g("Hmi.RecipeNumber") > 0:
+                self.s("Plc.ActiveRecipe", self.g("Hmi.RecipeNumber"))
+                self.s("Plc.RecipeAckSeq", rs)
         self.speed = self.g("Hmi.SpeedOverride") or 100
 
         act = self.active()

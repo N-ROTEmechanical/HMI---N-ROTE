@@ -58,8 +58,20 @@ def same_card(a: str, b: str) -> bool:
     return bool(fa and fb and fa & fb)
 
 
+# Ukázkoví uživatelé z náhledu (index.html). Jen pro simulaci – na stroji se nikdy nesmí přihlásit.
+DEMO_USERS = [
+    {"id": "op", "name": "Jana Horáková", "role": "Obsluha", "lvl": 1, "card": "04:A3:7F:21"},
+    {"id": "se", "name": "Tomáš Beneš", "role": "Seřizovač", "lvl": 2, "card": "04:9C:11:E8"},
+    {"id": "mt", "name": "Servisní technik", "role": "Údržba", "lvl": 3, "card": "04:55:B0:3D"},
+    {"id": "ps", "name": "Petr Svoboda", "role": "Obsluha", "lvl": 1, "card": "04:2E:6A:C9"},
+    {"id": "lk", "name": "Lucie Králová", "role": "Obsluha", "lvl": 1, "card": "04:D1:08:5B"},
+    {"id": "md", "name": "Martin Dvořák", "role": "Obsluha", "lvl": 1, "card": "04:77:F4:90"},
+]
+_DEMO = {(u["name"], u["card"]) for u in DEMO_USERS}
+
+
 class Users:
-    def __init__(self, data_dir: str, seed: list | None = None):
+    def __init__(self, data_dir: str, seed: list | None = None, demo: bool = False):
         self.path = os.path.join(data_dir, "users.json")
         self.users: list[dict] = []
         try:
@@ -69,8 +81,21 @@ class Users:
         except FileNotFoundError:
             self.users = list(seed or [])
         except Exception as e:  # noqa: BLE001
-            log.warning("users.json nelze načíst: %s", e)
+            log.error("users.json nelze načíst (%s), poškozený soubor uložen jako users.json.bad", e)
             self.users = list(seed or [])
+            try:
+                os.replace(self.path, self.path + ".bad")
+            except OSError:
+                pass
+        if demo:
+            self.users = self.users or [dict(u) for u in DEMO_USERS]
+        else:
+            n = len(self.users)
+            self.users = [u for u in self.users if (u.get("name"), u.get("card")) not in _DEMO]
+            if len(self.users) != n:
+                log.warning("vynecháno %d ukázkových uživatelů z náhledu", n - len(self.users))
+            if not self.users:
+                log.warning("není založen žádný uživatel: python -m nrote_core add-user machine.yaml --name … --card …")
 
     def save(self, users: list[dict]):
         clean = []

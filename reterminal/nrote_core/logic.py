@@ -54,7 +54,10 @@ class Logic:
         elif status == "rejected":
             self._event("warn", f"PLC odmítlo {name.upper()} (kód {code})", source, code=code)
         else:
-            self._event("warn", f"{name.upper()}: PLC nepotvrdilo ({status})", source)
+            why = {"expired": "neprovedeno, PLC včas nepřevzalo příkaz – stiskněte znovu",
+                   "offline": "neprovedeno, PLC nekomunikuje", "cancelled": "zrušeno povelem STOP",
+                   "timeout": "PLC příkaz nepotvrdilo"}.get(status, status)
+            self._event("warn", f"{name.upper()}: {why}", source)
 
     def _event(self, kind, text, source, **kw):
         ev = {"kind": kind, "text": text, "source": source, "t": time.time(), **kw}
@@ -108,6 +111,15 @@ class Logic:
                 self.command(m["cmd"], f"can.{mod['role']}")
             if not edge and "plc_input" in m:
                 self.plc.set_input(m["plc_input"], bool(state))
+
+    def can_link(self, mod, ok: bool):
+        """Modul začal posílat data (ok) nebo přestal / restartoval: jeho vstupy v PLC vypnout a zneplatnit."""
+        idx = [m["plc_input"] for m in mod.get("inputs", []) or [] if "plc_input" in m]
+        idx += [a["plc_input"] for a in (mod.get("gestures") or {}).values() if isinstance(a, dict) and "plc_input" in a]
+        for i in idx:
+            self.plc.set_input_ok(int(i), ok)
+        if not ok:
+            self.touch_state.pop(mod["role"], None)      # ťuknutí a kroky z doby výpadku se nepočítají
 
     # ------------------------------------------------------------------ CAN-TOUCH: gesta
     def can_touch(self, mod, t):

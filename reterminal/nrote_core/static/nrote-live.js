@@ -1,6 +1,7 @@
 /* nrote-live.js – napojení grafiky (index.html) na službu nrote-core přes WebSocket.
    nrote-core ho připojí na konec stránky. Bez nrote-core (náhled v prohlížeči, artefakt) se nic nemění
-   a index.html dál simuluje stroj sám.
+   a index.html dál simuluje stroj sám. Stránka otevřená ze služby stroj nikdy nesimuluje: bez spojení
+   se službou ji celou zakryje hláška a ovládání nic nedělá.
 
    V živém režimu (NR.live):
    - stav stroje, krok, kusy, doba cyklu a hlášení přicházejí z PLC (DB NR_HMI),
@@ -51,7 +52,8 @@
   function apply() {
     const t = NR.tags;
     const alive = !!t['plc.alive'];
-    banner(alive ? '' : (t['plc.connected'] ? 'PLC neodpovídá (čítač života stojí)' :
+    const bad = t['plc.invalid'] || [];
+    banner(alive ? (bad.length ? 'PLC posílá neplatnou hodnotu: ' + bad.join(', ') : '') : (t['plc.connected'] ? 'PLC neodpovídá (čítač života stojí)' :
       'Bez spojení s PLC' + (t['plc.error'] ? ' – ' + t['plc.error'] : '')));
     if (!alive) return;
     const name = t['plc.StateName'] || 'init';
@@ -73,6 +75,22 @@
     if (sig !== NR.sig) { NR.sig = sig; render(); }
   }
 
+  /* ---------- bez spojení se službou: celá obrazovka, žádná simulace ---------- */
+  let offEl = null;
+  function offline(text) {
+    if (!offEl) {
+      offEl = document.createElement('div');
+      offEl.id = 'nr-offline';
+      offEl.style.cssText = 'position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;' +
+        'background:#0b1118;color:#fff;font:600 34px/1.4 system-ui;text-align:center;padding:40px;white-space:pre-line';
+      document.body.appendChild(offEl);
+    }
+    offEl.textContent = text;
+    offEl.style.display = text ? 'flex' : 'none';
+    if (text) { S.state = 'stop'; S.stopReq = false; S.single = false; S.hm = null; NR.sig = ''; M.goal = null; M.queue = []; }
+  }
+  const refuse = () => toast('Bez spojení se službou terminálu', 'wa');
+
   let bannerEl = null;
   function banner(text) {
     if (!bannerEl) {
@@ -87,24 +105,24 @@
 
   /* ---------- přesměrování ovládání do PLC ---------- */
   H.hook('start', o => function () {
-    if (!NR.live) return o();
+    if (!NR.live) return refuse();
     if (!S.user && NR.cfg && NR.cfg.hmi && NR.cfg.hmi.require_login) return o(); // zobrazí výzvu k přihlášení
     NR.cmd('start');
   });
-  H.hook('stop', o => function () { if (!NR.live) return o(); NR.cmd('stop'); });
+  H.hook('stop', o => function () { if (!NR.live) return refuse(); NR.cmd('stop'); });
   H.hook('ack', o => function () {
-    if (!NR.live) return o();
+    if (!NR.live) return refuse();
     if (S.user && !can('ack')) return toast('Kvitaci poruch nemáte povolenou');
     NR.cmd('ack');
   });
   H.hook('homeStart', o => function () {
-    if (!NR.live) return o();
+    if (!NR.live) return refuse();
     if (S.state === 'run') return toast('Nejprve zastavte stroj');
     NR.cmd('home');
   });
-  H.hook('homeTick', o => function (dt) { if (!NR.live) return o(dt); });
+  H.hook('homeTick', o => function () { /* výchozí polohu řídí PLC */ });
   H.hook('espBtn', o => function (id) {
-    if (NR.live && ['start', 'stop', 'ack', 'tstop'].includes(id)) return; // vyhodnotí nrote-core
+    if (!NR.live || ['start', 'stop', 'ack', 'tstop'].includes(id)) return; // vyhodnotí nrote-core
     return o(id);
   });
   /* ---------- servis: ruční pohyby do PLC (Hmi.ManualIndex/Cmd/Speed/Target) ----------
@@ -119,7 +137,7 @@
     M.goal = Object.assign({ id, index, cmd, speed: 0, target: 0, until: performance.now() + 20000 }, opts || {});
   }
   H.hook('drvOp', o => function (f) {
-    if (!NR.live) return o(f);
+    if (!NR.live) return refuse();
     const [c, v] = String(f).split(':');
     if (['dprev', 'dnext', 'xon'].includes(c)) return o(f);       // jen výběr a stav obrazovky
     if (!H.canMan()) return;
@@ -168,9 +186,9 @@
       if (a.status === 3 || a.status === 2) { const t = a.status === 3 ? 1 : 0; if (H.CYS[k].t !== t) { H.CYS[k].t = t; H.CYS[k].el = 0; } }
     });
     const x = act('X1');
-    if (x) { S.ax = x.pos; S.xtgt = null; S.refRun = false; S.axRef = x.status !== 5; }
+    if (x && x.pos !== null) { S.ax = x.pos; S.xtgt = null; S.refRun = false; S.axRef = x.status !== 5; }
     const r = act('R1');
-    if (r) { S.rang = S.rtgt = r.pos; S.rhome = false; S.rref = r.status !== 5; }
+    if (r && r.pos !== null) { S.rang = S.rtgt = r.pos; S.rhome = false; S.rref = r.status !== 5; }
     const m1 = act('M1');
     if (m1 && !(M.goal && M.goal.id === 'M1') && !HOLD[H.hold]) S.m1 = Math.sign(m1.speed || 0);
   };
@@ -178,9 +196,8 @@
   /* ---------- uživatelé a RFID čtečka ---------- */
   function usersJson() { return JSON.stringify(H.USERS.map(u => ({ id: u.id, name: u.name, role: u.role, lvl: u.lvl, card: u.card, off: !!u.off }))); }
   function applyUsers(list) {
-    if (!Array.isArray(list) || !list.length) { NR.sent.users = ''; return; }   // prázdné úložiště: pošle se seznam z grafiky
-    H.USERS.length = 0;
-    list.forEach(u => H.USERS.push(Object.assign({ last: '' }, u)));
+    H.USERS.length = 0;                      // ukázkové uživatele náhledu nikdy neposílat do služby
+    (Array.isArray(list) ? list : []).forEach(u => H.USERS.push(Object.assign({ last: '' }, u)));
     NR.sent.users = usersJson();
   }
   setInterval(() => {
@@ -211,7 +228,7 @@
 
   function capture(sel, fn) {
     const el = document.querySelector(sel);
-    if (el) el.addEventListener('click', e => { if (NR.live) { e.stopImmediatePropagation(); e.preventDefault(); fn(); } }, true);
+    if (el) el.addEventListener('click', e => { e.stopImmediatePropagation(); e.preventDefault(); if (NR.live) fn(); else refuse(); }, true);
   }
   capture('#bTs', () => NR.cmd('tstop'));
   capture('#estop', () => toast('TOTAL STOP je bezpečnostní tlačítko – vyhodnocuje ho PLC'));
@@ -234,7 +251,7 @@
     ws.onmessage = e => {
       const m = JSON.parse(e.data);
       if (m.t === 'hello') {
-        retry = 0; NR.live = true; NR.sim = !!m.sim; NR.tags = m.tags || {}; NR.sent = {};
+        retry = 0; NR.live = true; offline(''); NR.sim = !!m.sim; NR.tags = m.tags || {}; NR.sent = {};
         applyConfig(m.config || {}); applyUsers(m.users); apply();
         toast(NR.sim ? 'Připojeno k nrote-core (simulace PLC)' : 'Připojeno k nrote-core', 'ok');
       } else if (m.t === 'tags') {
@@ -253,10 +270,11 @@
       }
     };
     ws.onclose = () => {
-      if (NR.live) banner('Bez spojení se službou nrote-core');
       NR.live = false; NR.ws = null;
+      offline('Bez spojení se službou terminálu\nStav stroje není známý. Spojení se obnovuje…');
       setTimeout(connect, Math.min(5000, 500 * 2 ** retry++));
     };
   }
+  offline('Připojuji se ke službě terminálu…');
   connect();
 })();

@@ -33,11 +33,12 @@ class CanMaster:
         self.cc = cfg["can"]
         self.tags = tags
         self.on_input = on_input   # fn(module, input_no 1..4, pressed: bool | None, edge: bool, held: bool)
+        self.on_link = None        # fn(module, ok) – modul začal / přestal posílat data
         self.on_touch = None       # fn(module, stav dotyku) – gesta vyhodnocuje Logic
         self.interface = interface
         self.channel = channel or self.cc["interface"]
         self.mods = {m["node"]: dict(m) for m in self.cc["modules"]}
-        self.state = {n: {"seen": 0.0, "nmt": None, "edges": None, "online": False} for n in self.mods}
+        self.state = {n: {"seen": 0.0, "nmt": None, "edges": None, "in": None, "fresh": False, "online": False} for n in self.mods}
         self.scene = {}        # node -> (scene, brightness, flags)
         self.lamps = {}        # node -> [m1..m4]
         self.sent_at = {}
@@ -281,6 +282,7 @@ class CanMaster:
                     log.warning("CAN %s: %s", self.channel, msg)
                 self.tags.update({"can.connected": False, "can.error": msg})
             finally:
+                self._all_lost()
                 if self.bus:
                     try:
                         self.bus.shutdown()
@@ -310,6 +312,21 @@ class CanMaster:
             self._send(0x080, b"")
             await asyncio.sleep(self.cc["sync_ms"] / 1000)
 
+    def _lost(self, n):
+        """Modul neodpovídá nebo restartoval: zapomenout jeho stav, nic z doby výpadku neprovádět."""
+        st = self.state[n]
+        st["edges"] = st["in"] = None
+        if st["fresh"] and self.on_link:
+            self.on_link(self.mods[n], False)
+        st["fresh"] = False
+
+    def _all_lost(self):
+        """Celá sběrnice je nedostupná (rozhraní zmizelo, chyba ovladače)."""
+        for n, st in self.state.items():
+            self._lost(n)
+            st["seen"], st["online"], st["nmt"] = 0.0, False, None
+            self.tags.update({f"can.{self.mods[n]['role']}.online": False})
+
     async def _watch(self):
         """Hlídání heartbeat modulů a periodické obnovení RPDO (modul po restartu dostane stav)."""
         while True:
@@ -322,9 +339,9 @@ class CanMaster:
                     self.tags.update({f"can.{role}.online": online})
                     if online:
                         log.info("modul %s (uzel %d) online", role, n)
-                        st["edges"] = None
                         self.sent_at[n] = 0
                     else:
+                        self._lost(n)
                         log.warning("modul %s (uzel %d) neodpovídá", role, n)
                 if now - self.sent_at.get(n, 0) > 1.0:
                     self.sent_at[n] = now
@@ -359,7 +376,7 @@ class CanMaster:
             st["seen"] = time.monotonic()
             nmt = NMT_STATES.get(d[0] & 0x7F, hex(d[0]))
             if d[0] == 0x00:            # boot-up: modul po restartu čeká na nové RPDO
-                st["edges"] = None
+                self._lost(node)
                 self.sent_at[node] = 0
             if nmt != st["nmt"]:
                 st["nmt"] = nmt
@@ -372,6 +389,14 @@ class CanMaster:
             self.tags.update({f"can.{role}.emcy": {"code": f"0x{code:04X}", "text": EMCY_TEXT.get(code, ""),
                                                    "t": time.time()}})
         elif fn == 0x180:
+            now = time.monotonic()
+            if st["fresh"] and now - st["seen"] >= self.cc["node_timeout_ms"] / 1000:
+                self._lost(node)        # ozval se po výpadku dřív, než si toho všiml _watch
+            st["seen"] = now
+            if not st["fresh"]:
+                st["fresh"] = True
+                if self.on_link:
+                    self.on_link(m, True)
             if m["type"] == "button" and len(d) >= 5:
                 self._button(m, st, d)
             elif m["type"] == "touch" and len(d) >= 4:
@@ -388,18 +413,18 @@ class CanMaster:
         inputs = [bool(d[0] >> i & 1) for i in range(4)]
         held = [bool(d[5] >> i & 1) for i in range(4)] if len(d) >= 6 else [False] * 4
         edges = list(d[1:5])
-        prev_in = self.tags.get(f"can.{role}.in")
+        prev_in = st["in"]           # None = první data po startu / výpadku: předat i výchozí stav
         self.tags.update({f"can.{role}.in": inputs, f"can.{role}.held": held})
         if st["edges"] is not None and self.on_input:
             for i in range(4):
                 k = (edges[i] - st["edges"][i]) & 0xFF
                 if 0 < k < 10:
                     self.on_input(m, i + 1, True, True, held[i])
-        if prev_in is not None and self.on_input:
+        if self.on_input:
             for i in range(4):
-                if prev_in[i] != inputs[i]:
+                if prev_in is None or prev_in[i] != inputs[i]:
                     self.on_input(m, i + 1, inputs[i], False, held[i])
-        st["edges"] = edges
+        st["edges"], st["in"] = edges, inputs
 
 
 # ====================================================================== simulované moduly

@@ -13,6 +13,7 @@ import logging
 import os
 import signal
 import sys
+import time
 
 from . import config as C
 from .canbus import CanMaster, SimModules
@@ -20,7 +21,7 @@ from .dblayout import IF_VERSION, build, gen_scl, offsets_table
 from .esp import EspAdapter, NoPanel
 from .logic import Logic
 from .plc import PlcAdapter, SimPlc
-from .rfid import RfidReader, Users
+from .rfid import RfidReader, Users, card_forms
 from .tags import TagDB
 from .web import Web
 
@@ -51,13 +52,14 @@ class Core:
                 self.can = CanMaster(cfg, self.tags)
         self.logic = Logic(cfg, self.tags, self.plc, self.can, self.esp)
         self.data_dir = self._data_dir(cfg["hmi"]["data_dir"])
-        self.users = Users(self.data_dir, cfg.get("users"))
+        self.users = Users(self.data_dir, cfg.get("users"), demo=bool(sim))
         self.logic.users = self.users
         self.rfid = RfidReader(cfg, self.logic.rfid_card) if rfid else None
         self.esp.on_button = self.logic.panel_button
         if self.can:
             self.can.on_input = self.logic.can_input
             self.can.on_touch = self.logic.can_touch
+            self.can.on_link = self.logic.can_link
         self.tags.update({"core.sim": bool(sim), "machine": cfg.get("machine", {})})
 
     def _sim_dirty(self):
@@ -226,6 +228,29 @@ Vygenerováno z `machine.yaml` příkazem `python -m nrote_core gen-plc`. Neupra
     print(f"SCL pro TIA zapsáno do {out} (DB {lay.size} B, LayoutHash {lay.hash})")
 
 
+ROLES = {"Obsluha": 1, "Seřizovač": 2, "Údržba": 3}
+
+
+def cmd_add_user(cfg, name, card, role):
+    d = cfg["hmi"]["data_dir"]
+    os.makedirs(d, exist_ok=True)
+    users = Users(d, cfg.get("users"))
+    if not card_forms(card):
+        print(f"neplatné číslo karty: {card}", file=sys.stderr)
+        return 2
+    other = users.by_card(card)
+    if other:
+        print(f"karta už patří uživateli {other['name']}", file=sys.stderr)
+        return 2
+    users.save(users.users + [{"id": f"u{int(time.time() * 1000):x}", "name": name, "role": role,
+                               "lvl": ROLES[role], "card": card}])
+    st = os.stat(d)
+    if os.geteuid() == 0:
+        os.chown(users.path, st.st_uid, st.st_gid)      # služba běží pod uživatelem nrote
+    print(f"Uživatel {name} ({role}) založen. Teď: sudo systemctl restart nrote-core")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="nrote_core", description="Služba reTerminalu N-ROTE")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -243,6 +268,11 @@ def main(argv=None):
     g = sub.add_parser("gen-plc", help="vygenerovat SCL zdroje pro TIA Portal")
     g.add_argument("config")
     g.add_argument("-o", "--out", help="výstupní složka (výchozí plc/generated/<typ>)")
+    u = sub.add_parser("add-user", help="založit uživatele s kartou (první údržba na novém terminálu)")
+    u.add_argument("config")
+    u.add_argument("--name", required=True)
+    u.add_argument("--card", required=True, help="číslo karty, jak ho ukáže displej po přiložení")
+    u.add_argument("--role", choices=list(ROLES), default="Údržba")
     a = ap.parse_args(argv)
 
     try:
@@ -258,6 +288,8 @@ def main(argv=None):
     if a.cmd == "gen-plc":
         cmd_gen_plc(cfg, a.out or os.path.join(REPO, "plc", "generated", str(cfg["machine"]["type"])))
         return 0
+    if a.cmd == "add-user":
+        return cmd_add_user(cfg, a.name, a.card, a.role)
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
     for noisy in ("snap7", "can", "aiohttp.access"):

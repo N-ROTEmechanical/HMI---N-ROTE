@@ -111,4 +111,9 @@ fi
 echo
 echo "Hotovo. Stav:  systemctl status nrote-core   Log:  journalctl -u nrote-core -f"
 echo "HMI:  http://127.0.0.1:${HTTP_PORT}/?kiosk=1   Servis:  http://127.0.0.1:${HTTP_PORT}/service"
+if [[ ! -s /var/lib/nrote/users.json ]]; then
+  echo "Není založen žádný uživatel. Přiložte kartu ke čtečce (displej ukáže její číslo) a spusťte:"
+  echo "  cd /opt/nrote/reterminal && sudo /opt/nrote/venv/bin/python -m nrote_core add-user /etc/nrote/machine.yaml --name 'Jméno' --card ČÍSLO"
+  echo "  sudo systemctl restart nrote-core"
+fi
 echo "Restartujte reTerminal, aby se spustil kiosk."

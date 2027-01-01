@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import logging
 import os
 
@@ -24,7 +25,20 @@ STATIC = os.path.join(HERE, "static")
 
 
 def _json(o):
-    return json.dumps(o, ensure_ascii=False, default=str)
+    try:
+        return json.dumps(o, ensure_ascii=False, default=str, allow_nan=False)
+    except ValueError:                      # NaN/Infinity nejsou platný JSON, prohlížeč by zprávu zahodil
+        return json.dumps(_finite(o), ensure_ascii=False, default=str)
+
+
+def _finite(o):
+    if isinstance(o, float):
+        return o if math.isfinite(o) else None
+    if isinstance(o, dict):
+        return {k: _finite(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_finite(v) for v in o]
+    return o
 
 
 class Web:
