@@ -34,10 +34,14 @@ const (
 	MaxIOData = 1440
 )
 
-// Version of the software reported in I&M0 and in the GSDML file.
+// GSDMLRelease is the SoftwareRelease in the GSDML file. It changes only with
+// the file, so that an update of the software needs no new import in TIA.
+const GSDMLRelease = "V0.2.0"
+
+// Version of the software reported in I&M0.
 const (
 	VersionMajor = 0
-	VersionMinor = 2
+	VersionMinor = 3
 	VersionPatch = 0
 )
 

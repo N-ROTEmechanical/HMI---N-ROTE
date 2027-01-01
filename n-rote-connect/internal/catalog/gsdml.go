@@ -62,7 +62,7 @@ func GSDML() ([]byte, error) {
 		"Family": ProductFamily, "Order": OrderNumber, "DAPIdent": DAPIdent, "MaxSlots": MaxSlots,
 		"Bytes4": []int{0, 1, 2, 3}, "Bits8": []int{0, 1, 2, 3, 4, 5, 6, 7},
 		"Interval": MinDeviceInterval, "MaxIO": MaxIOData, "Modules": mods,
-		"SW": fmt.Sprintf("V%d.%d.%d", VersionMajor, VersionMinor, VersionPatch),
+		"SW": GSDMLRelease,
 	})
 	return b.Bytes(), err
 }

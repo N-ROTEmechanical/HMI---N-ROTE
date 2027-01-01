@@ -46,7 +46,9 @@ with Client() as c:
         time.sleep(0.01)
 ```
 
-Úplný příklad je `sdk/python/examples/demo32.py`. V jednom vlákně používejte jednoho klienta. C, C++ i Node.js mohou číst socket přímo; knihovny pro ně zatím nejsou.
+Aplikace v Go uvnitř tohoto repozitáře používají `internal/ipc.Client`, vzorem je `internal/testapp`.
+
+Úplný příklad v Pythonu je `sdk/python/examples/demo32.py`. V jednom vlákně používejte jednoho klienta. C, C++ i Node.js mohou číst socket přímo; knihovny pro ně zatím nejsou.
 
 ## Měřené časy ve `status`
 

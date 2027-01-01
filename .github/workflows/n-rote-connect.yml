@@ -19,13 +19,13 @@ jobs:
         with:
           go-version: '1.26'
           cache: false
-      - run: test -z "$(gofmt -l cmd internal)"
+      - run: test -z "$(gofmt -l cmd internal plc gsdml)"
       - run: go vet ./...
       - run: go test -race ./...
       - run: go build -o /tmp/nrote-profinet ./cmd/nrote-profinet
       - run: NROTE_PROFINET=/tmp/nrote-profinet python3 -m unittest discover -s sdk/python
-      - run: deploy/build-release.sh arm64
+      - run: deploy/build-kit.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: nrote-connect-arm64
-          path: n-rote-connect/dist/*.tar.gz
+          name: nrote-reterminal-test
+          path: n-rote-connect/dist/*

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -139,13 +140,21 @@ func ethernet(cfg config.Config, log *slog.Logger) (adapter.Network, error) {
 	if err != nil {
 		return adapter.Network{}, fmt.Errorf("interface %s: %w", cfg.Interface, err)
 	}
-	n := adapter.Network{Name: cfg.Interface, Port: p, IP: cur}
+	n := adapter.Network{Name: cfg.Interface, Port: p, IP: cur,
+		Listen: func(*l2.Mux) (device.ListenPacketFunc, error) { return netcfg.Listen(cfg.Interface), nil }}
 	if cfg.ManageIP {
+		var mu sync.Mutex
+		applied := cur
 		n.ApplyIP = func(s dcp.IPSuite) error {
-			if have, ok := netcfg.Current(cfg.Interface); ok && have.Addr == s.Addr && have.Mask == s.Mask {
+			mu.Lock()
+			defer mu.Unlock()
+			if have, ok := netcfg.Current(cfg.Interface); ok && have.Addr == s.Addr && have.Mask == s.Mask && netcfg.Same(applied, s) {
 				return nil // the PLC confirms the address at every start
 			}
 			err := netcfg.Apply(cfg.Interface, s)
+			if err == nil {
+				applied = s
+			}
 			log.Info("IP address changed", "ip", s.String(), "err", err)
 			return err
 		}

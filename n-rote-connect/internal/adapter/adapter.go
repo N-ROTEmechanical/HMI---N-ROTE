@@ -112,7 +112,7 @@ func New(cfg config.Config, n Network, log *slog.Logger, notify func()) (*Adapte
 		log.Error("stored name and address are unusable, starting with the configuration", "err", err)
 	}
 	// An address assigned permanently in an earlier run.
-	if ip := a.dev.IP(); n.ApplyIP != nil && ip.Addr.IsValid() && !ip.Addr.IsUnspecified() && ip.Addr != n.IP.Addr {
+	if ip := a.dev.IP(); n.ApplyIP != nil && ip.Addr.IsValid() && !ip.Addr.IsUnspecified() && ip != n.IP {
 		if err := n.ApplyIP(ip); err != nil {
 			log.Error("cannot restore the IP address", "ip", ip.String(), "err", err)
 		}

@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"os/exec"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/otfabric/go-profinet/dcp"
@@ -91,14 +92,44 @@ func Commands(iface string, s dcp.IPSuite) ([][]string, error) {
 	return cmds, nil
 }
 
-// Apply gives the interface the suite.
+// Same reports whether both suites configure the interface alike. A gateway
+// equal to the address means that there is none.
+func Same(a, b dcp.IPSuite) bool {
+	gw := func(s dcp.IPSuite) netip.Addr {
+		if !s.Gateway.IsValid() || s.Gateway.IsUnspecified() || s.Gateway == s.Addr {
+			return netip.IPv4Unspecified()
+		}
+		return s.Gateway
+	}
+	return a.Addr == b.Addr && a.Mask == b.Mask && gw(a) == gw(b)
+}
+
+// Listen opens UDP sockets that only see the interface, so that PROFINET
+// cannot be reached through Wi-Fi. It needs CAP_NET_RAW.
+func Listen(iface string) func(context.Context, string, string) (net.PacketConn, error) {
+	lc := net.ListenConfig{Control: func(_, _ string, c syscall.RawConn) error {
+		var err error
+		if e := c.Control(func(fd uintptr) { err = syscall.BindToDevice(int(fd), iface) }); e != nil {
+			return e
+		}
+		return err
+	}}
+	return lc.ListenPacket
+}
+
+// Apply gives the interface the suite. When the new address is refused, the
+// previous one returns.
 func Apply(iface string, s dcp.IPSuite) error {
 	cmds, err := Commands(iface, s)
 	if err != nil {
 		return err
 	}
-	for _, c := range cmds {
+	old, had := Current(iface)
+	for i, c := range cmds {
 		if err := run(c...); err != nil {
+			if back, e := Commands(iface, old); i == 1 && had && e == nil {
+				_ = run(back[1]...)
+			}
 			return err
 		}
 	}

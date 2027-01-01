@@ -17,6 +17,22 @@ Vše běželo na **virtuálním PC x86-64 se 4 jádry**, běžným jádrem 6.18 
 
 Při zkoušce výpadku se našla chyba: po vypnutí síťového rozhraní se zařízení už neozvalo. Je opravená a má test.
 
+### Testovací sada pro panel, verze 0.3.0
+
+Virtuální Ubuntu 24.04 (x86-64, plně emulovaný procesor), skutečný systemd a NetworkManager, simulovaná Wi-Fi karta (`mac80211_hwsim`), simulované PLC na druhém síťovém portu.
+
+| Zkouška | Výsledek |
+|---|---|
+| Instalace jedním souborem, aktualizace, návrat k předchozí verzi, odinstalace | prošlo |
+| Spuštění přes SSH po kabelu, který má převzít PROFINET | připraví Wi-Fi a zastaví se |
+| Vlastní Wi-Fi: přihlášení druhé karty vypsaným heslem, přidělení adresy | prošlo |
+| Restart systému: Wi-Fi, stránka, služba i název zařízení | obnoví se samo |
+| Přidělení názvu a adresy, 12 s výměny po 16 ms, povel ze stránky | 0 výpadků, povel proveden jednou |
+| PROFINET RPC (UDP 34964) | naslouchá jen na kabelovém portu |
+| Binárky pro 64bitový i 32bitový systém | spustí se v emulaci |
+
+Starší systém s `dhcpcd` místo NetworkManageru a skutečná Wi-Fi reTerminalu vyzkoušené nejsou.
+
 ### Časy na virtuálním PC
 
 Hlídání 3 cykly jako v TIA, 8 až 10 s na měření, Python aplikace s periodou 2 ms. Hodnoty jsou v milisekundách.
@@ -38,6 +54,8 @@ sudo nrote-plcsim -i eth0 -name panel-1 -ip 192.168.0.20/24 -cycle 8 -t 60s
 ```
 
 ## Plán zkoušek na hardwaru
+
+První zkoušku se stránkou přes Wi-Fi popisuje [reterminal-zkouska.md](reterminal-zkouska.md). Zde je úplný plán.
 
 Ke každé zkoušce zapište typ a firmware PLC, verzi TIA, desku, jádro (`uname -a`) a verzi adaptéru.
 
@@ -67,7 +85,7 @@ Před každou zkouškou nechte v aplikaci rozdělaný povel 1. `StartPulse` nikd
 
 ### C. Časy, každý cyklus nejméně 1 h
 
-Cykly 8, 4 a 2 ms, v klidu a při zátěži (`stress-ng --cpu 4`, `iperf3`, běžící HMI v prohlížeči). Zaznamenejte `status` z API a záznam z Wiresharku přes TAP nebo zrcadlený port switche. Cyklus je použitelný, když nedojde k výpadku a nejdelší interval je pod polovinou hlídací doby. Pokud nevyjde, zkuste v unitě `CPUSchedulingPolicy=fifo` a potom jádro PREEMPT_RT, vždy s novým měřením.
+Začněte na 16 ms, potom 8, 4 a 2 ms, v klidu a při zátěži (`stress-ng --cpu 4`, `iperf3`, běžící HMI v prohlížeči). Zaznamenejte `status` z API a záznam z Wiresharku přes TAP nebo zrcadlený port switche. Cyklus je použitelný, když nedojde k výpadku a nejdelší interval je pod polovinou hlídací doby. Pokud nevyjde, zkuste v unitě `CPUSchedulingPolicy=fifo` a potom jádro PREEMPT_RT, vždy s novým měřením.
 
 Wireshark: `pn_io` pro cyklická data, `pn_dcp` pro názvy a adresy, `_ws.expert` pro chyby.
 

@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>N-ROTE Connect – zkouška PROFINET</title>
+<style>
+:root{--bg:#14181c;--card:#1e242a;--line:#333c45;--text:#eef2f5;--dim:#a3b0bb;--ok:#3ecf7a;--warn:#f5b83d;--err:#ff6b61;--acc:#4da3ff}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,"Segoe UI",Roboto,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0;margin-right:auto}
+.sim{padding:2px 10px;border-radius:4px;background:var(--warn);color:#14181c;font-weight:700}
+main{display:grid;gap:12px;padding:12px;max-width:1280px;margin:0 auto;grid-template-columns:repeat(12,minmax(0,1fr))}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;grid-column:span 6;min-width:0}
+section.wide{grid-column:1/-1}
+@media(max-width:820px){section{grid-column:1/-1}}
+h2{font-size:16px;margin:0 0 10px}
+ol{list-style:none;margin:0;padding:0}
+ol li{display:flex;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
+ol li:first-child{border-top:0}
+.mark{flex:0 0 26px;height:26px;border-radius:50%;border:2px solid var(--dim);display:grid;place-items:center;font-weight:700;font-size:14px;color:var(--dim)}
+li.ok .mark{background:var(--ok);border-color:var(--ok);color:#10241a}
+li.now .mark{border-color:var(--warn);color:var(--warn)}
+li small{display:block;color:var(--dim);font-size:14px}
+li.ok small{display:none}
+button,.btn{font:inherit;color:var(--text);background:#2b343d;border:1px solid #4a5763;border-radius:6px;min-height:44px;padding:8px 16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button:hover,.btn:hover{background:#36414c}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.go{background:#1f6f43;border-color:#2f9a60}
+button.stop{background:#8a2f29;border-color:#bb4840}
+button:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:10px}
+label{display:block;font-size:14px;color:var(--dim)}
+input{font:inherit;color:var(--text);background:#11151a;border:1px solid #4a5763;border-radius:6px;min-height:44px;padding:8px 10px;width:150px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 8px 6px 0;border-top:1px solid var(--line);font-weight:400;vertical-align:top}
+thead th{border-top:0;color:var(--dim);font-size:14px}
+tbody th{color:var(--dim)}
+code{font:13px/1.5 ui-monospace,Consolas,monospace;word-break:break-all}
+#testbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+body.test #testcard{border-color:var(--warn);box-shadow:0 0 0 2px var(--warn)}
+#msg{min-height:1.5em;color:var(--warn);margin:8px 0 0}
+#events{max-height:340px;overflow:auto;margin:0;padding:0;list-style:none}
+#events li{padding:5px 0 5px 12px;border-left:3px solid var(--dim);margin-bottom:4px}
+#events .ok{border-color:var(--ok)}#events .warn{border-color:var(--warn)}#events .error{border-color:var(--err)}
+#events time{color:var(--dim);margin-right:10px;font-variant-numeric:tabular-nums}
+#login{max-width:360px;margin:12vh auto;padding:20px;background:var(--card);border:1px solid var(--line);border-radius:8px}
+#login input{width:100%;margin:4px 0 12px}
+.bad{color:var(--err)}.good{color:var(--ok)}
+.note{color:var(--dim);font-size:14px;margin:8px 0 0}
+</style>
+</head>
+<body>
+<form id="login" hidden>
+  <h2>N-ROTE Connect</h2>
+  <label for="pw">Heslo z instalace</label>
+  <input id="pw" type="password" autocomplete="current-password" required>
+  <button>Přihlásit</button>
+  <p id="loginmsg" class="bad" role="alert"></p>
+</form>
+<div id="app" hidden>
+<header>
+  <h1>N-ROTE Connect – zkouška PROFINET</h1>
+  <span class="sim" id="sim" hidden>SIMULOVANÉ PLC</span>
+  <a class="btn" href="/api/report">Stáhnout protokol</a>
+</header>
+<main>
+  <section>
+    <h2>Průběh zprovoznění</h2>
+    <ol id="steps"></ol>
+  </section>
+  <section id="testcard">
+    <div id="testbar"><h2 style="margin:0">Povely a hodnoty</h2><button id="mode" aria-pressed="false">Zapnout testovací režim</button></div>
+    <p class="note" id="modenote"></p>
+    <div class="row">
+      <button class="go" data-cmd="1">Povel 1 – Start</button>
+      <button class="stop" data-cmd="2">Povel 2 – Stop</button>
+    </div>
+    <form class="row" id="values">
+      <div><label for="real">REAL</label><input id="real" inputmode="decimal" value="21.5"></div>
+      <div><label for="dint">DINT</label><input id="dint" inputmode="numeric" value="-123456"></div>
+      <button>Poslat hodnoty</button>
+    </form>
+    <p id="msg" role="status"></p>
+    <table><tbody>
+      <tr><th>Odesláno povelů</th><td id="c-sent"></td></tr>
+      <tr><th>Provedlo PLC</th><td id="c-done"></td></tr>
+      <tr><th>Neprovedeno po obnovení spojení</th><td id="c-not"></td></tr>
+      <tr><th>Bez odpovědi nebo zahozeno</th><td id="c-lost"></td></tr>
+    </tbody></table>
+    <p class="note">Povely jen nastaví impuls v bloku NRC_Demo32. Nezapojujte je na pohon ani na bezpečnostní funkci.</p>
+  </section>
+  <section>
+    <h2>Data</h2>
+    <table>
+      <thead><tr><th></th><th>Do PLC</th><th>Z PLC</th></tr></thead>
+      <tbody>
+        <tr><th>REAL</th><td id="t-real"></td><td id="f-real"></td></tr>
+        <tr><th>DINT</th><td id="t-dint"></td><td id="f-dint"></td></tr>
+        <tr><th>Číslo povelu</th><td id="t-seq"></td><td id="f-seq"></td></tr>
+        <tr><th>Čítač života</th><td id="t-life"></td><td id="f-life"></td></tr>
+      </tbody>
+    </table>
+    <p class="note">32 bytů do PLC</p><code id="t-hex"></code>
+    <p class="note">32 bytů z PLC</p><code id="f-hex"></code>
+  </section>
+  <section>
+    <h2>Spojení a časy</h2>
+    <table><tbody id="conn"></tbody></table>
+  </section>
+  <section>
+    <h2>Soubory pro TIA Portal</h2>
+    <div class="row" id="files"></div>
+  </section>
+  <section>
+    <h2>Události</h2>
+    <ul id="events"></ul>
+  </section>
+</main>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const set=(id,v)=>{const e=$(id);if(e.textContent!==String(v))e.textContent=v};
+async function api(path,body){
+  const o=body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)};
+  const r=await fetch(path,o);
+  const d=await r.json().catch(()=>({}));
+  if(r.status===401&&path!=="/api/login")showLogin();
+  if(!r.ok)throw new Error(d.error||"Chyba "+r.status);
+  return d;
+}
+let timer=null,state=null;
+function showLogin(){clearTimeout(timer);timer=null;$("app").hidden=true;$("login").hidden=false;$("pw").focus()}
+$("login").addEventListener("submit",async e=>{
+  e.preventDefault();$("loginmsg").textContent="";
+  try{await api("/api/login",{password:$("pw").value});$("pw").value="";start()}
+  catch(x){$("loginmsg").textContent=x.message}
+});
+const num=v=>v===null||v===undefined?"neplatné číslo":String(v);
+const ms=us=>(us/1000).toLocaleString("cs",{minimumFractionDigits:1,maximumFractionDigits:1})+" ms";
+function steps(s){
+  const t=s.status||{};
+  return [
+    ["Služba PROFINET běží",s.adapter,"Služba se spouští. Když to trvá déle než minutu, spusťte instalaci znovu."],
+    ["Kabel zapojený",s.adapter&&t.link_up,"Zapojte Ethernet do portu "+(t.interface||"")+" a do sítě s PLC."],
+    ["Název zařízení přidělený"+(t.station_name?": "+t.station_name:""),s.adapter&&!!t.station_name,"V TIA Portalu: Assign device name, zařízení s MAC "+(t.mac||"")+"."],
+    ["PLC připojené"+(s.connected&&t.plc_name?": "+t.plc_name:""),s.connected,(t.config_mismatch||[]).join("; ")||t.last_lost_reason||"Nahrajte do PLC hardwarovou konfiguraci. Název v TIA a v zařízení musí být stejný."],
+    ["PLC v RUN",s.run,"Přepněte PLC do RUN."],
+    ["Blok NRC_Demo32 odpovídá",s.valid,"Zavolejte blok v OB1 a zkontrolujte adresu tagu NrcOut."],
+    ["Data souhlasí oběma směry",s.echo_ok,"PLC vrací jiné hodnoty. Zkontrolujte adresy tagů NrcIn a NrcOut."],
+    ["Povel provedený",s.counters.done>0,"Zapněte testovací režim a pošlete povel 1."],
+  ];
+}
+function rows(el,list){
+  const h=list.map(r=>r.join("\u0001")).join("\u0002");
+  if(el.dataset.h===h)return;el.dataset.h=h;
+  el.replaceChildren(...list.map(([a,b])=>{const tr=document.createElement("tr"),th=document.createElement("th"),td=document.createElement("td");th.textContent=a;td.textContent=b;tr.append(th,td);return tr}));
+}
+function render(s){
+  state=s;const t=s.status||{};
+  $("sim").hidden=t.interface!=="sim";
+  let current=true;
+  const st=steps(s),h=JSON.stringify(st);
+  if($("steps").dataset.h!==h){
+    $("steps").dataset.h=h;
+    $("steps").replaceChildren(...st.map(([name,ok,hint],i)=>{
+      const li=document.createElement("li"),m=document.createElement("span"),d=document.createElement("div");
+      m.className="mark";m.textContent=ok?"✓":i+1;d.textContent=name;
+      if(ok)li.className="ok";
+      else if(current){li.className="now";current=false;const q=document.createElement("small");q.textContent=hint;d.append(q)}
+      li.append(m,d);return li}));
+  }
+  document.body.classList.toggle("test",s.test_mode);
+  $("mode").textContent=s.test_mode?"Vypnout testovací režim":"Zapnout testovací režim";
+  $("mode").setAttribute("aria-pressed",s.test_mode);
+  const left=s.test_mode?Math.max(0,Math.ceil((new Date(s.test_until)-new Date(s.now))/60000)):0;
+  set("modenote",s.test_mode?"TESTOVACÍ REŽIM JE ZAPNUTÝ, sám se vypne do "+left+" min.":"Vypnuto: stránka jen sleduje, povely ani hodnoty měnit nejdou.");
+  document.querySelectorAll("[data-cmd]").forEach(b=>b.disabled=!s.test_mode||!s.valid||s.pending);
+  $("values").querySelector("button").disabled=!s.test_mode;
+  const c=s.counters;set("c-sent",c.sent);set("c-done",c.done);set("c-not",c.not_executed);set("c-lost",c.lost);
+  const a=s.to_plc,b=s.from_plc;
+  set("t-real",num(a.real));set("t-dint",a.dint);set("t-seq",a.seq);set("t-life",a.life);set("t-hex",a.hex);
+  for(const k of["real","dint","seq","life","hex"])set("f-"+k,s.valid?(k==="real"?num(b.real):b[k]):"–");
+  for(const k of["real","dint"])$("f-"+k).className=s.valid?(a[k]===b[k]?"good":"bad"):"";
+  const r=t.rx_interval||{},has=r.samples>0;
+  rows($("conn"),[
+    ["IP adresa",(t.ip||"–").split("/")[0]],["MAC adresa",t.mac||"–"],["PLC",t.plc_address||"–"],
+    ["Cyklus",t.cycle_us?ms(t.cycle_us)+", hlídání "+ms(t.watchdog_us):"–"],
+    ["Interval rámců, medián / P99",has?ms(r.p50_us)+" / "+ms(r.p99_us):"–"],
+    ["Nejdelší interval od připojení",has?ms(r.max_ever_us):"–"],
+    ["Rámce přijaté / odeslané",(t.frames_received||0)+" / "+(t.frames_sent||0)],
+    ["Výpadky spojení",String(s.counters.outages)],
+    ["Odpojení kabelu",String(t.link_downs||0)],
+  ]);
+  const ev=s.events.slice(-100).reverse(),key=ev.length?ev[0].time+s.events.length:"";
+  if($("events").dataset.h!==key){
+    $("events").dataset.h=key;
+    $("events").replaceChildren(...ev.map(e=>{const li=document.createElement("li"),tm=document.createElement("time");li.className=e.kind;tm.textContent=new Date(e.time).toLocaleTimeString("cs");li.append(tm,e.text);return li}));
+  }
+}
+async function poll(){
+  try{render(await api("/api/state"));$("app").style.opacity=1}
+  catch(x){if(!$("app").hidden){$("app").style.opacity=.45;set("msg","Stránka nemá spojení se zařízením: "+x.message)}}
+  if(!$("app").hidden)timer=setTimeout(poll,300);
+}
+async function act(path,body){try{await api(path,body);set("msg","")}catch(x){set("msg",x.message)}}
+$("mode").addEventListener("click",()=>act("/api/test-mode",{on:!state.test_mode}));
+document.querySelectorAll("[data-cmd]").forEach(b=>b.addEventListener("click",()=>act("/api/command",{code:+b.dataset.cmd})));
+$("values").addEventListener("submit",e=>{
+  e.preventDefault();
+  const real=Number($("real").value.replace(",",".")),dint=Number($("dint").value);
+  if($("real").value.trim()===""||!Number.isFinite(real))return set("msg","REAL není číslo.");
+  if($("dint").value.trim()===""||!Number.isInteger(dint)||Math.abs(dint)>2147483647)return set("msg","DINT musí být celé číslo do ±2147483647.");
+  act("/api/values",{real,dint});
+});
+async function start(){
+  try{
+    const f=await api("/api/files");
+    $("files").replaceChildren(...f.map(n=>{const a=document.createElement("a");a.className="btn";a.href="/files/"+encodeURIComponent(n);a.textContent=n;a.style.wordBreak="break-all";return a}));
+    $("login").hidden=true;$("app").hidden=false;set("msg","");clearTimeout(timer);poll();
+  }catch(x){if($("login").hidden){$("login").hidden=false;$("loginmsg").textContent=x.message}}
+}
+start();
+</script>
+</body>
+</html>

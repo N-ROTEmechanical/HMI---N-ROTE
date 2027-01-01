@@ -26,11 +26,16 @@ Název a adresa přidělené z TIA natrvalo jsou v `/var/lib/nrote-connect`, se 
 ```sh
 sudo ./install.sh              # z rozbalené nové verze; nastavení zůstane
 sudo /opt/nrote-connect/current/install.sh --rollback
+sudo /opt/nrote-connect/current/install.sh --uninstall   # odstraní vše, port vrátí systému
 ```
 
 Verze jsou vedle sebe v `/opt/nrote-connect/releases`. Když se nová nespustí, instalátor vrátí předchozí sám. Součty v balíčku odhalí poškození, **podpis zatím chybí**, balíček proto berte jen z vlastního repozitáře.
 
 Při změně modulů nebo struktury dat vydejte nový GSDML s novým datem a aktualizujte Pi a projekt v TIA společně.
+
+## Testovací stránka
+
+Instaluje ji `install.sh --web`. Běží jako samostatná služba `nrote-web` na portu 8088, bez zvláštních práv, a používá stejné lokální API jako každá jiná aplikace. Její pád ani pomalý prohlížeč přenos s PLC nezdrží. Pozor: zapisuje do modulu 32 bytů, nenechávejte ji proto běžet současně s vlastní aplikací, která do něj zapisuje také. Vypnutí: `sudo systemctl disable --now nrote-web`. Heslo a port jsou v `/etc/nrote-connect/web.json`.
 
 ## Hlídání
 

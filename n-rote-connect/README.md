@@ -11,8 +11,9 @@ Není to bezpečnostní zařízení ani PROFIsafe. Bezpečnostní funkce zůstá
 | [docs/analyza-stacku.md](docs/analyza-stacku.md) | Porovnání stacků, licence, volba, podmínky pro komerční nasazení |
 | [docs/architektura.md](docs/architektura.md) | Části systému, pravidla platnosti dat, ochrana proti opakování povelů |
 | [docs/tia-portal.md](docs/tia-portal.md) | Instalace na Pi a zprovoznění v TIA Portalu |
+| [docs/reterminal-zkouska.md](docs/reterminal-zkouska.md) | **Zkouška s PLC na reTerminalu přes Wi-Fi, začněte tady** |
 | [docs/testovani.md](docs/testovani.md) | Výsledky měření a plán zkoušek na hardwaru |
-| [docs/api.md](docs/api.md) | Lokální API a Python SDK |
+| [docs/api.md](docs/api.md) | Lokální API, Python SDK a klient v Go |
 | [docs/provoz.md](docs/provoz.md) | Nastavení, aktualizace, návrat k předchozí verzi, závady |
 
 ## Vyzkoušení bez hardwaru
@@ -29,6 +30,7 @@ python3 sdk/python/examples/demo32.py --socket /tmp/nrc.sock
 | Složka | Obsah |
 |---|---|
 | `cmd/nrote-profinet` | služba adaptéru |
+| `cmd/nrote-web` | testovací stránka: průběh zprovoznění, data, povely, protokol |
 | `cmd/nrote-gsdml` | generátor GSDML |
 | `cmd/nrote-plcsim` | simulované PLC na skutečném Ethernetu, měří zpoždění |
 | `internal/catalog` | datové moduly a identita zařízení; z nich vzniká model i GSDML |
@@ -44,4 +46,5 @@ go build -o /tmp/nrote-profinet ./cmd/nrote-profinet
 NROTE_PROFINET=/tmp/nrote-profinet python3 -m unittest discover -s sdk/python
 go run ./cmd/nrote-gsdml -date 20270101   # po změně modulů; datum vydání zvyšte a starý soubor smažte
 deploy/build-release.sh arm64             # instalační balíček do dist/
+deploy/build-kit.sh                       # jeden soubor pro zkoušku na panelu
 ```

@@ -4,11 +4,13 @@ Postup zatím nikdo neprošel na skutečném hardwaru. Názvy v TIA se podle ver
 
 ## 1. Raspberry Pi
 
+Nejrychlejší cesta je jeden soubor s testovací stránkou, viz [reterminal-zkouska.md](reterminal-zkouska.md). Ruční postup:
+
 Potřebujete 64bitový Raspberry Pi OS nebo Debian. K Pi se připojujte přes **Wi-Fi**, adresu kabelového portu převezme PLC.
 
 ```sh
-tar xzf nrote-connect-0.2.0-arm64.tar.gz
-cd nrote-connect-0.2.0-arm64
+tar xzf nrote-connect-0.3.0-arm64.tar.gz
+cd nrote-connect-0.3.0-arm64
 sudo ./install.sh --interface eth0
 systemctl status nrote-profinet
 ```
@@ -26,7 +28,7 @@ Pokud má adresu portu dál spravovat systém, například když přes ni běž�
 1. Přetáhněte N-ROTE Connect do síťového pohledu a spojte ho s PLC (**Assign IO controller**).
 2. Zkontrolujte sloty: 1 = Status and diagnostics, 2 = 32 bytes input, 3 = 32 bytes output. Musí odpovídat `/etc/nrote-connect/profinet.json`.
 3. Ve vlastnostech portu nastavte název, například `panel-1`, a adresu ve stejné podsíti jako PLC.
-4. **Advanced options > Real time settings > IO cycle:** Update time **8 ms**, Accepted update cycles without IO data **3**. Hodnotu 10 ms PROFINET RT nenabízí, doby jsou 1, 2, 4, 8, 16 ms a dál po dvojnásobcích. Zařízení povoluje nejméně 2 ms.
+4. **Advanced options > Real time settings > IO cycle:** Update time **16 ms**, Accepted update cycles without IO data **3**. Teprve když zkouška hodinu běží bez výpadku, zkuste 8 ms. Hodnotu 10 ms PROFINET RT nenabízí, doby jsou 1, 2, 4, 8, 16 ms a dál po dvojnásobcích. Zařízení povoluje nejméně 2 ms.
 5. Připojte PC ke stejné síti, v síťovém pohledu klepněte pravým na zařízení, **Assign device name**, vyberte podle MAC adresy a přiřaďte.
 
 MAC adresu vypíše `cat /sys/class/net/eth0/address`.
