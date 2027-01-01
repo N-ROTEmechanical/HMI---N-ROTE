@@ -52,7 +52,7 @@ Hlídání aplikace (výchozích 500 ms) a hlídání PROFINET (v TIA výchozí 
 
 Chrání tři nezávislé vrstvy:
 
-1. **Relace.** Každá změna spojení s PLC zvýší číslo relace. Zápis se starým číslem adaptér odmítne (`stale_session`) a aplikace musí rozdělané povely zahodit. Data zapsaná před navázáním spojení se do PLC nedostanou.
+1. **Relace.** Každá změna spojení s PLC a každé přepnutí PLC mezi RUN a STOP zvýší číslo relace. Zápis se starým číslem adaptér odmítne (`stale_session`) a aplikace musí rozdělané povely zahodit. Data zapsaná před navázáním spojení se do PLC nedostanou.
 2. **Python SDK** si novou relaci nepřevezme potichu, `write()` vyvolá výjimku `SessionChanged`.
 3. **Blok v PLC** bere povel jako změnu pořadového čísla. První telegram po výpadku číslo jen převezme a povel neprovede (`AckResult = -1`).
 

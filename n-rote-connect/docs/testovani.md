@@ -17,7 +17,7 @@ Vše běželo na **virtuálním PC x86-64 se 4 jádry**, běžným jádrem 6.18 
 
 Při zkoušce výpadku se našla chyba: po vypnutí síťového rozhraní se zařízení už neozvalo. Je opravená a má test.
 
-### Testovací sada pro panel, verze 0.3.0
+### Testovací sada pro panel, verze 0.3.1
 
 Virtuální Ubuntu 24.04 (x86-64, plně emulovaný procesor), skutečný systemd a NetworkManager, simulovaná Wi-Fi karta (`mac80211_hwsim`), simulované PLC na druhém síťovém portu.
 
@@ -29,7 +29,12 @@ Virtuální Ubuntu 24.04 (x86-64, plně emulovaný procesor), skutečný systemd
 | Restart systému: Wi-Fi, stránka, služba i název zařízení | obnoví se samo |
 | Přidělení názvu a adresy, 12 s výměny po 16 ms, povel ze stránky | 0 výpadků, povel proveden jednou |
 | PROFINET RPC (UDP 34964) | naslouchá jen na kabelovém portu |
+| Přechod z vlastní Wi-Fi do sítě PLC a zpět | systém ho nepovolí, s vypnutou ochranou by prošel |
+| Záznam událostí po restartu panelu | zůstane |
+| Povel z doby, kdy bylo PLC ve STOP, po přepnutí do RUN | odmítnut (simulované PLC) |
 | Binárky pro 64bitový i 32bitový systém | spustí se v emulaci |
+
+Zkouška odhalila, že síťová karta s hardwarovým filtrem VLAN zahodí všechna cyklická data, protože PROFINET používá značku s VLAN 0. Název a adresa přitom přiřadit jdou, spojení ale nevznikne. Instalace proto zavádí modul jádra `8021q`, který VLAN 0 povolí.
 
 Starší systém s `dhcpcd` místo NetworkManageru a skutečná Wi-Fi reTerminalu vyzkoušené nejsou.
 

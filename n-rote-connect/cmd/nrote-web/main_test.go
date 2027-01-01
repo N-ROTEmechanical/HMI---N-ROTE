@@ -69,10 +69,11 @@ func (b browser) until(what string, f func(testapp.State) bool) {
 
 func open(t *testing.T, socket string) browser {
 	ctx, cancel := context.WithCancel(context.Background())
-	app := testapp.New(socket)
+	rec := &recorder{path: filepath.Join(t.TempDir(), "record")}
+	app := testapp.New(socket, rec.add)
 	done := make(chan struct{})
 	go func() { app.Run(ctx); close(done) }()
-	srv := httptest.NewServer(newServer(settings{Password: "zkusebni-heslo"}, app))
+	srv := httptest.NewServer(newServer(settings{Password: "zkusebni-heslo"}, app, rec))
 	t.Cleanup(func() { srv.Close(); cancel(); <-done })
 	jar, _ := cookiejar.New(nil)
 	return browser{t, &http.Client{Jar: jar}, srv.URL}
@@ -161,11 +162,11 @@ func TestWithPLC(t *testing.T) {
 	b.want(409, "POST", "/api/command", `{"code":1}`)
 	start()
 	b.until("recovery", func(s testapp.State) bool { return s.Valid && s.EchoOK })
-	time.Sleep(200 * time.Millisecond)
+	time.Sleep(600 * time.Millisecond) // the timing is in the record
 	b.until("no repeated command", func(s testapp.State) bool { return s.Counters.Sent == 1 && s.Counters.Done == 1 })
 	b.want(200, "POST", "/api/test-mode", `{"on":false}`)
 	b.want(409, "POST", "/api/command", `{"code":1}`)
-	if r := b.want(200, "GET", "/api/report", ""); !strings.Contains(r, "Povel 1 provedlo PLC") || !strings.Contains(r, "výpadek trval") {
+	if r := b.want(200, "GET", "/api/report", ""); !strings.Contains(r, "Povel 1 provedlo PLC") || !strings.Contains(r, "výpadek trval") || strings.Count(r, "Povel 1 provedlo PLC") != 2 || !strings.Contains(r, "stat  cyklus 8000") {
 		t.Fatal(r)
 	}
 }

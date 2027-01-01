@@ -22,7 +22,7 @@ Chyba: `{"ev":"error","id":2,"code":"stale_session","message":"...","session":4}
 
 | Kód | Význam |
 |---|---|
-| `stale_session` | spojení s PLC se změnilo; zahoďte rozdělané povely a zapište s novým číslem `session` |
+| `stale_session` | spojení s PLC se změnilo nebo se PLC přepnulo mezi RUN a STOP; zahoďte rozdělané povely a zapište s novým číslem `session` |
 | `slot_in_use` | slot zapisuje jiná aplikace; uvolní se jejím odpojením |
 | `bad_slot`, `bad_length` | slot neexistuje, není vstupní, nebo má jinou délku |
 | `bad_request` | chybná zpráva |

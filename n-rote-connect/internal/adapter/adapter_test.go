@@ -277,8 +277,19 @@ func TestStoppedApplicationAndPLCStop(t *testing.T) {
 	}
 	p.Device().SetRun(false)
 	wait(t, "PLC stop", func() bool { _, r := a.fromPLC(); return r.Connected && !r.Run && !r.Slots["3"].Valid })
+	// A command given before or during STOP is refused after the return to RUN.
+	_, r := a.fromPLC()
+	if w := a.write(se, demo32.ToPLC{Version: 1, CmdSeq: 1, CmdCode: 1}); w.Code != "stale_session" {
+		t.Fatalf("command from before the stop: %+v", w)
+	}
+	if w := a.write(r.Session, demo32.ToPLC{Version: 1}); w.Ev != "ok" {
+		t.Fatalf("data during the stop: %+v", w)
+	}
 	p.Device().SetRun(true)
 	a.connected()
+	if w := a.write(r.Session, demo32.ToPLC{Version: 1, CmdSeq: 1, CmdCode: 1}); w.Code != "stale_session" {
+		t.Fatalf("command from the stop: %+v", w)
+	}
 	_ = a.c.Close()
 	wait(t, "closed application", func() bool { s, _, _ := p.Device().Input(1, 1); return s[5] == byte(image.ErrorNoApp) })
 }

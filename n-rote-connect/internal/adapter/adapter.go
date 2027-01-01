@@ -127,8 +127,10 @@ func serial(p l2.Port) string {
 }
 
 // Run exchanges data until ctx ends (nil) or the network port fails for good.
-// beat is called while the exchange works; it feeds the watchdog.
+// beat is called while the exchange works, which includes that frames leave
+// as long as a PLC is connected; it feeds the watchdog.
 func (a *Adapter) Run(ctx context.Context, beat func()) error {
+	var tx txCheck
 	t := time.NewTicker(tick)
 	defer t.Stop()
 	for {
@@ -140,10 +142,33 @@ func (a *Adapter) Run(ctx context.Context, beat func()) error {
 		case <-t.C:
 		}
 		a.changed()
-		if beat != nil {
+		a.mu.Lock()
+		conn := a.conn
+		a.mu.Unlock()
+		var sent uint64
+		for _, c := range a.dev.Stats().ARs {
+			sent += c.Provider.Sent
+		}
+		if beat != nil && tx.alive(conn, sent, time.Now()) {
 			beat()
 		}
 	}
+}
+
+// txCheck notices that the stack stopped sending although a PLC is connected.
+type txCheck struct {
+	conn, sent uint64
+	moved      time.Time
+}
+
+// maxTxPause is longer than the longest cycle (512 ms) and watchdog time.
+const maxTxPause = 2 * time.Second
+
+func (c *txCheck) alive(conn, sent uint64, now time.Time) bool {
+	if conn == 0 || conn != c.conn || sent != c.sent {
+		c.conn, c.sent, c.moved = conn, sent, now
+	}
+	return now.Sub(c.moved) <= maxTxPause
 }
 
 // Close ends the PLC connection and stops the device.

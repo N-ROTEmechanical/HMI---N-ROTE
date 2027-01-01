@@ -110,7 +110,8 @@ class Client:
     def write(self, slots: Dict[int, bytes]) -> None:
         """Write input slots atomically.
 
-        Raises SessionChanged once per change of the PLC connection.
+        Raises SessionChanged once per change of the PLC connection
+        or between RUN and STOP.
         """
         self._request({"op": "write", "session": self.session,
                        "data": {str(n): bytes(d).hex() for n, d in slots.items()}})

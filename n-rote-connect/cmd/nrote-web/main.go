@@ -37,6 +37,7 @@ type settings struct {
 	Listen   string `json:"listen"`
 	Password string `json:"password"`
 	Socket   string `json:"socket"`
+	Record   string `json:"record"` // file; empty for none
 	// Profinet is the configuration file that goes into the report.
 	Profinet string `json:"profinet"`
 }
@@ -44,7 +45,8 @@ type settings struct {
 func main() {
 	path := flag.String("config", "/etc/nrote-connect/web.json", "configuration file")
 	flag.Parse()
-	s := settings{Listen: ":8088", Socket: "/run/nrote-connect/profinet.sock", Profinet: "/etc/nrote-connect/profinet.json"}
+	s := settings{Listen: ":8088", Socket: "/run/nrote-connect/profinet.sock", Profinet: "/etc/nrote-connect/profinet.json",
+		Record: "/var/lib/nrote-web/record.log"}
 	b, err := os.ReadFile(*path)
 	if err == nil {
 		err = json.Unmarshal(b, &s)
@@ -57,10 +59,12 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	app := testapp.New(s.Socket)
+	rec := &recorder{path: s.Record}
+	rec.add(testapp.Event{Time: time.Now(), Kind: "info", Text: "Testovací stránka spuštěná"})
+	app := testapp.New(s.Socket, rec.add)
 	done := make(chan struct{})
 	go func() { app.Run(ctx); close(done) }()
-	srv := &http.Server{Addr: s.Listen, Handler: newServer(s, app), ReadHeaderTimeout: 5 * time.Second,
+	srv := &http.Server{Addr: s.Listen, Handler: newServer(s, app, rec), ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 10 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 16 << 10}
 	go func() {
 		<-ctx.Done()
@@ -84,14 +88,15 @@ const (
 type server struct {
 	set      settings
 	app      *testapp.App
+	rec      *recorder
 	mu       sync.Mutex
 	sessions map[string]time.Time
 	failures int
 	window   time.Time
 }
 
-func newServer(s settings, app *testapp.App) http.Handler {
-	v := &server{set: s, app: app, sessions: map[string]time.Time{}}
+func newServer(s settings, app *testapp.App, rec *recorder) http.Handler {
+	v := &server{set: s, app: app, rec: rec, sessions: map[string]time.Time{}}
 	m := http.NewServeMux()
 	m.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
 		b, _ := page.ReadFile("index.html")
@@ -262,8 +267,10 @@ func (s *server) report(w http.ResponseWriter, r *http.Request) {
 	b.WriteByte('\n')
 	section("Události")
 	for _, e := range ev {
-		fmt.Fprintf(&b, "%s  %-5s %s\n", e.Time.Format("2006-01-02 15:04:05.000"), e.Kind, e.Text)
+		b.WriteString(line(e))
 	}
+	section("Záznam včetně předchozích spuštění")
+	b.WriteString(s.rec.tail(1 << 20))
 	section("profinet.json")
 	if d, err := os.ReadFile(s.set.Profinet); err == nil {
 		b.Write(d)

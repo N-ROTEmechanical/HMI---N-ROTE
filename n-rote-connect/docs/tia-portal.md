@@ -9,8 +9,8 @@ Nejrychlejší cesta je jeden soubor s testovací stránkou, viz [reterminal-zko
 Potřebujete 64bitový Raspberry Pi OS nebo Debian. K Pi se připojujte přes **Wi-Fi**, adresu kabelového portu převezme PLC.
 
 ```sh
-tar xzf nrote-connect-0.3.0-arm64.tar.gz
-cd nrote-connect-0.3.0-arm64
+tar xzf nrote-connect-0.3.1-arm64.tar.gz
+cd nrote-connect-0.3.1-arm64
 sudo ./install.sh --interface eth0
 systemctl status nrote-profinet
 ```

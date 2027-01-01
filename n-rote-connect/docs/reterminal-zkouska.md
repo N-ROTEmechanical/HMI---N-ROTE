@@ -12,15 +12,15 @@ Panel je s PLC spojený síťovým kabelem. Vy ho ovládáte z počítače nebo 
 
 ## 1. Nahrání do panelu, asi 5 minut
 
-Soubor `nrote-reterminal-test-0.3.0.run` dostaňte do panelu jedním ze dvou způsobů:
+Soubor `nrote-reterminal-test-0.3.1.run` dostaňte do panelu jedním ze dvou způsobů:
 
 - **USB flash disk:** připojte ho k panelu, soubor zkopírujte do domovské složky a otevřete Terminál.
-- **Po síti:** `scp nrote-reterminal-test-0.3.0.run UZIVATEL@ADRESA_PANELU:` a potom `ssh UZIVATEL@ADRESA_PANELU`.
+- **Po síti:** `scp nrote-reterminal-test-0.3.1.run UZIVATEL@ADRESA_PANELU:` a potom `ssh UZIVATEL@ADRESA_PANELU`.
 
 V panelu spusťte:
 
 ```sh
-sudo bash nrote-reterminal-test-0.3.0.run
+sudo bash nrote-reterminal-test-0.3.1.run
 ```
 
 Instalace na konci vypíše adresu stránky a heslo. Opište si je.
@@ -57,7 +57,7 @@ Stránka sama odškrtává osm kroků a u prvního nesplněného napíše, co ud
 | Nechat běžet 1 hodinu | výpadky spojení 0; nejdelší interval pod polovinou hlídací doby, tedy pod 24 ms při cyklu 16 ms |
 | Totéž s cyklem 8 ms a běžícím HMI na displeji | nejdelší interval pod 12 ms; jinak zůstaňte u 16 ms |
 
-Nakonec dejte **Stáhnout protokol** a soubor pošlete zpět spolu s typem a firmwarem PLC a verzí TIA. Obsahuje stav, události, časy, nastavení sítě a log. Hesla neobsahuje.
+Nakonec dejte **Stáhnout protokol** a soubor pošlete zpět spolu s typem a firmwarem PLC a verzí TIA. Obsahuje stav, události, časy po minutách, nastavení sítě a log. Události a časy v něm zůstanou i po vypnutí panelu. Hesla neobsahuje.
 
 ## Když něco nejde
 
@@ -72,11 +72,11 @@ Nakonec dejte **Stáhnout protokol** a soubor pošlete zpět spolu s typem a fir
 ## Vrácení do původního stavu
 
 ```sh
-sudo bash nrote-reterminal-test-0.3.0.run --uninstall
+sudo bash nrote-reterminal-test-0.3.1.run --uninstall
 ```
 
 Odstraní službu, stránku, nastavení i vlastní Wi-Fi a port vrátí systému.
 
 ## Zabezpečení stránky
 
-Stránka chce heslo, bez testovacího režimu nic nezmění a testovací režim se po 10 minutách sám vypne. Spojení je nešifrované (HTTP), proto je určená ke zkoušce ve vlastní síti, ne pro trvalý provoz u zákazníka. Kdo je připojený k vlastní Wi-Fi panelu, může se přes panel dostat i do sítě PLC. Po zkoušce ji odinstalujte nebo zrušte: `sudo nmcli connection delete nrote-hotspot`.
+Stránka chce heslo, bez testovacího režimu nic nezmění a testovací režim se po 10 minutách sám vypne. Spojení je nešifrované (HTTP), proto je určená ke zkoušce ve vlastní síti, ne pro trvalý provoz u zákazníka. Z vlastní Wi-Fi panelu je dostupný jen panel, ne síť PLC za ním. Po zkoušce ji odinstalujte nebo zrušte: `sudo nmcli connection delete nrote-hotspot`.

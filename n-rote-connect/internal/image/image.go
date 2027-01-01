@@ -1,10 +1,11 @@
 // Package image holds the process image between the applications and the
 // PROFINET stack, and the rules that decide when data may be used.
 //
-// The rule against repeated commands: every change of the PLC connection
-// starts a new session. Data written for an earlier session are refused and
-// never reach the PLC, so a command that was pending when the connection was
-// lost is not executed when it returns.
+// The rule against repeated commands: every change of the PLC connection and
+// every change between RUN and STOP starts a new session. Data written for an
+// earlier session are refused and never reach the PLC, so a command that was
+// pending when the connection was lost or the PLC stopped is not executed
+// when it returns.
 package image
 
 import (
@@ -118,15 +119,15 @@ func (im *Image) Release(owner uint64) {
 
 // SetConnection reports the PLC connection: a number that identifies it, or 0
 // without one. A change starts a new session, also when one connection
-// directly replaced another.
+// directly replaced another and when the PLC starts or stops.
 func (im *Image) SetConnection(conn uint64, run bool) {
 	im.mu.Lock()
 	defer im.mu.Unlock()
-	if conn != im.conn {
-		im.conn = conn
+	run = run && conn != 0
+	if conn != im.conn || run != im.run {
+		im.conn, im.run = conn, run
 		im.session++
 	}
-	im.run = conn != 0 && run
 	if !im.run {
 		for _, s := range im.slots {
 			if s.typ.Dir == catalog.Output {
@@ -168,7 +169,8 @@ type InputSlot struct {
 
 // Inputs evaluates the freshness of every input slot and returns what may be
 // sent. Without a connection nothing is fresh: the first frames of the next
-// connection must not carry what an application wrote before it. Data that are not fresh are replaced by zeros and marked bad.
+// connection must not carry what an application wrote before it. Data that
+// are not fresh are replaced by zeros and marked bad.
 func (im *Image) Inputs(now time.Time) []InputSlot {
 	im.mu.Lock()
 	defer im.mu.Unlock()

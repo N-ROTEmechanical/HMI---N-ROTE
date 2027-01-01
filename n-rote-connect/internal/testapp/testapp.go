@@ -105,12 +105,18 @@ type App struct {
 	changed time.Time // of the values
 	until   time.Time // end of the test mode
 	lostAt  time.Time
+	summary time.Time
 	differs bool // reported: the PLC returns other values
+	record  func(Event)
 }
 
 // New creates the application for the socket of the adapter.
-func New(socket string) *App {
-	a := &App{socket: socket, changed: time.Now()}
+// record receives every event, for a permanent record; nil drops them.
+func New(socket string, record func(Event)) *App {
+	if record == nil {
+		record = func(Event) {}
+	}
+	a := &App{socket: socket, changed: time.Now(), record: record}
 	a.to = demo32.ToPLC{Version: demo32.Version, Real: 21.5, DInt: -123456}
 	for i := range a.to.Bytes {
 		a.to.Bytes[i] = byte(i)
@@ -195,7 +201,9 @@ func (a *App) SetValues(r float32, d int32) error {
 }
 
 func (a *App) event(kind, text string) {
-	a.s.Events = append(a.s.Events, Event{time.Now(), kind, text})
+	e := Event{time.Now(), kind, text}
+	a.record(e)
+	a.s.Events = append(a.s.Events, e)
 	if n := len(a.s.Events) - maxEvents; n > 0 {
 		a.s.Events = append([]Event{}, a.s.Events[n:]...)
 	}
@@ -213,6 +221,7 @@ func (a *App) Run(ctx context.Context) {
 			a.event("error", "Služba PROFINET neodpovídá: "+err.Error())
 		}
 		a.setConnection(image.Snapshot{}, "")
+		a.drop("Povel %d zahozen: služba PROFINET neodpovídá")
 		a.s.Adapter, a.s.Error, a.s.Status = false, err.Error(), nil
 		a.mu.Unlock()
 		select {
@@ -255,7 +264,7 @@ func (a *App) exchange(ctx context.Context) error {
 		switch err := c.Write(slot, data); {
 		case errors.Is(err, image.ErrStaleSession):
 			a.mu.Lock()
-			a.drop("Povel %d zahozen: spojení s PLC se přerušilo")
+			a.drop("Povel %d zahozen: PLC se odpojilo nebo přepnulo RUN/STOP")
 			a.mu.Unlock()
 		case err != nil:
 			return err
@@ -308,6 +317,31 @@ func (a *App) setConnection(sn image.Snapshot, reason string) {
 	}
 }
 
+// summarize records the timing once a minute, for tests over hours. The page
+// does not list it.
+func (a *App) summarize(now time.Time, status json.RawMessage) {
+	if now.Sub(a.summary) < time.Minute {
+		return
+	}
+	var s struct {
+		Cycle    int64  `json:"cycle_us"`
+		Losses   uint64 `json:"losses"`
+		Received uint64 `json:"frames_received"`
+		Interval struct {
+			N   uint64 `json:"samples"`
+			P50 int64  `json:"p50_us"`
+			P99 int64  `json:"p99_us"`
+			Max int64  `json:"max_ever_us"`
+		} `json:"rx_interval"`
+	}
+	if json.Unmarshal(status, &s) != nil || !a.s.Connected || s.Interval.N == 0 {
+		return
+	}
+	a.summary = now
+	a.record(Event{now, "stat", fmt.Sprintf("cyklus %d us, interval medián %d, P99 %d, nejdelší %d us, přijato %d, výpadky %d",
+		s.Cycle, s.Interval.P50, s.Interval.P99, s.Interval.Max, s.Received, s.Losses)})
+}
+
 func find(sn image.Snapshot, name string) int {
 	best := 0
 	for n, s := range sn.Slots {
@@ -337,6 +371,7 @@ func (a *App) step(sn image.Snapshot, status json.RawMessage) (int, []byte, erro
 	}
 	if status != nil {
 		a.s.Status = status
+		a.summarize(now, status)
 		_ = json.Unmarshal(status, &info)
 	}
 	a.setConnection(sn, info.Reason)

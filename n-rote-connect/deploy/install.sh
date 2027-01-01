@@ -17,7 +17,9 @@ units=$root/etc/systemd/system
 nmconf=$root/etc/NetworkManager/conf.d/90-nrote-connect.conf
 dhcpcd=$root/etc/dhcpcd.conf
 hotspot=nrote-hotspot
+isolate=$root/etc/NetworkManager/dispatcher.d/90-nrote-hotspot
 ssid=N-ROTE-panel
+modules=$root/etc/modules-load.d/nrote-connect.conf
 iface='' keep_ip='' watchdog='' web='' wifi='' action=install
 usage() { sed -n '2,11p' "$0"; exit 2; }
 while [ $# -gt 0 ]; do
@@ -128,6 +130,7 @@ setup_wifi() {
 	! command -v rfkill >/dev/null || rfkill unblock wifi || true
 	nmcli radio wifi on
 	nmcli -t connection delete "$hotspot" >/dev/null 2>&1 || true
+	isolate_hotspot
 	nmcli connection add type wifi ifname "$dev" con-name "$hotspot" autoconnect yes ssid "$ssid" \
 		802-11-wireless.mode ap 802-11-wireless.band bg 802-11-wireless.channel 6 \
 		802-11-wireless-security.key-mgmt wpa-psk 802-11-wireless-security.proto rsn \
@@ -141,6 +144,21 @@ setup_wifi() {
 	nmcli connection up "$hotspot" || true
 	nmcli -t connection delete "$hotspot" >/dev/null || true
 	die "vlastní Wi-Fi nejde spustit. Připojte panel k existující Wi-Fi a spusťte instalaci znovu."
+}
+
+# Sharing switches routing on. Whoever joins the panel's Wi-Fi may open the
+# page but must not reach the PLC network behind the panel, nor the reverse.
+isolate_hotspot() {
+	mkdir -p "${isolate%/*}"
+	cat > "$isolate" <<-'EOF'
+		#!/bin/sh
+		# N-ROTE Connect: no routing between the panel's Wi-Fi and its other networks.
+		[ "$2" = up ] && [ "$CONNECTION_ID" = nrote-hotspot ] || exit 0
+		port=$(sed -n 's/.*"interface": *"\([^"]*\)".*/\1/p' /etc/nrote-connect/profinet.json 2>/dev/null)
+		for n in "$1" $port; do echo 0 > "/proc/sys/net/ipv4/conf/$n/forwarding"; done
+	EOF
+	chmod 755 "$isolate"
+	systemctl enable --quiet NetworkManager-dispatcher.service 2>/dev/null || true
 }
 
 addresses() {
@@ -174,7 +192,8 @@ uninstall)
 	rm -f "$units/nrote-web.service" "$units/nrote-profinet.service" "$root/etc/systemd/system.conf.d/90-nrote-watchdog.conf"
 	live systemctl daemon-reload
 	return_port "$port"
-	rm -rf "$opt" "$etc" "$root/var/lib/nrote-connect"
+	rm -rf "$opt" "$etc" "$root/var/lib/nrote-connect" "$root/var/lib/nrote-web" "$root/var/lib/private/nrote-web"
+	rm -f "$isolate" "$modules"
 	live userdel nrote-connect 2>/dev/null || true
 	echo "N-ROTE Connect je odstraněný, port ${port:-Ethernet} zase spravuje systém."
 	# Last, because it may end the connection of whoever runs this.
@@ -223,6 +242,8 @@ if [ -n "$first" ]; then
 	sed -e "s|\"interface\": \"eth0\"|\"interface\": \"$iface\"|" -e "s|\"manage_ip\": true|\"manage_ip\": $manage|" \
 		-e "s|\"address\": \"\"|\"address\": \"$addr\"|" "$here/profinet.json" > "$etc/profinet.json"
 	[ -n "$keep_ip" ] || release_port "$iface"
+	# The hotspot started before the port was known.
+	[ ! -e "$isolate" ] || [ -n "$root" ] || echo 0 > "/proc/sys/net/ipv4/conf/$iface/forwarding"
 fi
 "$opt/releases/$version/nrote-profinet" -check -config "$etc/profinet.json" >/dev/null
 
@@ -231,6 +252,12 @@ if [ -n "$watchdog" ]; then
 	printf '[Manager]\nRuntimeWatchdogSec=14s\n' > "$root/etc/systemd/system.conf.d/90-nrote-watchdog.conf"
 	live systemctl daemon-reexec
 fi
+
+# PROFINET frames carry a priority tag (VLAN 0). Some network adapters drop
+# them in hardware until the kernel's VLAN module has registered VLAN 0.
+mkdir -p "${modules%/*}"
+echo 8021q > "$modules"
+live modprobe 8021q || echo "UPOZORNĚNÍ: modul 8021q chybí; některé síťové karty bez něj data z PLC nepřijmou." >&2
 
 old=$(readlink "$opt/current" || true)
 cp "$here/nrote-profinet.service" "$units/"
@@ -247,6 +274,7 @@ if ! restart; then
 fi
 [ -z "$old" ] || [ "$old" = "releases/$version" ] || ln -sfn "$old" "$opt/previous"
 
+sync # the panel may be switched off right away
 port=$(configured interface profinet.json)
 echo
 echo "N-ROTE Connect $version běží."

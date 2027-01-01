@@ -39,7 +39,7 @@ Instaluje ji `install.sh --web`. Běží jako samostatná služba `nrote-web` na
 
 ## Hlídání
 
-- systemd službu po pádu spustí do 1 s a při zamrznutí výměny dat do 5 s ji restartuje.
+- systemd službu po pádu spustí do 1 s a při zamrznutí výměny dat do 5 s ji restartuje. Pozná i stav, kdy je PLC připojené, ale rámce přestaly odcházet (do 7 s).
 - `install.sh --hw-watchdog` zapne hardwarový watchdog Raspberry Pi: zamrzlý systém se restartuje asi po 14 s.
 - Služba běží pod uživatelem `nrote-connect` a má jen práva na rámce Ethernetu a nastavení sítě.
 
@@ -58,6 +58,7 @@ echo '{"op":"status"}' | timeout 1 socat - UNIX-CONNECT:/run/nrote-connect/profi
 |---|---|
 | `consumer data hold timer expired` | z PLC nepřišla data po dobu hlídání: kabel, switch, STOP sítě |
 | `PLC configuration differs` | moduly v TIA a v `profinet.json` se liší |
+| `CM activity timeout in WaitData` | PLC se hlásí, ale cyklická data nedošla: síťová karta zahazuje značku VLAN 0, ověřte `lsmod \| grep 8021q`; nebo je zahazuje switch |
 | `second PLC refused` | o zařízení žádá druhé PLC |
 | `network port: ...` | síťový port zmizel, služba se spouští znovu |
 | `manage_ip is off` | TIA chce jinou adresu, než má port |
