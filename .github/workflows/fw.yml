@@ -1,0 +1,25 @@
+name: firmware
+
+on:
+  push:
+    paths: ["fw/**", ".github/workflows/fw.yml"]
+  pull_request:
+    paths: ["fw/**", ".github/workflows/fw.yml"]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+      - run: make -C fw test
+      - run: make -C fw
+      - run: pip install --user --break-system-packages unicorn==2.1.4 python-can==4.6.1
+      - run: make -C fw emutest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nrote-fw-${{ github.sha }}
+          path: |
+            fw/build/nrote-*.bin
+            fw/build/nrote-*.nfw
+            fw/build/nrote-*.hex
