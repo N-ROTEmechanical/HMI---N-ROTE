@@ -1,0 +1,50 @@
+// N-ROTE Connect, interface version 1. Import: External source files > Generate blocks.
+// Twin of internal/demo32 (Go) and sdk/python/examples/demo32.py.
+
+TYPE "NRC_Status"            // module "Status and diagnostics", 8 bytes input
+VERSION : 1.0
+   STRUCT
+      IfVersion : USInt;       // 1; 0 = device not reachable
+      Fresh : Bool;          // all input modules carry fresh data
+      AppConnected : Bool;   // an application is connected
+      PlcRun : Bool;         // the device sees this PLC in RUN
+      Spare3 : Bool;
+      Spare4 : Bool;
+      Spare5 : Bool;
+      Spare6 : Bool;
+      Spare7 : Bool;
+      Heartbeat : UInt;      // +1 every 100 ms
+      ErrorCode : UInt;      // 0 ok, 1 no application, 2 application stopped writing
+      Reserved : UInt;
+   END_STRUCT;
+END_TYPE
+
+TYPE "NRC_Demo32_FromPi"     // module "32 bytes input"
+VERSION : 1.0
+   STRUCT
+      IfVersion : UInt;        // 1; 0 = no valid data
+      Life : UInt;           // +1 with every telegram of the application
+      LifeEcho : UInt;       // ToPi.Life as received
+      CmdCode : UInt;        // 1 start example, 2 stop example
+      CmdSeq : UInt;         // a change requests CmdCode once
+      CmdArg : Int;
+      ValueReal : Real;
+      ValueDInt : DInt;
+      Data : Array[0..11] of Byte;
+   END_STRUCT;
+END_TYPE
+
+TYPE "NRC_Demo32_ToPi"       // module "32 bytes output"
+VERSION : 1.0
+   STRUCT
+      IfVersion : UInt;
+      Life : UInt;
+      LifeEcho : UInt;
+      AckSeq : UInt;         // CmdSeq that was dealt with
+      AckResult : Int;       // 0 done, -1 not executed (came with the connection), -2 unknown
+      State : Int;
+      ValueReal : Real;
+      ValueDInt : DInt;
+      Data : Array[0..11] of Byte;
+   END_STRUCT;
+END_TYPE

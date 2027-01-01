@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "interface": "eth0",
+  "station_name": "",
+  "manage_ip": true,
+  "ip": { "address": "", "gateway": "" },
+  "slots": {
+    "1": "STATUS",
+    "2": "IN_32B",
+    "3": "OUT_32B"
+  },
+  "app_timeout_ms": 500,
+  "output_on_loss": "zero",
+  "socket": "/run/nrote-connect/profinet.sock",
+  "state_dir": "/var/lib/nrote-connect"
+}

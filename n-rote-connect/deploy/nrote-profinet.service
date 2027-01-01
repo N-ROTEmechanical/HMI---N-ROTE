@@ -1,0 +1,54 @@
+[Unit]
+Description=N-ROTE Connect PROFINET adapter
+Documentation=https://github.com/N-ROTEmechanical/HMI---N-ROTE
+After=network-pre.target NetworkManager.service
+# Keep trying: the cable or a USB adapter may come later.
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStartPre=/opt/nrote-connect/current/nrote-profinet -check -config /etc/nrote-connect/profinet.json
+ExecStart=/opt/nrote-connect/current/nrote-profinet -config /etc/nrote-connect/profinet.json
+Restart=always
+RestartSec=1
+TimeoutStopSec=15
+# The exchange loop itself reports that it is alive.
+WatchdogSec=5
+
+User=nrote-connect
+Group=nrote-connect
+UMask=0007
+# Raw Ethernet frames and the address of the PROFINET port. Nothing else.
+AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN
+RuntimeDirectory=nrote-connect
+RuntimeDirectoryMode=0750
+StateDirectory=nrote-connect
+StateDirectoryMode=0750
+
+# Ahead of ordinary processes. Real-time scheduling only after a measurement
+# on the target, see docs/testovani.md:
+#CPUSchedulingPolicy=fifo
+#CPUSchedulingPriority=40
+Nice=-10
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_PACKET AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,29 @@
+# github.com/otfabric/go-profinet v0.35.2
+## explicit; go 1.26
+github.com/otfabric/go-profinet
+github.com/otfabric/go-profinet/alarm
+github.com/otfabric/go-profinet/controller
+github.com/otfabric/go-profinet/dcp
+github.com/otfabric/go-profinet/device
+github.com/otfabric/go-profinet/ethernet
+github.com/otfabric/go-profinet/gsdml
+github.com/otfabric/go-profinet/gsdml/typed
+github.com/otfabric/go-profinet/internal/guard
+github.com/otfabric/go-profinet/internal/hook
+github.com/otfabric/go-profinet/internal/logx
+github.com/otfabric/go-profinet/l2
+github.com/otfabric/go-profinet/l2/afpacket
+github.com/otfabric/go-profinet/l2/bpf
+github.com/otfabric/go-profinet/l2/bridge
+github.com/otfabric/go-profinet/l2/npcap
+github.com/otfabric/go-profinet/l2/osport
+github.com/otfabric/go-profinet/lldp
+github.com/otfabric/go-profinet/model
+github.com/otfabric/go-profinet/mrp
+github.com/otfabric/go-profinet/netstack
+github.com/otfabric/go-profinet/pnio
+github.com/otfabric/go-profinet/rpc
+github.com/otfabric/go-profinet/rt
+github.com/otfabric/go-profinet/snmp
+github.com/otfabric/go-profinet/store
+github.com/otfabric/go-profinet/vnet
