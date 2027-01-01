@@ -102,3 +102,12 @@ nrfw_result_t r = nrfw_update(&io, 10, nfw_data, nfw_len);
 | 0x0801F000 | 4 kB | konfigurace ve dvou kopiích |
 
 Zavaděč se po CAN nemění, proto se nesmí měnit `core/image.h` ani začátek `nr_config_t` (magic, size, sequence, node_id, bitrate) a CRC na jejím konci. Zbytek konfigurace měnit jde. Po změně její verze modul načte výchozí hodnoty a adresu si nechá, nastavení je potřeba poslat znovu.
+
+## Opravy zavaděče se po CAN nenahrají
+
+Zavaděč (prvních 16 kB) se po CAN nikdy nepřepisuje, po CAN jde jen aplikace.
+Oprava v zavaděči se proto do už nahraných desek dostane jen přes USB
+(`nrote-<deska>.bin`, BOOT + RESET, `tools/flash-usb.sh`). Týká se to i
+ošetření chyby ECC (NMI_Handler, 2027-01-01): desky nahrané přes USB dřív
+mají zavaděč bez něj. Aplikace ho dostane i po CAN, při chybě ECC v konfiguraci
+nebo odkladišti ale restartuje dokola zavaděč, dokud se nenahraje přes USB.

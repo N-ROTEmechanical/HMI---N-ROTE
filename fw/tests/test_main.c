@@ -46,6 +46,19 @@ void co_hook_comm(bool ok, uint32_t now) { (void)now; comm_events++; last_comm =
 uint32_t co_hook_od_read(uint16_t i, uint8_t s, uint32_t *v, uint8_t *z) { (void)i; (void)s; (void)v; (void)z; return SDO_ABORT_NO_OBJECT; }
 uint32_t co_hook_od_write(uint16_t i, uint8_t s, uint32_t v, uint8_t z) { (void)i; (void)s; (void)v; (void)z; return SDO_ABORT_NO_OBJECT; }
 
+/* náhrada NMI při chybě ECC: další kontrola obsahu flash uvidí chybu */
+volatile uint32_t flash_ecc_errors;
+int ecc_inject;
+uint32_t ecc_mark(void) { return flash_ecc_errors; }
+bool ecc_clean_since(uint32_t mark)
+{
+    if (ecc_inject) {
+        ecc_inject = 0;
+        ++flash_ecc_errors;
+    }
+    return flash_ecc_errors == mark;
+}
+
 static void rx(uint16_t id, const uint8_t *d, uint8_t len, uint32_t now) { co_rx(id, d, len, now); }
 static frame_t *find_sent(uint16_t id)
 {
@@ -188,6 +201,35 @@ static void test_sdo(void)
     CHECK_EQ(stores, before + 1);
     CHECK_EQ(sent[0].d[0], 0x60);
 
+    /* hlídání terminálu nejde vypnout: uzel 1–127, timeout 200–10000 ms, HB > 0 */
+    uint32_t hbc = cfg.hb_consumer;
+    sdo(0x23, 0x1016, 1, (1u << 16) | 0u, 330);
+    CHECK_EQ(resp_u32(), SDO_ABORT_RANGE);
+    sdo(0x23, 0x1016, 1, (0u << 16) | 750u, 331);
+    CHECK_EQ(resp_u32(), SDO_ABORT_RANGE);
+    sdo(0x23, 0x1016, 1, (128u << 16) | 750u, 332);
+    CHECK_EQ(resp_u32(), SDO_ABORT_RANGE);
+    sdo(0x23, 0x1016, 1, (1u << 16) | 20000u, 333);
+    CHECK_EQ(resp_u32(), SDO_ABORT_RANGE);
+    CHECK_EQ(cfg.hb_consumer, hbc);
+    sdo(0x23, 0x1016, 1, (2u << 16) | 1000u, 334);
+    CHECK_EQ(sent[0].d[0], 0x60);
+    CHECK_EQ(cfg.hb_consumer, (2u << 16) | 1000u);
+    cfg.hb_consumer = hbc;
+    sdo(0x2B, 0x1017, 0, 0, 335);
+    CHECK_EQ(resp_u32(), SDO_ABORT_RANGE);
+    CHECK_EQ(cfg.hb_producer_ms, 250);
+    {   /* uložené nesmysly ze starší verze se opraví */
+        nr_config_t bad;
+        config_defaults(&bad, PRODUCT_LIGHT);
+        bad.hb_consumer = 0;
+        bad.hb_producer_ms = 0;
+        config_upgrade(&bad, PRODUCT_LIGHT);
+        CHECK_EQ(bad.hb_consumer, (1u << 16) | 750u);
+        CHECK_EQ(bad.hb_producer_ms, 250);
+    }
+    sdo(0x23, 0x1010, 1, 0x65766173u, 336);    /* uložit, ať editor začíná bez změn */
+
     sdo(0x40, 0x2200, 1, 0, 308);              /* objekt tlačítek na majáku neexistuje */
     CHECK_EQ(resp_u32(), SDO_ABORT_NO_OBJECT);
 
@@ -257,6 +299,10 @@ static void test_config_v2_upgrade(void)
     memset(&c, 0, sizeof c);
     memcpy(&c, img, v2size);
     CHECK(!config_valid(&c));
+    /* dvojitá chyba ECC při čtení stránky: platný obsah se přesto odmítne */
+    ecc_inject = 1;
+    CHECK(!config_raw_valid(img));
+    CHECK(config_raw_valid(img));                  /* bez chyby zase platí */
     config_upgrade(&c, PRODUCT_LIGHT);
     CHECK_EQ(c.version, NR_CONFIG_VERSION);
     CHECK_EQ(c.size, sizeof c);

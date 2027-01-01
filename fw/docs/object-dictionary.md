@@ -95,8 +95,8 @@ Hodnoty se mění v RAM a platí hned. Trvale se uloží zápisem `0x65766173` (
 | 1001:00 | u8 | ro | error register |
 | 1010:01 | u32 | rw | uložit konfiguraci |
 | 1011:01 | u32 | rw | výchozí konfigurace |
-| 1016:01 | u32 | rw | heartbeat konzument `(node << 16) \| ms`, výchozí `0x000102EE` |
-| 1017:00 | u16 | rw | heartbeat producent ms (250) |
+| 1016:01 | u32 | rw | heartbeat konzument `(node << 16) \| ms`, výchozí `0x000102EE`; uzel 1–127, timeout 200–10000 ms (vypnout nejde) |
+| 1017:00 | u16 | rw | heartbeat producent ms (250), 50–10000 |
 | 1018:01–04 | u32 | ro | identita (viz výše) |
 | 1F51:01 | u8 | rw | 1 = běží aplikace; zápis 0 = přejít do zavaděče (viz [can-update.md](can-update.md)) |
 | 1F56:01 | u32 | ro | CRC běžícího FW |

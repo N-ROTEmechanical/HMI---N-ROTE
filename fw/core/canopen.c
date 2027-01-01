@@ -616,9 +616,15 @@ static uint32_t od_write_inner(uint16_t index, uint8_t sub, uint32_t v, uint8_t 
         return 0;
     case 0x1016:
         if (sub != 1) return SDO_ABORT_READONLY;
-        c->hb_consumer = v & 0x00FFFFFFu;
+        /* uzel 1–127, timeout 200–10000 ms: 0 by ztrátu terminálu nikdy nepoznal */
+        if ((v >> 24) != 0 || ((v >> 16) & 0xFFu) < 1u || ((v >> 16) & 0xFFu) > 127u
+            || (v & 0xFFFFu) < 200u || (v & 0xFFFFu) > 10000u) {
+            return SDO_ABORT_RANGE;
+        }
+        c->hb_consumer = v;
         return 0;
     case 0x1017:
+        if ((abort = check_range(v, 50, 10000))) return abort;
         c->hb_producer_ms = (uint16_t)v;
         return 0;
     case 0x2000:

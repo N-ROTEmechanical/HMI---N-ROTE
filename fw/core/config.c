@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include <string.h>
 #include "crc.h"
+#include "ecc.h"
 
 
 /* Výchozí scény. Barvy podle konvence N-ROTE: zelená chod, modrá materiál,
@@ -109,8 +110,10 @@ uint32_t config_crc(const nr_config_t *c)
 
 int config_valid(const nr_config_t *c)
 {
-    return c->magic == NR_CONFIG_MAGIC && c->version == NR_CONFIG_VERSION
+    uint32_t m = ecc_mark();
+    int ok = c->magic == NR_CONFIG_MAGIC && c->version == NR_CONFIG_VERSION
         && c->size == sizeof *c && c->crc == config_crc(c);
+    return ok && ecc_clean_since(m);
 }
 
 _Static_assert(offsetof(nr_config_t, magic) == 0 && offsetof(nr_config_t, size) == 6
@@ -120,17 +123,29 @@ _Static_assert(offsetof(nr_config_t, magic) == 0 && offsetof(nr_config_t, size) 
 
 int config_raw_valid(const void *p)
 {
+    uint32_t m0 = ecc_mark();
     const nr_config_t *c = p;
-    if (c->magic != NR_CONFIG_MAGIC || c->size < 20u || c->size > 2048u || (c->size & 3u)) {
+    if (c->magic != NR_CONFIG_MAGIC || c->size < 20u || c->size > 2048u || (c->size & 3u)
+        || !ecc_clean_since(m0)) {
         return 0;
     }
+    uint32_t m = m0;
     uint32_t crc;
     memcpy(&crc, (const uint8_t *)p + c->size - 4u, 4);
-    return crc == crc32(p, c->size - 4u);
+    int ok = crc == crc32(p, c->size - 4u);
+    return ok && ecc_clean_since(m);
 }
 
 void config_upgrade(nr_config_t *c, uint8_t product)
 {
+    /* hlídání terminálu nesmí být vypnuté (starší FW přijal 0) */
+    uint32_t hb_node = (c->hb_consumer >> 16) & 0xFFu, hb_ms = c->hb_consumer & 0xFFFFu;
+    if ((c->hb_consumer >> 24) || hb_node < 1u || hb_node > 127u || hb_ms < 200u || hb_ms > 10000u) {
+        c->hb_consumer = (1u << 16) | 750u;
+    }
+    if (c->hb_producer_ms < 50u || c->hb_producer_ms > 10000u) {
+        c->hb_producer_ms = 250;
+    }
     if (c->version == 2u) {
         /* v2 končila parametry touch + CRC; nové položky jsou za nimi */
         default_scenes_hi(c);

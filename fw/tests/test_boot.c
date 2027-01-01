@@ -193,6 +193,14 @@ void test_boot(void)
     setup();
     CHECK_EQ(nrfw_update(&io, NODE, file, SIZE), NRFW_OK);
     CHECK(running_app && memcmp(app, file, SIZE) == 0);
+    /* dvojitá chyba ECC při kontrole obrazu = obraz neplatný, žádný pád */
+    {
+        extern int ecc_inject;
+        CHECK(image_valid(app, PRODUCT_LIGHT));
+        ecc_inject = 1;
+        CHECK(!image_valid(app, PRODUCT_LIGHT));
+        CHECK(image_valid(app, PRODUCT_LIGHT));
+    }
 
     /* ztracená odpověď uprostřed: klient začne znovu a dokončí */
     for (int k = 5; k < 1300; k += 97) {
