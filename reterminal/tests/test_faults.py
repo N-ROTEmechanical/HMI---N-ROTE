@@ -60,7 +60,7 @@ class Rig:
         self.tags = TagDB()
         self.plc = PlcAdapter(self.cfg, self.tags, host="127.0.0.1", port=port)
         self.logic = Logic(self.cfg, self.tags, self.plc)
-        self.logic.user = {"id": 1}
+        self.logic.user = {"id": 1, "level": 2}
 
     async def __aenter__(self):
         self.sim.start()
@@ -218,6 +218,124 @@ def test_nan_from_plc():
     assert strict == {"a": [None, 1.5]}
 
 
+def test_stop_overtakes_unacknowledged_command():
+    """PLC nepotvrzuje: STOP nesmí čekat 2 s, až vyprší předchozí příkaz."""
+    async def go():
+        async with Rig(11209) as r:
+            fb_scan, r.sim.fb.scan = r.sim.fb.scan, lambda: r.sim.s("Header.PlcLife", (r.sim.g("Header.PlcLife") + 1) % 30000)
+            r.logic.command("start", "t")
+            await asyncio.sleep(0.3)
+            r.logic.command("stop", "t")
+            await asyncio.sleep(0.3)
+            r.sim.fb.scan = fb_scan
+            await _wait(lambda: r.sim.pulses)
+            assert r.sim.pulses == ["stop"]
+    asyncio.run(go())
+
+
+def test_login_needed_for_motion():
+    async def go():
+        async with Rig(11210) as r:
+            r.logic.user = None
+            for n in ("start", "single", "home", "f1"):
+                assert r.logic.command(n, "t")["kind"] == "login"
+            r.logic.command("stop", "t")
+            await _wait(lambda: r.sim.pulses == ["stop"])
+    asyncio.run(go())
+
+
+def test_web_rights(tmp_path):
+    """Prohlížeč se nemůže přihlásit sám ani obejít úroveň; cizí stránka se nepřipojí."""
+    from nrote_core.__main__ import Core
+    from nrote_core.web import Web
+
+    async def go():
+        import aiohttp
+        cfg = C.load(YAML)
+        cfg["hmi"].update(http_port=18791, data_dir=str(tmp_path))
+        core = Core(cfg, sim=False, panel=False, rfid=False)
+        runner = await Web(core).start("127.0.0.1", 18791)
+        async with aiohttp.ClientSession() as s:
+            with pytest.raises(aiohttp.WSServerHandshakeError):
+                await s.ws_connect("http://127.0.0.1:18791/ws", headers={"Origin": "http://evil.example"})
+            ws = await s.ws_connect("http://127.0.0.1:18791/ws", headers={"Origin": "http://127.0.0.1:18791"})
+
+            async def ask(**m):
+                await ws.send_json(m)
+                await ws.send_json({"t": "ping"})
+                got = []
+                while True:
+                    o = json.loads((await ws.receive(5)).data)
+                    if o["t"] == "pong":
+                        return got
+                    got += [o] if o["t"] == "error" else []
+            await ask(t="user", user={"id": "x", "name": "x", "level": 3})
+            assert core.logic.user is None
+            new = [{"id": "a", "name": "A", "lvl": 3, "card": "01020304"}]
+            assert await ask(t="users", users=new) and await ask(t="manual", index=0, cmd=1)
+            assert await ask(t="can", action="configure") and core.users.users == []
+            core.logic.set_user({"id": "s", "name": "S", "level": 2})
+            assert not await ask(t="manual", index=0, cmd=1) and await ask(t="users", users=new)
+            core.logic.set_user({"id": "u", "name": "U", "level": 3})
+            assert not await ask(t="users", users=new) and core.users.users == new
+            core.tags.update({"plc.alive": True, "plc.StateName": "run"})
+            assert "za chodu" in (await ask(t="can", action="configure"))[0]["error"]
+            await ask(t="user", user=None)
+            assert core.logic.user is None
+            t0 = time.monotonic()
+            await runner.cleanup()                   # otevřený displej nezdrží restart služby
+            assert time.monotonic() - t0 < 5
+    asyncio.run(go())
+
+
+def test_dead_part_ends_service(tmp_path):
+    from nrote_core.__main__ import Core
+
+    async def go():
+        cfg = C.load(YAML)
+        cfg["hmi"].update(http_port=18792, data_dir=str(tmp_path))
+        core = Core(cfg, sim=True, panel=False, sim_port=11211, rfid=False)
+
+        async def broken():
+            await asyncio.sleep(0.3)
+            raise RuntimeError("zkouška")
+        core.logic.run = broken
+        await asyncio.wait_for(core.run(), 10)
+        assert core.failed
+    asyncio.run(go())
+
+
+def test_lost_panel_event_is_recovered():
+    from nrote_core.esp import EspAdapter
+    got = []
+    e = EspAdapter(C.load(YAML), TagDB(), on_button=lambda n, p: got.append(n) if p else None)
+    cnt = lambda n: [0, n, 0, 0, 0, 0, 0, 0]  # noqa: E731 – DI2 = stop
+    e._on_telem({"di_count": cnt(7)})
+    assert got == []
+    e._on_di({"pressed": 2, "di_count": cnt(8)})
+    e._on_telem({"di_count": cnt(8)})
+    assert got == ["stop"]                       # normální stisk jen jednou
+    e._on_telem({"di_count": cnt(9)})            # událost se ztratila
+    assert got == ["stop"] * 2
+    e._on_di({"pressed": 2, "di_count": cnt(9)})  # jen se zpozdila
+    assert got == ["stop"] * 2
+    e._on_telem({"di_count": cnt(0)})            # restart desky
+    assert got == ["stop"] * 2
+
+
+def test_slow_client_gets_full_state():
+    async def go():
+        t = TagDB()
+        q = t.queue()
+        for i in range(1500):
+            t.update({"a": i, f"k{i % 7}": i})
+        seen = {}
+        while not q.empty():
+            seen.update(q.get_nowait())
+        assert seen == t.values
+    asyncio.run(go())
+
+
 # ------------------------------------------------------------------ CAN moduly
 class Bench:
     """CanMaster + Logic bez sběrnice: rámce se vkládají přímo, příkazy a vstupy se zapisují."""
@@ -328,6 +446,22 @@ def test_no_demo_users_on_real_terminal(tmp_path):
     u = Users(d)
     assert [x["name"] for x in u.users] == ["Skutečný"]
     assert u.by_card("04:55:B0:3D") is None
+
+
+def test_cards_with_same_low_bytes(tmp_path):
+    from nrote_core.rfid import same_card
+    assert not same_card("04A37F21", "99A37F21")
+    assert same_card("04A37F21", str(0xA37F21).zfill(10)) and same_card("A37F21", "04:A3:7F:21")
+    u = Users(str(tmp_path))
+    u.save([{"id": "a", "name": "A", "card": "04A37F21"}, {"id": "b", "name": "B", "card": "99A37F21"}])
+    assert u.by_card("99A37F21")["id"] == "b"
+    assert u.by_card(str(0xA37F21).zfill(10)) is None      # zkrácené číslo sedí na obě karty
+
+
+def test_users_restored_from_backup(tmp_path):
+    Users(str(tmp_path)).save([{"id": "a", "name": "A", "lvl": 3, "card": "01020304"}])
+    (tmp_path / "users.json").write_text("", encoding="utf-8")       # výpadek napájení při zápisu
+    assert Users(str(tmp_path)).users[0]["name"] == "A"
 
 
 def test_broken_users_file_is_kept(tmp_path):

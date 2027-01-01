@@ -1,10 +1,16 @@
 [Unit]
 Description=N-ROTE nrote-core (HMI, PLC S7, CAN moduly, panel ESP)
-After=network-online.target nrote-can.service
-Wants=network-online.target nrote-can.service
+# Na síť se nečeká: k PLC se služba připojuje opakovaně a displej má naběhnout i bez kabelu.
+After=network.target nrote-can.service
+Wants=nrote-can.service
+StartLimitIntervalSec=0
 
 [Service]
-Type=simple
+Type=notify
+NotifyAccess=main
+WatchdogSec=10
+TimeoutStartSec=60
+TimeoutStopSec=10
 User=nrote
 Group=nrote
 SupplementaryGroups=dialout input

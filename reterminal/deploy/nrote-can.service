@@ -2,6 +2,8 @@
 Description=N-ROTE: sběrnice CAN modulů (can0)
 After=sys-subsystem-net-devices-can0.device
 BindsTo=sys-subsystem-net-devices-can0.device
+# chybějící can0 nesmí zdržet start displeje (výchozí je 90 s)
+JobTimeoutSec=15
 
 [Service]
 Type=oneshot

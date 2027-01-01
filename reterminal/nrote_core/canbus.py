@@ -43,10 +43,12 @@ class CanMaster:
         self.lamps = {}        # node -> [m1..m4]
         self.sent_at = {}
         self.sdo_wait: dict[int, asyncio.Future] = {}
+        self.sdo_key = b""
         self.lss_wait: asyncio.Future | None = None
         self.lss_lock = asyncio.Lock()
         self.sdo_lock = asyncio.Lock()
         self.bus = None
+        self.tx_error = False
         self._stop = False
         self.tags.update({"can.connected": False, "can.error": ""})
         for m in self.mods.values():
@@ -89,6 +91,7 @@ class CanMaster:
         async with self.sdo_lock:
             fut = asyncio.get_running_loop().create_future()
             self.sdo_wait[node] = fut
+            self.sdo_key = bytes(data[1:4])
             self._send(0x600 + node, data)
             try:
                 return await asyncio.wait_for(fut, timeout)
@@ -299,7 +302,11 @@ class CanMaster:
             return
         try:
             self.bus.send(can.Message(arbitration_id=cob, data=data, is_extended_id=False))
+            if self.tx_error:
+                self.tx_error = False
+                self.tags.update({"can.error": ""})
         except can.CanError as e:
+            self.tx_error = True
             self.tags.update({"can.error": f"odeslání 0x{cob:03X}: {e}"})
 
     async def _heartbeat(self):
@@ -363,7 +370,8 @@ class CanMaster:
             return
         if fn == 0x580 and node in self.sdo_wait:
             f = self.sdo_wait[node]
-            if not f.done():
+            # jen odpověď na právě čekající objekt; opožděná odpověď na předchozí dotaz se zahodí
+            if not f.done() and len(d) == 8 and d[1:4] == self.sdo_key:
                 f.set_result(d)
             return
         if node not in self.mods:

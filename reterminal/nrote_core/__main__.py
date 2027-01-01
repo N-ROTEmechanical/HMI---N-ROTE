@@ -12,6 +12,7 @@ import asyncio
 import logging
 import os
 import signal
+import socket
 import sys
 import time
 
@@ -27,6 +28,19 @@ from .web import Web
 
 log = logging.getLogger("nrote.core")
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+
+
+def sd_notify(msg: str):
+    """Zpráva pro systemd (Type=notify). Mimo systemd nic nedělá."""
+    addr = os.environ.get("NOTIFY_SOCKET")
+    if not addr:
+        return
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
+            s.connect("\0" + addr[1:] if addr[0] == "@" else addr)
+            s.send(msg.encode())
+    except OSError as e:
+        log.warning("sd_notify: %s", e)
 
 
 class Core:
@@ -51,6 +65,7 @@ class Core:
             else:
                 self.can = CanMaster(cfg, self.tags)
         self.logic = Logic(cfg, self.tags, self.plc, self.can, self.esp)
+        self.failed = False
         self.data_dir = self._data_dir(cfg["hmi"]["data_dir"])
         self.users = Users(self.data_dir, cfg.get("users"), demo=bool(sim))
         self.logic.users = self.users
@@ -134,6 +149,14 @@ class Core:
         elif a == "panel_button":
             self.logic.panel_button(m["name"], bool(m.get("down", True)))
 
+    async def _watchdog(self):
+        """Hlásí systemd, že služba žije. Jen dokud běží i smyčka logiky, ne samotný proces."""
+        sd_notify("READY=1")
+        while True:
+            if time.monotonic() - self.logic.beat < 3:
+                sd_notify("WATCHDOG=1")
+            await asyncio.sleep(1)
+
     async def run(self):
         tasks = []
         if self.sim:
@@ -158,7 +181,14 @@ class Core:
                 loop.add_signal_handler(s, stop.set)
             except NotImplementedError:
                 pass
-        await stop.wait()
+        beat = asyncio.create_task(self._watchdog())
+        done, _ = await asyncio.wait([asyncio.create_task(stop.wait()), *tasks], return_when=asyncio.FIRST_COMPLETED)
+        self.failed = not stop.is_set()
+        if self.failed:             # některá část skončila: raději celý restart než služba bez funkce
+            for t in done:
+                log.critical("část služby skončila: %s", t.get_coro().__qualname__,
+                             exc_info=t.exception() if not t.cancelled() else None)
+        beat.cancel()
         log.info("ukončuji")
         self.plc.stop()
         self.esp.stop()
@@ -301,7 +331,7 @@ def main(argv=None):
         cfg["hmi"]["bind"] = a.bind
     core = Core(cfg, sim=a.sim, panel=not a.no_panel, hmi_path=a.hmi, rfid=not a.no_rfid)
     asyncio.run(core.run())
-    return 0
+    return 1 if core.failed else 0
 
 
 if __name__ == "__main__":

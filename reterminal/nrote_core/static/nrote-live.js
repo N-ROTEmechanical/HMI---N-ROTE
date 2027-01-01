@@ -237,9 +237,10 @@
   function hash(s) { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h) % 2000000000; }
   setInterval(() => {
     if (!NR.live) return;
+    /* přihlašuje služba podle karty; odsud jde jen odhlášení (v simulaci i přihlášení z náhledu) */
     const u = S.user ? { id: S.user.id, id_num: hash(S.user.card || S.user.id), name: S.user.name, role: S.user.role, level: S.user.lvl } : null;
     const k = JSON.stringify(u);
-    if (k !== NR.sent.user) { NR.sent.user = k; send({ t: 'user', user: u }); }
+    if (k !== NR.sent.user) { NR.sent.user = k; if (!u || NR.sim) send({ t: 'user', user: u }); }
     if (S.speed !== NR.sent.speed) { NR.sent.speed = S.speed; send({ t: 'speed', value: S.speed }); }
   }, 300);
 
@@ -250,9 +251,13 @@
     NR.ws = ws;
     ws.onmessage = e => {
       const m = JSON.parse(e.data);
+      if (m.t === 'error') return toast(m.error, 'wa');
       if (m.t === 'hello') {
         retry = 0; NR.live = true; offline(''); NR.sim = !!m.sim; NR.tags = m.tags || {}; NR.sent = {};
-        applyConfig(m.config || {}); applyUsers(m.users); apply();
+        applyConfig(m.config || {}); applyUsers(m.users);
+        const cu = NR.tags['hmi.user'];         // kdo je přihlášený, ví služba (po jejím restartu nikdo)
+        S.user = (cu && H.USERS.find(x => x.id === cu.id)) || null;
+        apply(); render();
         toast(NR.sim ? 'Připojeno k nrote-core (simulace PLC)' : 'Připojeno k nrote-core', 'ok');
       } else if (m.t === 'tags') {
         Object.assign(NR.tags, m.tags); apply();

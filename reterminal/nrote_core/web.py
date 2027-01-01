@@ -84,6 +84,9 @@ class Web:
 
     # ------------------------------------------------------------------ WebSocket
     async def ws(self, req):
+        origin = req.headers.get("Origin")
+        if origin and origin.split("://", 1)[-1] != req.host:      # cizí stránka v prohlížeči
+            return web.Response(status=403, text="nepovolený původ")
         ws = web.WebSocketResponse(heartbeat=10)
         await ws.prepare(req)
         q = self.core.tags.queue()
@@ -123,22 +126,34 @@ class Web:
                 self.core.logic.listeners.remove(push_ev)
         return ws
 
+    def _need(self, level, what):
+        if not self.core.logic.allowed(level):
+            raise ValueError(f"{what}: chybí oprávnění, přihlaste se kartou s vyšší úrovní")
+
     async def handle(self, m, ws):
         c, lg, plc = self.core, self.core.logic, self.core.plc
         t = m.get("t")
         if t == "cmd":
             lg.command(m["cmd"], "hmi", int(m.get("arg", 0)))
         elif t == "user":
-            lg.set_user(m.get("user"))
+            # přihlásit se jde jen kartou (rfid_card); odsud jen odhlásit. V simulaci i přihlásit.
+            if not m.get("user") or c.sim:
+                lg.set_user(m.get("user"))
         elif t == "speed":
             plc.set_speed(int(m["value"]))
         elif t == "manual":
+            self._need(2, "ruční ovládání")
             plc.manual_cmd(int(m["index"]), int(m["cmd"]), float(m.get("speed", 0)), float(m.get("target", 0)))
         elif t == "users":
+            self._need(3, "správa uživatelů")
             c.users.save(list(m.get("users", [])))
         elif t == "rfid_assign":
             lg.assign_mode = bool(m.get("on"))
         elif t == "can":
+            if m.get("action") in ("commission", "configure", "readdress"):
+                self._need(3, "nastavení CAN modulů")
+                if c.tags.get("plc.alive") and c.tags.get("plc.StateName") in ("run", "stopping", "homing", "material"):
+                    raise ValueError("CAN moduly nelze nastavovat za chodu stroje")
             def reply(o):
                 asyncio.ensure_future(ws.send_str(_json(o)))
             async def job():
@@ -148,6 +163,7 @@ class Web:
                     reply({"t": "can", "error": str(e)})
             asyncio.ensure_future(job())
         elif t == "recipe":
+            self._need(1, "výběr receptury")
             plc.recipe(int(m["number"]), list(m.get("params", [])))
         elif t == "panel_hr":
             await c.esp.write_hr(int(m["reg"]), int(m["value"]))
@@ -194,7 +210,7 @@ class Web:
         return web.Response(status=200 if ok else 400, text="ok" if ok else "nepovolený příkaz")
 
     async def start(self, host, port):
-        runner = web.AppRunner(self.app, access_log=None)
+        runner = web.AppRunner(self.app, access_log=None, shutdown_timeout=1)   # otevřený displej nesmí zdržet restart
         await runner.setup()
         await web.TCPSite(runner, host, port).start()
         log.info("HMI na http://%s:%s/  servis http://%s:%s/service", host, port, host, port)

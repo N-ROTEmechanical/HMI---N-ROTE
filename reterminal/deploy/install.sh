@@ -38,6 +38,13 @@ id nrote >/dev/null 2>&1 || useradd --system --home /opt/nrote --shell /usr/sbin
 usermod -aG dialout,input nrote
 mkdir -p /var/lib/nrote && chown nrote:nrote /var/lib/nrote
 
+if [[ -d /opt/nrote/reterminal && -d /opt/nrote/venv ]]; then
+  echo "== záloha současné verze do /opt/nrote.prev"
+  rm -rf /opt/nrote.prev && cp -a /opt/nrote /opt/nrote.prev
+  cp -a /etc/nrote /opt/nrote.prev/etc-nrote 2>/dev/null || true
+  for u in nrote-core nrote-can; do cp -a "/etc/systemd/system/$u.service" /opt/nrote.prev/ 2>/dev/null || true; done
+fi
+
 echo "== kopie do /opt/nrote"
 mkdir -p /opt/nrote
 rsync -a --delete --exclude .git --exclude venv --exclude '__pycache__' "$REPO/" /opt/nrote/
@@ -60,6 +67,13 @@ EOF
 printf 'CAN_IF=%s\nCAN_BITRATE=%s\n' "$CAN_IF" "$CAN_BITRATE" > /etc/nrote/can.env
 sed "s/can0/$CAN_IF/g" /opt/nrote/reterminal/deploy/nrote-can.service > /etc/systemd/system/nrote-can.service
 install -m 0644 /opt/nrote/reterminal/deploy/nrote-core.service /etc/systemd/system/nrote-core.service
+
+echo "== hlídání zaseknutí a trvalý záznam událostí"
+mkdir -p /etc/systemd/system.conf.d /etc/systemd/journald.conf.d
+printf '[Manager]\nRuntimeWatchdogSec=10\n' > /etc/systemd/system.conf.d/nrote-watchdog.conf      # hardwarový watchdog počítače
+printf '[Journal]\nStorage=persistent\nSystemMaxUse=200M\nSyncIntervalSec=30s\n' > /etc/systemd/journald.conf.d/nrote.conf
+systemctl daemon-reexec
+systemctl restart systemd-journald
 
 echo "== služby"
 systemctl daemon-reload
@@ -109,6 +123,7 @@ if [[ $READONLY -eq 1 ]]; then
 fi
 
 echo
+[[ -d /opt/nrote.prev ]] && echo "Návrat na předchozí verzi:  sudo /opt/nrote/reterminal/deploy/rollback.sh"
 echo "Hotovo. Stav:  systemctl status nrote-core   Log:  journalctl -u nrote-core -f"
 echo "HMI:  http://127.0.0.1:${HTTP_PORT}/?kiosk=1   Servis:  http://127.0.0.1:${HTTP_PORT}/service"
 if [[ ! -s /var/lib/nrote/users.json ]]; then

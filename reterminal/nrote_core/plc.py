@@ -223,6 +223,11 @@ class PlcAdapter:
         if not self.tags.get("plc.alive"):
             self._fail_pending("offline")      # nic neodkládat na dobu, až se PLC rozběhne
             return
+        if self.pending and self.pending[5] not in ("stop", "tstop") and self.cmdq and self.cmdq[0][3] in ("stop", "tstop"):
+            # STOP nečeká na potvrzení předchozího příkazu, přepíše ho
+            if not self.pending[4].done():
+                self.pending[4].set_result(("cancelled", None))
+            self._clear_cmd()
         if self.pending:
             code, arg, seq, t0, fut, name = self.pending
             if g("Plc.CmdAckSeq") == seq:

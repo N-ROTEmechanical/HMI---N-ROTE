@@ -98,6 +98,10 @@ Další uživatele pak přidá údržba na obrazovce Uživatelé. Ukázkoví už
 - Příkaz, který čeká na odeslání déle než 0,5 s, se zahodí. Bez spojení s PLC se nezařadí vůbec. STOP a TSTOP zruší čekající příkazy.
 - Vstup z CAN modulu, který neodpovídá, je v PLC vypnutý a `Hmi.InputOk[n]` je FALSE. Program stroje má `InputOk` vyhodnotit u vstupů, kde vypnutý stav není bezpečný.
 - Receptura s číslem 0 se nepřevezme. Po restartu HMI se receptura načte z PLC.
+- Bez přihlášení jde jen STOP, TSTOP a KVITACE. Ruční pohyby potřebují úroveň 2, správa uživatelů a nastavení CAN modulů úroveň 3. Přihlásit se jde jen kartou, prohlížeč uživatele jen odhlásí.
+- Když skončí kterákoli část služby nebo se zasekne její smyčka, systemd službu restartuje (`WatchdogSec=10`). Zaseknutý systém restartuje hardwarový watchdog.
+- Uživatelé se ukládají i do `users.json.bak` a při poškození se z něj obnoví.
+- Návrat na verzi před poslední instalací: `sudo /opt/nrote/reterminal/deploy/rollback.sh`.
 - Bez spojení se službou displej zakryje celá obrazovka s hláškou, simulace se nespustí.
 
 ## WebSocket `/ws`
