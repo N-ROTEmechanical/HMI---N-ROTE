@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 arch=${1:-arm64}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-for c in nrote-profinet nrote-web nrote-plcsim; do
+for c in nrote-profinet nrote-web nrote-plcsim nrote-scan; do
 	CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -ldflags='-s -w' -o "$tmp/pkg/$c" "./cmd/$c"
 done
 version=$(go run ./cmd/nrote-profinet -version | cut -d' ' -f2)

@@ -10,7 +10,6 @@ import (
 	"net/netip"
 	"os/exec"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/otfabric/go-profinet/dcp"
@@ -102,19 +101,6 @@ func Same(a, b dcp.IPSuite) bool {
 		return s.Gateway
 	}
 	return a.Addr == b.Addr && a.Mask == b.Mask && gw(a) == gw(b)
-}
-
-// Listen opens UDP sockets that only see the interface, so that PROFINET
-// cannot be reached through Wi-Fi. It needs CAP_NET_RAW.
-func Listen(iface string) func(context.Context, string, string) (net.PacketConn, error) {
-	lc := net.ListenConfig{Control: func(_, _ string, c syscall.RawConn) error {
-		var err error
-		if e := c.Control(func(fd uintptr) { err = syscall.BindToDevice(int(fd), iface) }); e != nil {
-			return e
-		}
-		return err
-	}}
-	return lc.ListenPacket
 }
 
 // Apply gives the interface the suite. When the new address is refused, the

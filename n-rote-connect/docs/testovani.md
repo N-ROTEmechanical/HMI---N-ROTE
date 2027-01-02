@@ -98,6 +98,16 @@ Opakování na vlastním stroji, například mezi dvěma Raspberry Pi:
 sudo nrote-plcsim -i eth0 -name panel-1 -ip 192.168.0.20/24 -cycle 8 -t 60s
 ```
 
+## Co jde ověřit bez TIA Portalu
+
+Skutečné PLC připojené do stejné sítě jde bez TIA jen přečíst, PROFINET v něm bez TIA nastavit nejde. `nrote-scan` vypíše zařízení na kabelu a přečte objednací číslo, sériové číslo a firmware. Do zařízení nic nezapisuje. S `-read` dostane port na dobu čtení dočasnou adresu v síti PLC.
+
+```sh
+sudo nrote-scan -i eth0 -read
+```
+
+Ověřeno proti vlastnímu zařízení na virtuálním kabelu, se skutečným S7-1200 zatím ne. Kabelový port, kabel a switch prověří `nrote-plcsim` na druhém počítači. Používá stejnou knihovnu jako zařízení, proto nenahrazuje zkoušku se Siemens PLC. Přeloží se i pro Windows (potřebuje Npcap) a macOS, tam ale zatím nebyl spuštěn.
+
 ## Plán zkoušek na hardwaru
 
 První zkoušku se stránkou přes Wi-Fi popisuje [reterminal-zkouska.md](reterminal-zkouska.md). Zde je úplný plán.
