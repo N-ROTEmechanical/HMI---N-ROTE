@@ -1,0 +1,35 @@
+[Unit]
+Description=N-ROTE Connect test page
+After=nrote-profinet.service
+ConditionPathExists=/opt/nrote-connect/current/nrote-web
+
+[Service]
+ExecStart=/opt/nrote-connect/current/nrote-web -config /etc/nrote-connect/web.json
+Restart=always
+RestartSec=2
+
+# An ordinary user without any privilege: the API socket, its own
+# configuration and the log for the report.
+DynamicUser=true
+StateDirectory=nrote-web
+SupplementaryGroups=nrote-connect systemd-journal
+CapabilityBoundingSet=
+ProtectHome=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+PrivateDevices=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+# The page must never compete with PROFINET.
+CPUWeight=20
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

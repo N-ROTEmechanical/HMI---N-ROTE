@@ -1,0 +1,78 @@
+// Test block for the exchange of 32 bytes. Call it in OB1, see docs/tia-portal.md.
+// DEMONSTRATION: do not connect StartPulse to a machine before the tests in
+// docs/testovani.md have passed on the real hardware. Not a safety function.
+
+FUNCTION_BLOCK "NRC_Demo32"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 1.0
+   VAR_INPUT
+      FromPi : "NRC_Demo32_FromPi";
+      Timeout : Time := T#500ms;      // longest time without a new telegram
+   END_VAR
+   VAR_OUTPUT
+      ToPi : "NRC_Demo32_ToPi";
+      Valid : Bool;                   // connection and application are alive
+      StartPulse : Bool;              // one scan per accepted command 1
+      StopPulse : Bool;               // one scan per accepted command 2
+   END_VAR
+   VAR
+      LifeTimer {InstructionName := 'TON_TIME'; LibVersion := '1.0'} : TON_TIME;
+      LastLife : UInt;
+      Armed : Bool;
+      LifeOut : UInt;
+      AckSeq : UInt;
+      AckResult : Int;
+      State : Int;
+   END_VAR
+BEGIN
+   #StartPulse := FALSE;
+   #StopPulse := FALSE;
+
+   // When the device fails the PLC reads zeros, and the adapter sends zeros
+   // when the application stops: IfVersion is then 0.
+   #LifeTimer(IN := #FromPi.Life = #LastLife, PT := #Timeout);
+   #LastLife := #FromPi.Life;
+   #Valid := #FromPi.IfVersion = 1 AND NOT #LifeTimer.Q;
+
+   IF NOT #Valid THEN
+      #Armed := FALSE;
+   ELSIF NOT #Armed THEN
+      // First telegram after an interruption: take over the sequence number
+      // without executing, so that an old Start cannot be repeated.
+      #Armed := TRUE;
+      #AckSeq := #FromPi.CmdSeq;
+      #AckResult := -1;
+   ELSIF #FromPi.CmdSeq <> #AckSeq THEN
+      #AckSeq := #FromPi.CmdSeq;
+      CASE #FromPi.CmdCode OF
+         1:
+            #StartPulse := TRUE;
+            #State := 1;
+            #AckResult := 0;
+         2:
+            #StopPulse := TRUE;
+            #State := 2;
+            #AckResult := 0;
+         ELSE
+            #AckResult := -2;
+      END_CASE;
+   END_IF;
+
+   IF #LifeOut = 65535 THEN
+      #LifeOut := 0;
+   ELSE
+      #LifeOut := #LifeOut + 1;
+   END_IF;
+   #ToPi.IfVersion := 1;
+   #ToPi.Life := #LifeOut;
+   #ToPi.AckSeq := #AckSeq;
+   #ToPi.AckResult := #AckResult;
+   #ToPi.State := #State;
+   IF #Valid THEN
+      // Echo, for the measurement of the round trip and of the byte order.
+      #ToPi.LifeEcho := #FromPi.Life;
+      #ToPi.ValueReal := #FromPi.ValueReal;
+      #ToPi.ValueDInt := #FromPi.ValueDInt;
+      #ToPi.Data := #FromPi.Data;
+   END_IF;
+END_FUNCTION_BLOCK
