@@ -9,6 +9,7 @@
 #   --hotspot   vytvoří vlastní síť, i když panel na Wi-Fi je
 #   --keep-ip   adresu portu PROFINET dál spravuje systém, ne TIA a PLC
 set -euo pipefail
+umask 022 # the service reads these files as another user
 here=$(cd "$(dirname "$0")" && pwd)
 root=${DESTDIR:-}            # for tests: nothing is started
 opt=$root/opt/nrote-connect
@@ -195,6 +196,7 @@ uninstall)
 	rm -rf "$opt" "$etc" "$root/var/lib/nrote-connect" "$root/var/lib/nrote-web" "$root/var/lib/private/nrote-web"
 	rm -f "$isolate" "$modules"
 	live userdel nrote-connect 2>/dev/null || true
+	live groupdel nrote-connect 2>/dev/null || true # stays when it has members
 	echo "N-ROTE Connect je odstraněný, port ${port:-Ethernet} zase spravuje systém."
 	# Last, because it may end the connection of whoever runs this.
 	[ -n "$root" ] || ! command -v nmcli >/dev/null || nmcli -t connection delete "$hotspot" >/dev/null 2>&1 || true
@@ -212,7 +214,7 @@ if [ ! -e "$etc/profinet.json" ]; then
 	[ -n "$root" ] || [ -e "/sys/class/net/$iface" ] || die "port $iface neexistuje"
 fi
 
-live bash -c 'id nrote-connect >/dev/null 2>&1 || useradd --system --user-group --no-create-home --shell /usr/sbin/nologin nrote-connect'
+live bash -c 'getent group nrote-connect >/dev/null || groupadd --system nrote-connect; id nrote-connect >/dev/null 2>&1 || useradd --system --gid nrote-connect --no-create-home --shell /usr/sbin/nologin nrote-connect'
 [ -z "${SUDO_USER:-}" ] || [ "$SUDO_USER" = root ] || live usermod -aG nrote-connect "$SUDO_USER"
 mkdir -p "$etc" "$units"
 
@@ -261,6 +263,11 @@ live modprobe 8021q || echo "UPOZORNĚNÍ: modul 8021q chybí; některé síťov
 
 old=$(readlink "$opt/current" || true)
 cp "$here/nrote-profinet.service" "$units/"
+# A kernel with real-time group scheduling refuses the policy to services.
+if [ -z "$root" ] && ! systemd-run --quiet --wait --collect -p CPUSchedulingPolicy=fifo -p CPUSchedulingPriority=40 true 2>/dev/null; then
+	echo "UPOZORNĚNÍ: systém nepovolil přednostní běh služby, časy při zátěži budou horší." >&2
+	sed -i '/^CPUScheduling/d' "$units/nrote-profinet.service"
+fi
 [ -z "$web" ] && [ ! -e "$units/nrote-web.service" ] || { web=1; cp "$here/nrote-web.service" "$units/"; }
 point "releases/$version"
 live systemctl daemon-reload

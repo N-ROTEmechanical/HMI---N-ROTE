@@ -27,10 +27,12 @@ RuntimeDirectoryMode=0750
 StateDirectory=nrote-connect
 StateDirectoryMode=0750
 
-# Ahead of ordinary processes. Real-time scheduling only after a measurement
-# on the target, see docs/testovani.md:
-#CPUSchedulingPolicy=fifo
-#CPUSchedulingPriority=40
+# Ahead of every ordinary process, but below the kernel's interrupt threads
+# (50). Without it a busy CPU delays frames by several milliseconds, see
+# docs/testovani.md. The kernel leaves 5 % of the time to others.
+CPUSchedulingPolicy=fifo
+CPUSchedulingPriority=40
+# Only when the line above is removed:
 Nice=-10
 
 NoNewPrivileges=true

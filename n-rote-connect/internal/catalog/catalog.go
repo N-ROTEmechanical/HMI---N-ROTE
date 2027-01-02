@@ -42,7 +42,7 @@ const GSDMLRelease = "V0.2.0"
 const (
 	VersionMajor = 0
 	VersionMinor = 3
-	VersionPatch = 1
+	VersionPatch = 2
 )
 
 // Direction is seen from the PLC, as everywhere in PROFINET and TIA Portal.

@@ -38,6 +38,33 @@ Zkouška odhalila, že síťová karta s hardwarovým filtrem VLAN zahodí všec
 
 Starší systém s `dhcpcd` místo NetworkManageru a skutečná Wi-Fi reTerminalu vyzkoušené nejsou.
 
+### Raspberry Pi 5, 2. 1. 2027
+
+Pi 5 Rev 1.1, Raspberry Pi OS 13 (trixie) 64bit, jádro 6.18.65, sada 0.3.1 s opraveným výběrem balíčku. PLC bylo simulované uvnitř Pi na virtuálním Ethernetu: kabelový port, TIA a skutečné PLC ověřené nejsou. Každé měření 20 s, hlídání 3 cykly, bez výpadku.
+
+| Cyklus | Nejdelší interval v klidu | CPU vytíženo 8 procesy |
+|---|---|---|
+| 16 ms | 16,8 ms | 22,3 ms |
+| 8 ms | 8,9 ms | 16,4 ms (nad polovinou hlídací doby) |
+| 4 ms | 4,9 ms | neměřeno |
+| 2 ms | 2,5 ms | neměřeno |
+
+Po výpadku linky na 5 s se spojení obnovilo za 0,5 s, po pádu služby za 0,3 s. Po restartu Pi naběhlo vše samo.
+
+Zkouška odhalila, že sada 0.3.1 na 64bitovém systému nainstalovala 32bitovou verzi, kterou ochrana služby ukončila. Od 0.3.2 rozhoduje druh systému a v CI je na to test.
+
+### Přednostní běh služby, od verze 0.3.2
+
+Služba běží s prioritou reálného času (`SCHED_FIFO` 40). Cyklus 8 ms, CPU vytížené 8 procesy, virtuální PC se 4 jádry, 12 s na měření:
+
+| Nastavení | P99 | Nejdelší interval |
+|---|---|---|
+| bez priority | 10,3 ms | 13,9 ms |
+| `Nice=-10` (do verze 0.3.1) | 9,1 až 11,1 ms | 11,3 až 11,6 ms |
+| `SCHED_FIFO` 40 | 8,1 ms | 8,1 až 8,2 ms |
+
+Na Raspberry Pi je tohle měření potřeba zopakovat.
+
 ### Časy na virtuálním PC
 
 Hlídání 3 cykly jako v TIA, 8 až 10 s na měření, Python aplikace s periodou 2 ms. Hodnoty jsou v milisekundách.
@@ -90,7 +117,7 @@ Před každou zkouškou nechte v aplikaci rozdělaný povel 1. `StartPulse` nikd
 
 ### C. Časy, každý cyklus nejméně 1 h
 
-Začněte na 16 ms, potom 8, 4 a 2 ms, v klidu a při zátěži (`stress-ng --cpu 4`, `iperf3`, běžící HMI v prohlížeči). Zaznamenejte `status` z API a záznam z Wiresharku přes TAP nebo zrcadlený port switche. Cyklus je použitelný, když nedojde k výpadku a nejdelší interval je pod polovinou hlídací doby. Pokud nevyjde, zkuste v unitě `CPUSchedulingPolicy=fifo` a potom jádro PREEMPT_RT, vždy s novým měřením.
+Začněte na 16 ms, potom 8, 4 a 2 ms, v klidu a při zátěži (`stress-ng --cpu 4`, `iperf3`, běžící HMI v prohlížeči). Zaznamenejte `status` z API a záznam z Wiresharku přes TAP nebo zrcadlený port switche. Cyklus je použitelný, když nedojde k výpadku a nejdelší interval je pod polovinou hlídací doby. Pokud nevyjde, zkuste jádro PREEMPT_RT, vždy s novým měřením.
 
 Wireshark: `pn_io` pro cyklická data, `pn_dcp` pro názvy a adresy, `_ws.expert` pro chyby.
 

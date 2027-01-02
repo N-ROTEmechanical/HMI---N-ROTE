@@ -2,7 +2,7 @@
 
 Panel je s PLC spojený síťovým kabelem. Vy ho ovládáte z počítače nebo mobilu přes Wi-Fi na testovací stránce.
 
-**Stav:** instalace a vlastní Wi-Fi byly vyzkoušené ve virtuálním Linuxu se simulovaným PLC. Na reTerminalu, v TIA Portalu a se skutečným PLC ještě ne. Zkoušejte na stole, bez stroje. Nejde o bezpečnostní funkci.
+**Stav:** instalace a vlastní Wi-Fi byly vyzkoušené ve virtuálním Linuxu se simulovaným PLC, výměna dat se simulovaným PLC i na Raspberry Pi 5. Na reTerminalu, v TIA Portalu a se skutečným PLC ještě ne. Zkoušejte na stole, bez stroje. Nejde o bezpečnostní funkci.
 
 ## Co je potřeba
 
@@ -12,15 +12,15 @@ Panel je s PLC spojený síťovým kabelem. Vy ho ovládáte z počítače nebo 
 
 ## 1. Nahrání do panelu, asi 5 minut
 
-Soubor `nrote-reterminal-test-0.3.1.run` dostaňte do panelu jedním ze dvou způsobů:
+Soubor `nrote-reterminal-test-0.3.2.run` dostaňte do panelu jedním ze dvou způsobů:
 
 - **USB flash disk:** připojte ho k panelu, soubor zkopírujte do domovské složky a otevřete Terminál.
-- **Po síti:** `scp nrote-reterminal-test-0.3.1.run UZIVATEL@ADRESA_PANELU:` a potom `ssh UZIVATEL@ADRESA_PANELU`.
+- **Po síti:** `scp nrote-reterminal-test-0.3.2.run UZIVATEL@ADRESA_PANELU:` a potom `ssh UZIVATEL@ADRESA_PANELU`.
 
 V panelu spusťte:
 
 ```sh
-sudo bash nrote-reterminal-test-0.3.1.run
+sudo bash nrote-reterminal-test-0.3.2.run
 ```
 
 Instalace na konci vypíše adresu stránky a heslo. Opište si je.
@@ -72,7 +72,7 @@ Nakonec dejte **Stáhnout protokol** a soubor pošlete zpět spolu s typem a fir
 ## Vrácení do původního stavu
 
 ```sh
-sudo bash nrote-reterminal-test-0.3.1.run --uninstall
+sudo bash nrote-reterminal-test-0.3.2.run --uninstall
 ```
 
 Odstraní službu, stránku, nastavení i vlastní Wi-Fi a port vrátí systému.

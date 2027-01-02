@@ -25,6 +25,7 @@ jobs:
       - run: go build -o /tmp/nrote-profinet ./cmd/nrote-profinet
       - run: NROTE_PROFINET=/tmp/nrote-profinet python3 -m unittest discover -s sdk/python
       - run: deploy/build-kit.sh
+      - run: deploy/test-kit.sh dist/*.run
       - uses: actions/upload-artifact@v4
         with:
           name: nrote-reterminal-test
