@@ -42,28 +42,41 @@ Starší systém s `dhcpcd` místo NetworkManageru a skutečná Wi-Fi reTerminal
 
 Pi 5 Rev 1.1, Raspberry Pi OS 13 (trixie) 64bit, jádro 6.18.65, sada 0.3.1 s opraveným výběrem balíčku. PLC bylo simulované uvnitř Pi na virtuálním Ethernetu: kabelový port, TIA a skutečné PLC ověřené nejsou. Každé měření 20 s, hlídání 3 cykly, bez výpadku.
 
-| Cyklus | Nejdelší interval v klidu | CPU vytíženo 8 procesy |
-|---|---|---|
-| 16 ms | 16,8 ms | 22,3 ms |
-| 8 ms | 8,9 ms | 16,4 ms (nad polovinou hlídací doby) |
-| 4 ms | 4,9 ms | neměřeno |
-| 2 ms | 2,5 ms | neměřeno |
+| Cyklus | Nejdelší interval v klidu |
+|---|---|
+| 16 ms | 16,8 ms |
+| 8 ms | 8,9 ms |
+| 4 ms | 4,9 ms |
+| 2 ms | 2,5 ms |
 
 Po výpadku linky na 5 s se spojení obnovilo za 0,5 s, po pádu služby za 0,3 s. Po restartu Pi naběhlo vše samo.
 
 Zkouška odhalila, že sada 0.3.1 na 64bitovém systému nainstalovala 32bitovou verzi, kterou ochrana služby ukončila. Od 0.3.2 rozhoduje druh systému a v CI je na to test.
 
-### Přednostní běh služby, od verze 0.3.2
+### Raspberry Pi 5 při zátěži, sada 0.3.2
 
-Služba běží s prioritou reálného času (`SCHED_FIFO` 40). Cyklus 8 ms, CPU vytížené 8 procesy, virtuální PC se 4 jádry, 12 s na měření:
+Stejné Pi i zapojení. Procesor vytěžovalo 8 smyček, kopírování paměti a zápis na SSD. Interval v ms, hlídání 3 cykly, vždy bez výpadku spojení.
 
-| Nastavení | P99 | Nejdelší interval |
-|---|---|---|
-| bez priority | 10,3 ms | 13,9 ms |
-| `Nice=-10` (do verze 0.3.1) | 9,1 až 11,1 ms | 11,3 až 11,6 ms |
-| `SCHED_FIFO` 40 | 8,1 ms | 8,1 až 8,2 ms |
+Hodinové měření, služba s prioritou reálného času (`SCHED_FIFO` 40, simulátor 50):
 
-Na Raspberry Pi je tohle měření potřeba zopakovat.
+| Cyklus | Medián / P95 / P99 | Nejdelší | Mez (polovina hlídací doby) | Oběh medián / P99 / max |
+|---|---|---|---|---|
+| 16 ms | 16,08 / 16,27 / 16,80 | 17,06 | 24 | 32,0 / 32,8 / 48,9 |
+| 8 ms | 8,06 / 8,22 / 8,80 | 9,06 | 12 | 16,0 / 16,9 / 32,5 |
+
+V obou bylo provedeno 7 180 povelů ze 7 180 a nevynechal se žádný cyklus. Nejvyšší teplota byla 67,5 °C, bez omezení výkonu. Služba zabrala asi 2 % celého Pi a 14,5 MB paměti, testovací stránka 0,6 % a 13 MB.
+
+Proč má služba přednost, ukázalo měření po 2 minutách:
+
+| Služba | Simulátor | 16 ms P99 / max | 8 ms P99 / max |
+|---|---|---|---|
+| `Nice=-10` (do 0.3.1) | bez přednosti | 18,74 / 33,88 | 10,73 / 16,02 |
+| `Nice=-10` (do 0.3.1) | `SCHED_FIFO` 50 | 18,02 / 23,06 | 9,04 / 13,38 |
+| `SCHED_FIFO` 40 (od 0.3.2) | `SCHED_FIFO` 50 | 16,60 / 17,04 | 8,90 / 9,01 |
+
+Při téže zátěži se linka 10× na 1 s přerušila a služba byla 10× násilně ukončena. Spojení se obnovilo ve všech 20 případech. Aktualizace z 0.3.1 na 0.3.2 prošla. Měřila ručně spuštěná kopie adaptéru se stejnou prioritou, jakou má služba.
+
+Neměřeno: kabelový port, skutečné PLC, TIA Portal, 4 a 2 ms při zátěži, 168 hodin.
 
 ### Časy na virtuálním PC
 
