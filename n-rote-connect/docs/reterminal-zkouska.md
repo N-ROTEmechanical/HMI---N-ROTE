@@ -38,7 +38,7 @@ Ostatní programy v panelu zůstanou. Změní se jediné: adresu kabelového por
 Soubory stáhnete ze stránky v části **Soubory pro TIA Portal**. Podrobný postup s názvy nabídek je v [tia-portal.md](tia-portal.md), kroky 2 až 4:
 
 1. Nainstalovat GSDML a přetáhnout N-ROTE Connect k PLC.
-2. Nastavit název (například `panel-1`), adresu, cyklus **16 ms** a **3** povolené chybějící cykly.
+2. Nastavit název (například `panel-1`), adresu, cyklus ručně na **8 ms** a **3** povolené chybějící cykly.
 3. Kabelem propojit panel, PLC a počítač, potom **Assign device name**. MAC adresu panelu ukazuje stránka.
 4. Vložit oba soubory SCL, vytvořit tagy `NrcIn` a `NrcOut`, zavolat blok v OB1 (v jeho instančním DB nezapínejte Retain) a nahrát hardware i program.
 
@@ -54,8 +54,7 @@ Stránka sama odškrtává osm kroků a u prvního nesplněného napíše, co ud
 | Vytáhnout kabel na 10 s a vrátit | stránka hlásí výpadek a spojení se samo obnoví; `StartPulse` v PLC nepřijde |
 | PLC do STOP a zpět do RUN, 5× | stránka ukáže STOP a pak znovu RUN, žádný povel se sám neprovede |
 | Vypnout a zapnout panel | spojení se samo obnoví, název zůstane |
-| Nechat běžet 1 hodinu | výpadky spojení 0; nejdelší interval pod polovinou hlídací doby, tedy pod 24 ms při cyklu 16 ms |
-| Totéž s cyklem 8 ms a běžícím HMI na displeji | nejdelší interval pod 12 ms; jinak zůstaňte u 16 ms |
+| Nechat běžet 1 hodinu s cyklem 8 ms a běžícím HMI na displeji | výpadky spojení 0; nejdelší interval pod 12 ms (polovina hlídací doby). Když nevyjde, pošlete protokol a zkuste 16 ms s mezí 24 ms |
 
 Nakonec dejte **Stáhnout protokol** a soubor pošlete zpět spolu s typem a firmwarem PLC a verzí TIA. Obsahuje stav, události, časy po minutách, nastavení sítě a log. Události a časy v něm zůstanou i po vypnutí panelu. Hesla neobsahuje.
 

@@ -130,7 +130,7 @@ Před každou zkouškou nechte v aplikaci rozdělaný povel 1. `StartPulse` nikd
 
 ### C. Časy, každý cyklus nejméně 1 h
 
-Začněte na 16 ms, potom 8, 4 a 2 ms, v klidu a při zátěži (`stress-ng --cpu 4`, `iperf3`, běžící HMI v prohlížeči). Zaznamenejte `status` z API a záznam z Wiresharku přes TAP nebo zrcadlený port switche. Cyklus je použitelný, když nedojde k výpadku a nejdelší interval je pod polovinou hlídací doby. Pokud nevyjde, zkuste jádro PREEMPT_RT, vždy s novým měřením.
+Začněte na 8 ms, potom 4 a 2 ms, v klidu a při zátěži (`stress-ng --cpu 4`, `iperf3`, běžící HMI v prohlížeči). Zaznamenejte `status` z API a záznam z Wiresharku přes TAP nebo zrcadlený port switche. Cyklus je použitelný, když nedojde k výpadku a nejdelší interval je pod polovinou hlídací doby. Pokud nevyjde, přejděte na delší cyklus nebo zkuste jádro PREEMPT_RT, vždy s novým měřením.
 
 Wireshark: `pn_io` pro cyklická data, `pn_dcp` pro názvy a adresy, `_ws.expert` pro chyby.
 
